@@ -1,0 +1,17 @@
+{
+  "@@locale": "ka",
+  "appTitle": "Booki",
+  "loginWelcome": "კეთილი იყოს დაბრუნება",
+  "signUpTitle": "შექმენი ანგარიში",
+  "email": "ელფოსტა",
+  "password": "პაროლი",
+  "logIn": "შესვლა",
+  "signUp": "რეგისტრაცია",
+  "noAccount": "არ გაქვს ექაუნთი? დარეგისტრირდი",
+  "haveAccount": "უკვე გაქვს ექაუნთი? შედი",
+  "emailRequired": "ელფოსტა სავალდებულოა",
+  "emailInvalid": "შეიყვანე სწორი ელფოსტა",
+  "passwordRequired": "პაროლი სავალდებულოა",
+  "passwordTooShort": "პაროლი უნდა შეიცავდეს მინიმუმ 6 სიმბოლოს",
+  "confirmEmailMessage": "დაადასტურე ანგარიში ელფოსტაზე გამოგზავნილი ბმულით."
+}

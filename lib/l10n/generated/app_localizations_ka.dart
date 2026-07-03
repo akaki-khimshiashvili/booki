@@ -1,0 +1,53 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Georgian (`ka`).
+class AppLocalizationsKa extends AppLocalizations {
+  AppLocalizationsKa([String locale = 'ka']) : super(locale);
+
+  @override
+  String get appTitle => 'Booki';
+
+  @override
+  String get loginWelcome => 'კეთილი იყოს დაბრუნება';
+
+  @override
+  String get signUpTitle => 'შექმენი ანგარიში';
+
+  @override
+  String get email => 'ელფოსტა';
+
+  @override
+  String get password => 'პაროლი';
+
+  @override
+  String get logIn => 'შესვლა';
+
+  @override
+  String get signUp => 'რეგისტრაცია';
+
+  @override
+  String get noAccount => 'არ გაქვს ექაუნთი? დარეგისტრირდი';
+
+  @override
+  String get haveAccount => 'უკვე გაქვს ექაუნთი? შედი';
+
+  @override
+  String get emailRequired => 'ელფოსტა სავალდებულოა';
+
+  @override
+  String get emailInvalid => 'შეიყვანე სწორი ელფოსტა';
+
+  @override
+  String get passwordRequired => 'პაროლი სავალდებულოა';
+
+  @override
+  String get passwordTooShort => 'პაროლი უნდა შეიცავდეს მინიმუმ 6 სიმბოლოს';
+
+  @override
+  String get confirmEmailMessage =>
+      'დაადასტურე ანგარიში ელფოსტაზე გამოგზავნილი ბმულით.';
+}

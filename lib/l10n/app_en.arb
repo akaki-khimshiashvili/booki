@@ -1,0 +1,17 @@
+{
+  "@@locale": "en",
+  "appTitle": "Booki",
+  "loginWelcome": "Welcome back",
+  "signUpTitle": "Create account",
+  "email": "Email",
+  "password": "Password",
+  "logIn": "Log in",
+  "signUp": "Sign up",
+  "noAccount": "Don't have an account? Sign up",
+  "haveAccount": "Already have an account? Log in",
+  "emailRequired": "Email is required",
+  "emailInvalid": "Enter a valid email",
+  "passwordRequired": "Password is required",
+  "passwordTooShort": "Password must be at least 6 characters",
+  "confirmEmailMessage": "Check your email to confirm your account."
+}

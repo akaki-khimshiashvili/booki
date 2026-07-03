@@ -1,0 +1,17 @@
+{
+  "@@locale": "ru",
+  "appTitle": "Booki",
+  "loginWelcome": "С возвращением",
+  "signUpTitle": "Создать аккаунт",
+  "email": "Электронная почта",
+  "password": "Пароль",
+  "logIn": "Войти",
+  "signUp": "Зарегистрироваться",
+  "noAccount": "Нет аккаунта? Зарегистрироваться",
+  "haveAccount": "Уже есть аккаунт? Войти",
+  "emailRequired": "Введите email",
+  "emailInvalid": "Введите корректный email",
+  "passwordRequired": "Введите пароль",
+  "passwordTooShort": "Пароль должен содержать минимум 6 символов",
+  "confirmEmailMessage": "Проверьте почту для подтверждения аккаунта."
+}
