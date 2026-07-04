@@ -8,6 +8,10 @@ import 'core/providers/locale_provider.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
+import 'core/widgets/language_switcher.dart';
+import 'features/venues/presentation/providers/venue_provider.dart';
+import 'features/venues/presentation/widgets/venue_card.dart';
+import 'features/venues/presentation/screens/venue_detail_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -75,17 +79,48 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final venuesAsync = ref.watch(venuesProvider);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Booki'),
         actions: [
+          const LanguageSwitcher(),
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: () => ref.read(authRepositoryProvider).signOut(),
           ),
         ],
       ),
-      body: const Center(child: Text('Logged in!')),
+      body: RefreshIndicator(
+        onRefresh: () async => ref.invalidate(venuesProvider),
+        child: venuesAsync.when(
+          data: (venues) {
+            if (venues.isEmpty) {
+              return const Center(child: Text('No venues yet'));
+            }
+            return ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: venues.length,
+              itemBuilder: (context, index) {
+                final venue = venues[index];
+                return VenueCard(
+                  venue: venue,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => VenueDetailScreen(venue: venue),
+                      ),
+                    );
+                  },
+                );
+              },
+            );
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (err, _) => Center(child: Text('Failed to load venues: $err')),
+        ),
+      ),
     );
   }
 }
