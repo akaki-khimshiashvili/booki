@@ -109,7 +109,7 @@ class HomeScreen extends ConsumerWidget {
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => VenueDetailScreen(venue: venue),
+                        builder: (_) => VenueDetailScreen(venueId: venue.id),
                       ),
                     );
                   },
