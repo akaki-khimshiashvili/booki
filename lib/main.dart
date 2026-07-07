@@ -12,6 +12,7 @@ import 'core/widgets/language_switcher.dart';
 import 'features/venues/presentation/providers/venue_provider.dart';
 import 'features/venues/presentation/widgets/venue_card.dart';
 import 'features/venues/presentation/screens/venue_detail_screen.dart';
+import 'features/venues/presentation/screens/category_home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -62,7 +63,7 @@ class AuthGate extends ConsumerWidget {
       data: (state) {
         final session = state.session;
         if (session != null) {
-          return const HomeScreen();
+          return const CategoryHomeScreen();
         }
         return const LoginScreen();
       },
