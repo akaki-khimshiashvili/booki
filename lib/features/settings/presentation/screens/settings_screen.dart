@@ -1,0 +1,133 @@
+// lib/features/settings/presentation/screens/settings_screen.dart
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/providers/theme_provider.dart';
+import '../../../../core/providers/locale_provider.dart';
+import '../../../../l10n/generated/app_localizations.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  static const _languageLabels = {
+    'en': 'English',
+    'ru': 'Русский',
+    'ka': 'ქართული',
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final themeMode = ref.watch(themeControllerProvider);
+    final locale =
+        ref.watch(localeControllerProvider) ?? Localizations.localeOf(context);
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.settings)),
+      body: ListView(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(
+              l10n.appearance,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ),
+          _ThemeOptionTile(
+            label: l10n.lightMode,
+            icon: Icons.light_mode_outlined,
+            selected: themeMode == ThemeMode.light,
+            onTap: () => ref
+                .read(themeControllerProvider.notifier)
+                .setThemeMode(ThemeMode.light),
+          ),
+          _ThemeOptionTile(
+            label: l10n.darkMode,
+            icon: Icons.dark_mode_outlined,
+            selected: themeMode == ThemeMode.dark,
+            onTap: () => ref
+                .read(themeControllerProvider.notifier)
+                .setThemeMode(ThemeMode.dark),
+          ),
+          _ThemeOptionTile(
+            label: l10n.systemMode,
+            icon: Icons.settings_suggest_outlined,
+            selected: themeMode == ThemeMode.system,
+            onTap: () => ref
+                .read(themeControllerProvider.notifier)
+                .setThemeMode(ThemeMode.system),
+          ),
+
+          const Divider(height: 32),
+
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              l10n.language,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ),
+          ...supportedLocales.map((loc) {
+            final selected = loc.languageCode == locale.languageCode;
+            return ListTile(
+              leading: const Icon(Icons.language),
+              title: Text(_languageLabels[loc.languageCode]!),
+              trailing: selected
+                  ? Icon(
+                      Icons.check,
+                      color: Theme.of(context).colorScheme.primary,
+                    )
+                  : null,
+              onTap: () =>
+                  ref.read(localeControllerProvider.notifier).setLocale(loc),
+            );
+          }),
+
+          const Divider(height: 32),
+
+          ListTile(
+            leading: Icon(
+              Icons.logout,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            title: Text(
+              l10n.logOut,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+            onTap: () => ref.read(authRepositoryProvider).signOut(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ThemeOptionTile extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ThemeOptionTile({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(label),
+      trailing: selected
+          ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
+          : null,
+      onTap: onTap,
+    );
+  }
+}

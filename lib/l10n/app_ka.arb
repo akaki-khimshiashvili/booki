@@ -1,7 +1,7 @@
 {
   "@@locale": "ka",
   "appTitle": "Booki",
-  "loginWelcome": "კეთილი იყოს დაბრუნება",
+  "loginWelcome": "კეთილი იყოს თქვენი დაბრუნება",
   "signUpTitle": "შექმენი ანგარიში",
   "email": "ელფოსტა",
   "password": "პაროლი",
@@ -13,5 +13,12 @@
   "emailInvalid": "შეიყვანე სწორი ელფოსტა",
   "passwordRequired": "პაროლი სავალდებულოა",
   "passwordTooShort": "პაროლი უნდა შეიცავდეს მინიმუმ 6 სიმბოლოს",
-  "confirmEmailMessage": "დაადასტურე ანგარიში ელფოსტაზე გამოგზავნილი ბმულით."
+  "confirmEmailMessage": "დაადასტურე ანგარიში ელფოსტაზე გამოგზავნილი ბმულით.",
+  "settings": "პარამეტრები",
+  "appearance": "გარეგნობა",
+  "lightMode": "ღია",
+  "darkMode": "მუქი",
+  "systemMode": "სისტემური",
+  "language": "ენა",
+  "logOut": "გასვლა"
 }

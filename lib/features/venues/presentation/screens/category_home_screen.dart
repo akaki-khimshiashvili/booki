@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/language_switcher.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import 'category_venues_screen.dart';
+import '../../../settings/presentation/screens/settings_screen.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 class CategoryDefinition {
   final String title;
@@ -39,10 +41,13 @@ class CategoryHomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Booki'),
         actions: [
-          const LanguageSwitcher(),
           IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () => ref.read(authRepositoryProvider).signOut(),
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () {
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+            },
           ),
         ],
       ),

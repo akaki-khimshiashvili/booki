@@ -12,7 +12,7 @@ class AppLocalizationsKa extends AppLocalizations {
   String get appTitle => 'Booki';
 
   @override
-  String get loginWelcome => 'კეთილი იყოს დაბრუნება';
+  String get loginWelcome => 'კეთილი იყოს თქვენი დაბრუნება';
 
   @override
   String get signUpTitle => 'შექმენი ანგარიში';
@@ -50,4 +50,25 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get confirmEmailMessage =>
       'დაადასტურე ანგარიში ელფოსტაზე გამოგზავნილი ბმულით.';
+
+  @override
+  String get settings => 'პარამეტრები';
+
+  @override
+  String get appearance => 'გარეგნობა';
+
+  @override
+  String get lightMode => 'ღია';
+
+  @override
+  String get darkMode => 'მუქი';
+
+  @override
+  String get systemMode => 'სისტემური';
+
+  @override
+  String get language => 'ენა';
+
+  @override
+  String get logOut => 'გასვლა';
 }

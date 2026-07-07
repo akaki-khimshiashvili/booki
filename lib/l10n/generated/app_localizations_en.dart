@@ -49,4 +49,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get confirmEmailMessage => 'Check your email to confirm your account.';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get appearance => 'Appearance';
+
+  @override
+  String get lightMode => 'Light';
+
+  @override
+  String get darkMode => 'Dark';
+
+  @override
+  String get systemMode => 'System';
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String get logOut => 'Log out';
 }

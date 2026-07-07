@@ -50,4 +50,25 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get confirmEmailMessage =>
       'Проверьте почту для подтверждения аккаунта.';
+
+  @override
+  String get settings => 'Настройки';
+
+  @override
+  String get appearance => 'Внешний вид';
+
+  @override
+  String get lightMode => 'Светлая';
+
+  @override
+  String get darkMode => 'Тёмная';
+
+  @override
+  String get systemMode => 'Системная';
+
+  @override
+  String get language => 'Язык';
+
+  @override
+  String get logOut => 'Выйти';
 }

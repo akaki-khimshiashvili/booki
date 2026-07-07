@@ -13,5 +13,12 @@
   "emailInvalid": "Введите корректный email",
   "passwordRequired": "Введите пароль",
   "passwordTooShort": "Пароль должен содержать минимум 6 символов",
-  "confirmEmailMessage": "Проверьте почту для подтверждения аккаунта."
+  "confirmEmailMessage": "Проверьте почту для подтверждения аккаунта.",
+  "settings": "Настройки",
+  "appearance": "Внешний вид",
+  "lightMode": "Светлая",
+  "darkMode": "Тёмная",
+  "systemMode": "Системная",
+  "language": "Язык",
+  "logOut": "Выйти"
 }

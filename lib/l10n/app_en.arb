@@ -13,5 +13,12 @@
   "emailInvalid": "Enter a valid email",
   "passwordRequired": "Password is required",
   "passwordTooShort": "Password must be at least 6 characters",
-  "confirmEmailMessage": "Check your email to confirm your account."
+  "confirmEmailMessage": "Check your email to confirm your account.",
+  "settings": "Settings",
+  "appearance": "Appearance",
+  "lightMode": "Light",
+  "darkMode": "Dark",
+  "systemMode": "System",
+  "language": "Language",
+  "logOut": "Log out"
 }
