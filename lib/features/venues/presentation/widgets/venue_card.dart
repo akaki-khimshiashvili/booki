@@ -2,6 +2,13 @@
 import 'package:flutter/material.dart';
 import '../../data/venue_model.dart';
 
+const _priceTierLabels = {
+  'budget': '\$',
+  'moderate': '\$\$',
+  'upscale': '\$\$\$',
+  'luxury': '\$\$\$\$',
+};
+
 class VenueCard extends StatelessWidget {
   final Venue venue;
   final VoidCallback onTap;
@@ -10,86 +17,195 @@ class VenueCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: 16 / 9,
-              child: venue.coverImageUrl != null
-                  ? Image.network(
-                      venue.coverImageUrl!,
-                      fit: BoxFit.cover,
-                      loadingBuilder: (context, child, progress) {
-                        if (progress == null) return child;
-                        return const Center(
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        );
-                      },
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        color: Theme.of(context).colorScheme.surfaceVariant,
-                        child: const Icon(Icons.broken_image_outlined),
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: AspectRatio(
+            aspectRatio: 4 / 3,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Background image
+                venue.coverImageUrl != null
+                    ? Image.network(
+                        venue.coverImageUrl!,
+                        fit: BoxFit.cover,
+                        loadingBuilder: (context, child, progress) {
+                          if (progress == null) return child;
+                          return Container(
+                            color: colorScheme.surfaceContainerHigh,
+                          );
+                        },
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          color: colorScheme.surfaceContainerHigh,
+                          child: Icon(
+                            Icons.image_not_supported_outlined,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    : Container(
+                        color: colorScheme.surfaceContainerHigh,
+                        child: Icon(
+                          Icons.storefront_outlined,
+                          size: 40,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    )
-                  : Container(
-                      color: Theme.of(context).colorScheme.surfaceVariant,
-                      child: const Icon(Icons.image_not_supported_outlined),
+
+                // Gradient scrim for text legibility
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0.4, 1.0],
+                      colors: [
+                        Colors.black.withValues(alpha: 0),
+                        Colors.black.withValues(alpha: 0.75),
+                      ],
                     ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    venue.title,
-                    style: Theme.of(context).textTheme.titleMedium,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 6),
-                  Row(
+                ),
+
+                // Rating badge, top-left
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  child: _RatingBadge(
+                    rating: venue.ratingAvg,
+                    count: venue.ratingCount,
+                  ),
+                ),
+
+                // Price tier badge, top-right (only if set)
+                if (venue.priceTier != null)
+                  Positioned(
+                    top: 12,
+                    right: 12,
+                    child: _Pill(
+                      label: _priceTierLabels[venue.priceTier] ?? '',
+                    ),
+                  ),
+
+                // Text content, bottom
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 14,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      ..._buildStars(venue.ratingAvg),
-                      const SizedBox(width: 6),
                       Text(
-                        '${venue.ratingAvg.toStringAsFixed(1)} (${venue.ratingCount})',
-                        style: Theme.of(context).textTheme.bodySmall,
+                        venue.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
+                      if (venue.cuisines.isNotEmpty ||
+                          venue.districtName != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          [
+                            if (venue.cuisines.isNotEmpty)
+                              venue.cuisines.take(2).join(' · '),
+                            if (venue.districtName != null) venue.districtName!,
+                          ].join(' • '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
-                  if (venue.cuisines.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      venue.cuisines.join(' · '),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
+}
 
-  List<Widget> _buildStars(double rating) {
-    final rounded = rating.round().clamp(0, 5);
-    return List.generate(5, (i) {
-      return Icon(
-        i < rounded ? Icons.star : Icons.star_border,
-        size: 16,
-        color: Colors.amber,
-      );
-    });
+class _RatingBadge extends StatelessWidget {
+  final double rating;
+  final int count;
+
+  const _RatingBadge({required this.rating, required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.star_rounded, size: 15, color: Color(0xFFE0A94A)),
+          const SizedBox(width: 4),
+          Text(
+            rating > 0 ? rating.toStringAsFixed(1) : 'New',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (count > 0) ...[
+            const SizedBox(width: 3),
+            Text(
+              '($count)',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.75),
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  final String label;
+
+  const _Pill({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
   }
 }

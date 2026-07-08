@@ -1,16 +1,33 @@
 // lib/core/theme/app_theme.dart
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
   AppTheme._();
 
-  // Brand accent — warm gold, reads well on both light and dark surfaces
   static const _accent = Color(0xFFE0A94A);
 
   static const _darkBase = Color(0xFF1D1D20);
   static const _darkSurfaceContainer = Color(0xFF26262A);
   static const _darkSurfaceContainerHigh = Color(0xFF2C2C31);
   static const _darkOutline = Color(0xFF3A3A40);
+
+  static TextTheme _buildTextTheme(TextTheme base) {
+    return GoogleFonts.interTextTheme(base).copyWith(
+      titleLarge: GoogleFonts.plusJakartaSans(
+        textStyle: base.titleLarge,
+        fontWeight: FontWeight.w600,
+      ),
+      titleMedium: GoogleFonts.plusJakartaSans(
+        textStyle: base.titleMedium,
+        fontWeight: FontWeight.w600,
+      ),
+      headlineSmall: GoogleFonts.plusJakartaSans(
+        textStyle: base.headlineSmall,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+  }
 
   static ThemeData get light {
     final colorScheme = ColorScheme.fromSeed(
@@ -21,6 +38,7 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: colorScheme.surface,
+      textTheme: _buildTextTheme(ThemeData.light().textTheme),
       appBarTheme: AppBarTheme(
         backgroundColor: colorScheme.surface,
         foregroundColor: colorScheme.onSurface,
@@ -54,6 +72,7 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: _darkBase,
+      textTheme: _buildTextTheme(ThemeData.dark().textTheme),
       appBarTheme: AppBarTheme(
         backgroundColor: _darkBase,
         foregroundColor: colorScheme.onSurface,
