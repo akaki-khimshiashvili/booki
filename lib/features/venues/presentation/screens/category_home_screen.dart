@@ -1,34 +1,40 @@
 // lib/features/venues/presentation/screens/category_home_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/widgets/language_switcher.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
-import 'category_venues_screen.dart';
-import '../../../settings/presentation/screens/settings_screen.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../settings/presentation/screens/settings_screen.dart';
+import 'category_venues_screen.dart';
 
 class CategoryDefinition {
   final String title;
+  final String subtitle;
   final IconData icon;
-  final List<String> categoryKeys; // matches venues.primary_category values
+  final List<String> categoryKeys;
+  final Color accentColor;
 
   const CategoryDefinition({
     required this.title,
+    required this.subtitle,
     required this.icon,
     required this.categoryKeys,
+    required this.accentColor,
   });
 }
 
 const categories = <CategoryDefinition>[
   CategoryDefinition(
-    title: 'Restaurants & Cafes',
+    title: 'Restaurants',
+    subtitle: 'Georgian cuisine, fine dining & more',
     icon: Icons.restaurant_outlined,
-    categoryKeys: ['restaurant', 'cafe'],
+    categoryKeys: ['restaurant'],
+    accentColor: Color(0xFFE0A94A),
   ),
   CategoryDefinition(
-    title: 'Gaming Hubs',
-    icon: Icons.sports_esports_outlined,
-    categoryKeys: ['gaming_hub'],
+    title: 'Cafes',
+    subtitle: 'Coffee, brunch & cozy spots',
+    icon: Icons.local_cafe_outlined,
+    categoryKeys: ['cafe'],
+    accentColor: Color(0xFFB08968),
   ),
 ];
 
@@ -51,18 +57,12 @@ class CategoryHomeScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: GridView.builder(
+      body: ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: categories.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          childAspectRatio: 1.1,
-        ),
         itemBuilder: (context, index) {
           final category = categories[index];
-          return _CategoryCard(
+          return _CategoryRow(
             category: category,
             onTap: () {
               Navigator.of(context).push(
@@ -78,33 +78,69 @@ class CategoryHomeScreen extends ConsumerWidget {
   }
 }
 
-class _CategoryCard extends StatelessWidget {
+class _CategoryRow extends StatelessWidget {
   final CategoryDefinition category;
   final VoidCallback onTap;
 
-  const _CategoryCard({required this.category, required this.onTap});
+  const _CategoryRow({required this.category, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              category.icon,
-              size: 40,
-              color: Theme.of(context).colorScheme.primary,
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Material(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: category.accentColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(
+                    category.icon,
+                    color: category.accentColor,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        category.title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        category.subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+              ],
             ),
-            const SizedBox(height: 12),
-            Text(
-              category.title,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ],
+          ),
         ),
       ),
     );
