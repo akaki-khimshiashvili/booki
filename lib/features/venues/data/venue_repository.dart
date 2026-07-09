@@ -4,6 +4,7 @@ import '../../../core/error/failure.dart';
 import 'venue_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'venue_detail_model.dart';
+import 'venue_review_model.dart';
 
 class VenueRepository {
   final _client = SupabaseConfig.client;
@@ -47,6 +48,41 @@ class VenueRepository {
       return (data as List)
           .map((row) => VenueMediaItem.fromJson(row as Map<String, dynamic>))
           .toList();
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  Future<List<VenueReview>> fetchVenueReviews(String venueId) async {
+    try {
+      final data = await _client.rpc(
+        'get_venue_reviews',
+        params: {'p_venue_id': venueId},
+      );
+      return (data as List)
+          .map((row) => VenueReview.fromJson(row as Map<String, dynamic>))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  Future<void> submitReview({
+    required String venueId,
+    required int rating,
+    String? comment,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) {
+      throw AppFailure('You must be logged in to leave a review');
+    }
+    try {
+      await _client.from('ratings').upsert({
+        'venue_id': venueId,
+        'user_id': userId,
+        'rating': rating,
+        'comment': comment,
+      }, onConflict: 'venue_id,user_id');
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }

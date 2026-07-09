@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../providers/venue_detail_provider.dart';
 import '../../data/venue_detail_model.dart';
+import '../widgets/review_section.dart';
+import '../../../../core/utils/text_formatting.dart';
 
 class VenueDetailScreen extends ConsumerWidget {
   final String venueId;
@@ -104,7 +106,7 @@ class VenueDetailScreen extends ConsumerWidget {
                             children: venue.cuisines
                                 .map(
                                   (c) => Chip(
-                                    label: Text(c),
+                                    label: Text(formatEnumLabel(c)),
                                     visualDensity: VisualDensity.compact,
                                   ),
                                 )
@@ -432,6 +434,8 @@ class _AboutTab extends StatelessWidget {
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
+        const SizedBox(height: 24),
+        ReviewSection(venueId: venue.id),
       ],
     );
   }

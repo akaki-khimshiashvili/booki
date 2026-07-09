@@ -22,10 +22,12 @@ class CategoryVenuesScreen extends ConsumerWidget {
     final categoryKey = category.title;
     final venuesAsync = ref.watch(venuesProvider);
     final filteredAsync = ref.watch(
-      filteredVenuesProvider((
-        categoryKey: categoryKey,
-        categories: category.categoryKeys,
-      )),
+      filteredVenuesProvider(
+        FilteredVenuesArgs(
+          categoryKey: categoryKey,
+          categories: category.categoryKeys,
+        ),
+      ),
     );
     final filters = ref.watch(venueFilterProvider(categoryKey));
     final controller = ref.read(venueFilterProvider(categoryKey).notifier);

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/venue_filter_provider.dart';
+import '../../../../core/utils/text_formatting.dart';
 
 const priceTierLabels = {
   'budget': '\$',
@@ -54,6 +55,37 @@ class RestaurantFilterSheet extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
 
+              Text('Sort by', style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('Recommended'),
+                    selected: filters.sortOption == VenueSortOption.recommended,
+                    onSelected: (_) =>
+                        controller.setSortOption(VenueSortOption.recommended),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Highest rated'),
+                    selected:
+                        filters.sortOption == VenueSortOption.ratingHighToLow,
+                    onSelected: (_) => controller.setSortOption(
+                      VenueSortOption.ratingHighToLow,
+                    ),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Lowest rated'),
+                    selected:
+                        filters.sortOption == VenueSortOption.ratingLowToHigh,
+                    onSelected: (_) => controller.setSortOption(
+                      VenueSortOption.ratingLowToHigh,
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 20),
               Text('Price', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 8),
               Wrap(
@@ -79,7 +111,7 @@ class RestaurantFilterSheet extends ConsumerWidget {
                 children: availableCuisines.map((cuisine) {
                   final selected = filters.selectedCuisines.contains(cuisine);
                   return FilterChip(
-                    label: Text(cuisine),
+                    label: Text(formatEnumLabel(cuisine)),
                     selected: selected,
                     onSelected: (_) => controller.toggleCuisine(cuisine),
                   );

@@ -4,12 +4,15 @@ import '../../data/venue_model.dart';
 import 'venue_provider.dart';
 import 'package:flutter/material.dart';
 
+enum VenueSortOption { recommended, ratingHighToLow, ratingLowToHigh }
+
 class VenueFilters {
   final String searchQuery;
   final Set<String> selectedCuisines;
   final Set<String> selectedPriceTiers;
   final String? selectedDistrictId;
   final RangeValues? hourlyRateRange;
+  final VenueSortOption sortOption;
 
   const VenueFilters({
     this.searchQuery = '',
@@ -17,6 +20,7 @@ class VenueFilters {
     this.selectedPriceTiers = const {},
     this.selectedDistrictId,
     this.hourlyRateRange,
+    this.sortOption = VenueSortOption.recommended,
   });
 
   VenueFilters copyWith({
@@ -27,6 +31,7 @@ class VenueFilters {
     bool clearDistrict = false,
     RangeValues? hourlyRateRange,
     bool clearHourlyRate = false,
+    VenueSortOption? sortOption,
   }) {
     return VenueFilters(
       searchQuery: searchQuery ?? this.searchQuery,
@@ -38,6 +43,7 @@ class VenueFilters {
       hourlyRateRange: clearHourlyRate
           ? null
           : (hourlyRateRange ?? this.hourlyRateRange),
+      sortOption: sortOption ?? this.sortOption,
     );
   }
 
@@ -46,14 +52,16 @@ class VenueFilters {
       selectedCuisines.isNotEmpty ||
       selectedPriceTiers.isNotEmpty ||
       selectedDistrictId != null ||
-      hourlyRateRange != null;
+      hourlyRateRange != null ||
+      sortOption != VenueSortOption.recommended;
 
   int get activeCount =>
       (searchQuery.isNotEmpty ? 1 : 0) +
       (selectedCuisines.isNotEmpty ? 1 : 0) +
       (selectedPriceTiers.isNotEmpty ? 1 : 0) +
       (selectedDistrictId != null ? 1 : 0) +
-      (hourlyRateRange != null ? 1 : 0);
+      (hourlyRateRange != null ? 1 : 0) +
+      (sortOption != VenueSortOption.recommended ? 1 : 0);
 }
 
 // One filter-state instance per category screen (keyed by category title)
@@ -67,6 +75,10 @@ class VenueFilterController extends StateNotifier<VenueFilters> {
 
   void setSearchQuery(String query) =>
       state = state.copyWith(searchQuery: query);
+
+  void setSortOption(VenueSortOption option) {
+    state = state.copyWith(sortOption: option);
+  }
 
   void toggleCuisine(String cuisine) {
     final updated = Set<String>.from(state.selectedCuisines);
@@ -95,12 +107,40 @@ class VenueFilterController extends StateNotifier<VenueFilters> {
   void reset() => state = const VenueFilters();
 }
 
+// Plain class instead of a record type — avoids generic/record parsing
+// ambiguity as a Provider.family argument
+class FilteredVenuesArgs {
+  final String categoryKey;
+  final List<String> categories;
+
+  const FilteredVenuesArgs({
+    required this.categoryKey,
+    required this.categories,
+  });
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is FilteredVenuesArgs &&
+        other.categoryKey == categoryKey &&
+        _listEquals(other.categories, categories);
+  }
+
+  @override
+  int get hashCode => Object.hash(categoryKey, Object.hashAll(categories));
+
+  static bool _listEquals(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+}
+
 // Applies filters + category scoping to the full venue list
 final filteredVenuesProvider = Provider.family
-    .autoDispose<
-      AsyncValue<List<Venue>>,
-      ({String categoryKey, List<String> categories})
-    >((ref, args) {
+    .autoDispose<AsyncValue<List<Venue>>, FilteredVenuesArgs>((ref, args) {
       final venuesAsync = ref.watch(venuesProvider);
       final filters = ref.watch(venueFilterProvider(args.categoryKey));
 
@@ -144,6 +184,17 @@ final filteredVenuesProvider = Provider.family
             return v.hourlyRate! >= filters.hourlyRateRange!.start &&
                 v.hourlyRate! <= filters.hourlyRateRange!.end;
           }).toList();
+        }
+
+        switch (filters.sortOption) {
+          case VenueSortOption.ratingHighToLow:
+            result.sort((a, b) => b.ratingAvg.compareTo(a.ratingAvg));
+            break;
+          case VenueSortOption.ratingLowToHigh:
+            result.sort((a, b) => a.ratingAvg.compareTo(b.ratingAvg));
+            break;
+          case VenueSortOption.recommended:
+            break;
         }
 
         return result;

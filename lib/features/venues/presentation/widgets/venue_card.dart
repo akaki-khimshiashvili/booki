@@ -1,6 +1,7 @@
 // lib/features/venues/presentation/widgets/venue_card.dart
 import 'package:flutter/material.dart';
 import '../../data/venue_model.dart';
+import '../../../../core/utils/text_formatting.dart';
 
 const _priceTierLabels = {
   'budget': '\$',
@@ -120,7 +121,10 @@ class VenueCard extends StatelessWidget {
                         Text(
                           [
                             if (venue.cuisines.isNotEmpty)
-                              venue.cuisines.take(2).join(' · '),
+                              venue.cuisines
+                                  .take(2)
+                                  .map(formatEnumLabel)
+                                  .join(' · '),
                             if (venue.districtName != null) venue.districtName!,
                           ].join(' • '),
                           maxLines: 1,
