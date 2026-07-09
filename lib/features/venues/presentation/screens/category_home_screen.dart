@@ -1,7 +1,6 @@
 // lib/features/venues/presentation/screens/category_home_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../l10n/generated/app_localizations.dart';
 import '../../../settings/presentation/screens/settings_screen.dart';
 import 'category_venues_screen.dart';
 
@@ -11,6 +10,7 @@ class CategoryDefinition {
   final IconData icon;
   final List<String> categoryKeys;
   final Color accentColor;
+  final String? backgroundImageUrl;
 
   const CategoryDefinition({
     required this.title,
@@ -18,23 +18,17 @@ class CategoryDefinition {
     required this.icon,
     required this.categoryKeys,
     required this.accentColor,
+    this.backgroundImageUrl,
   });
 }
 
 const categories = <CategoryDefinition>[
   CategoryDefinition(
-    title: 'Restaurants',
-    subtitle: 'Georgian cuisine, fine dining & more',
+    title: 'Restaurants & Cafes',
+    subtitle: 'Georgian cuisine, coffee, brunch & more',
     icon: Icons.restaurant_outlined,
-    categoryKeys: ['restaurant'],
+    categoryKeys: ['restaurant', 'cafe'],
     accentColor: Color(0xFFE0A94A),
-  ),
-  CategoryDefinition(
-    title: 'Cafes',
-    subtitle: 'Coffee, brunch & cozy spots',
-    icon: Icons.local_cafe_outlined,
-    categoryKeys: ['cafe'],
-    accentColor: Color(0xFFB08968),
   ),
 ];
 
@@ -93,51 +87,91 @@ class _CategoryRow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 16),
       child: Material(
         color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Row(
+          child: SizedBox(
+            height: 200,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
+                // Decorative tinted background instead of flat color
                 Container(
-                  width: 56,
-                  height: 56,
                   decoration: BoxDecoration(
-                    color: category.accentColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    category.icon,
-                    color: category.accentColor,
-                    size: 28,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        category.accentColor.withValues(alpha: 0.25),
+                        colorScheme.surfaceContainerLow,
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
+
+                // Large watermark icon, bottom-right
+                Positioned(
+                  right: -10,
+                  bottom: -10,
+                  child: Icon(
+                    category.icon,
+                    size: 140,
+                    color: category.accentColor.withValues(alpha: 0.15),
+                  ),
+                ),
+
+                // Content
+                Padding(
+                  padding: const EdgeInsets.all(24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        category.title,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: category.accentColor.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(
+                          category.icon,
+                          color: category.accentColor,
+                          size: 28,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        category.subtitle,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            category.title,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  category.subtitle,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                Icons.arrow_forward,
+                                color: category.accentColor,
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
               ],
             ),
           ),
