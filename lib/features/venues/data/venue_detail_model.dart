@@ -7,14 +7,11 @@ class VenueDetail {
   final String? description;
   final String primaryCategory;
   final String? addressLine;
-  final String? phone;
   final String? whatsapp;
   final String? websiteUrl;
   final String? instagramUrl;
   final String? facebookUrl;
   final String? telegramUrl;
-  final String? woltUrl;
-  final String? boltFoodUrl;
   final double ratingAvg;
   final int ratingCount;
   final double? latitude;
@@ -27,14 +24,11 @@ class VenueDetail {
     this.description,
     required this.primaryCategory,
     this.addressLine,
-    this.phone,
     this.whatsapp,
     this.websiteUrl,
     this.instagramUrl,
     this.facebookUrl,
     this.telegramUrl,
-    this.woltUrl,
-    this.boltFoodUrl,
     required this.ratingAvg,
     required this.ratingCount,
     this.latitude,
@@ -49,14 +43,11 @@ class VenueDetail {
       description: json['description'] as String?,
       primaryCategory: json['primary_category'] as String? ?? '',
       addressLine: json['address_line'] as String?,
-      phone: json['phone'] as String?,
       whatsapp: json['whatsapp'] as String?,
       websiteUrl: json['website_url'] as String?,
       instagramUrl: json['instagram_url'] as String?,
       facebookUrl: json['facebook_url'] as String?,
       telegramUrl: json['telegram_url'] as String?,
-      woltUrl: json['wolt_url'] as String?,
-      boltFoodUrl: json['bolt_food_url'] as String?,
       ratingAvg: (json['rating_avg'] as num?)?.toDouble() ?? 0,
       ratingCount: (json['rating_count'] as num?)?.toInt() ?? 0,
       latitude: (json['latitude'] as num?)?.toDouble(),

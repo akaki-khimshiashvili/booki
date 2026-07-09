@@ -18,191 +18,127 @@ class VenueDetailScreen extends ConsumerWidget {
     return Scaffold(
       body: detailAsync.when(
         data: (venue) {
-          return CustomScrollView(
-            slivers: [
-              SliverAppBar(
-                expandedHeight: 240,
-                pinned: true,
-                flexibleSpace: FlexibleSpaceBar(
-                  background: mediaAsync.when(
-                    data: (mediaList) {
-                      final cover = mediaList.isNotEmpty
-                          ? mediaList.first.url
-                          : null;
-                      return cover != null
-                          ? Image.network(cover, fit: BoxFit.cover)
-                          : Container(color: Colors.grey.shade300);
-                    },
-                    loading: () => Container(color: Colors.grey.shade200),
-                    error: (_, __) => Container(color: Colors.grey.shade300),
-                  ),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        venue.title,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          ..._buildStars(venue.ratingAvg),
-                          const SizedBox(width: 8),
-                          Text(
-                            '${venue.ratingAvg.toStringAsFixed(1)} (${venue.ratingCount} reviews)',
-                            style: Theme.of(context).textTheme.bodyMedium,
+          return DefaultTabController(
+            length: 3,
+            child: SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  // Cover photo with a floating back button on top
+                  SizedBox(
+                    height: 220,
+                    width: double.infinity,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        mediaAsync.when(
+                          data: (mediaList) {
+                            final cover = mediaList.isNotEmpty
+                                ? mediaList.first.url
+                                : null;
+                            return cover != null
+                                ? Image.network(
+                                    cover,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => Container(
+                                      color: Colors.grey.shade300,
+                                      child: const Icon(
+                                        Icons.image_not_supported_outlined,
+                                      ),
+                                    ),
+                                  )
+                                : Container(color: Colors.grey.shade300);
+                          },
+                          loading: () => Container(color: Colors.grey.shade200),
+                          error: (_, __) =>
+                              Container(color: Colors.grey.shade300),
+                        ),
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          child: SafeArea(
+                            bottom: false,
+                            child: CircleAvatar(
+                              backgroundColor: Colors.black.withValues(
+                                alpha: 0.5,
+                              ),
+                              child: IconButton(
+                                icon: const Icon(
+                                  Icons.arrow_back,
+                                  color: Colors.white,
+                                ),
+                                onPressed: () => Navigator.of(context).pop(),
+                              ),
+                            ),
                           ),
-                        ],
-                      ),
-                      if (venue.cuisines.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 6,
-                          children: venue.cuisines
-                              .map((c) => Chip(label: Text(c)))
-                              .toList(),
                         ),
                       ],
-                      if (venue.addressLine != null) ...[
-                        const SizedBox(height: 16),
+                    ),
+                  ),
+
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          venue.title,
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 6),
                         Row(
                           children: [
-                            const Icon(Icons.location_on_outlined, size: 18),
-                            const SizedBox(width: 6),
-                            Expanded(child: Text(venue.addressLine!)),
+                            ..._buildStars(venue.ratingAvg),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${venue.ratingAvg.toStringAsFixed(1)} (${venue.ratingCount} reviews)',
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
                           ],
                         ),
+                        if (venue.cuisines.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            children: venue.cuisines
+                                .map(
+                                  (c) => Chip(
+                                    label: Text(c),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ],
                       ],
-                      if (venue.description != null &&
-                          venue.description!.isNotEmpty) ...[
-                        const SizedBox(height: 16),
-                        Text(
-                          venue.description!,
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ],
-                      const SizedBox(height: 20),
-                      _buildContactRow(context, venue),
+                    ),
+                  ),
 
-                      // Category-grouped gallery
-                      mediaAsync.when(
-                        data: (mediaList) => _buildGallery(context, mediaList),
-                        loading: () => const Padding(
-                          padding: EdgeInsets.only(top: 20),
-                          child: Center(child: CircularProgressIndicator()),
-                        ),
-                        error: (_, __) => const SizedBox.shrink(),
-                      ),
+                  const TabBar(
+                    tabs: [
+                      Tab(text: 'Overview'),
+                      Tab(text: 'Menu'),
+                      Tab(text: 'About'),
                     ],
                   ),
-                ),
+
+                  Expanded(
+                    child: TabBarView(
+                      children: [
+                        _OverviewTab(venue: venue, mediaAsync: mediaAsync),
+                        _MenuTab(mediaAsync: mediaAsync),
+                        _AboutTab(venue: venue),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => Center(child: Text('Failed to load venue: $err')),
-      ),
-    );
-  }
-
-  Widget _buildGallery(BuildContext context, List<VenueMediaItem> mediaList) {
-    if (mediaList.isEmpty) return const SizedBox.shrink();
-
-    const categoryOrder = ['exterior', 'interior', 'menu', 'food'];
-    final grouped = <String, List<VenueMediaItem>>{};
-    for (final item in mediaList) {
-      grouped.putIfAbsent(item.category, () => []).add(item);
-    }
-
-    final orderedCategories = [
-      ...categoryOrder.where((c) => grouped.containsKey(c)),
-      ...grouped.keys.where((c) => !categoryOrder.contains(c)),
-    ];
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: orderedCategories.map((category) {
-          final items = grouped[category]!;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _categoryLabel(category),
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 100,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      return GestureDetector(
-                        onTap: () => _openGallery(context, items, index),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.network(
-                            items[index].url,
-                            width: 100,
-                            height: 100,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
-                              width: 100,
-                              height: 100,
-                              color: Colors.grey.shade300,
-                              child: const Icon(Icons.broken_image_outlined),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  String _categoryLabel(String category) {
-    switch (category) {
-      case 'exterior':
-        return 'Exterior';
-      case 'interior':
-        return 'Interior';
-      case 'menu':
-        return 'Menu';
-      case 'food':
-        return 'Food';
-      default:
-        return category.isNotEmpty
-            ? category[0].toUpperCase() + category.substring(1)
-            : category;
-    }
-  }
-
-  void _openGallery(
-    BuildContext context,
-    List<VenueMediaItem> items,
-    int initialIndex,
-  ) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) =>
-            _FullscreenGallery(items: items, initialIndex: initialIndex),
       ),
     );
   }
@@ -217,19 +153,101 @@ class VenueDetailScreen extends ConsumerWidget {
       );
     });
   }
+}
+
+// ---------------------------------------------------------------------
+// Overview tab: location, contact info, Highlights (exterior/interior)
+// ---------------------------------------------------------------------
+class _OverviewTab extends StatelessWidget {
+  final VenueDetail venue;
+  final AsyncValue<List<VenueMediaItem>> mediaAsync;
+
+  const _OverviewTab({required this.venue, required this.mediaAsync});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        if (venue.addressLine != null) ...[
+          Row(
+            children: [
+              const Icon(Icons.location_on_outlined, size: 18),
+              const SizedBox(width: 6),
+              Expanded(child: Text(venue.addressLine!)),
+            ],
+          ),
+          const SizedBox(height: 20),
+        ],
+
+        _buildContactRow(context, venue),
+
+        mediaAsync.when(
+          data: (mediaList) {
+            final highlights = mediaList
+                .where(
+                  (m) => m.category == 'exterior' || m.category == 'interior',
+                )
+                .toList();
+            if (highlights.isEmpty) return const SizedBox.shrink();
+
+            return Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Highlights',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: highlights.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 1,
+                        ),
+                    itemBuilder: (context, index) {
+                      return GestureDetector(
+                        onTap: () => _openGallery(context, highlights, index),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.network(
+                            highlights[index].url,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              color: Colors.grey.shade300,
+                              child: const Icon(Icons.broken_image_outlined),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            );
+          },
+          loading: () => const Padding(
+            padding: EdgeInsets.only(top: 24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (_, __) => const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
 
   Widget _buildContactRow(BuildContext context, VenueDetail venue) {
     final actions = <Widget>[];
 
-    if (venue.phone != null) {
-      actions.add(
-        _ContactButton(
-          icon: Icons.phone,
-          label: 'Call',
-          onTap: () => launchUrl(Uri.parse('tel:${venue.phone}')),
-        ),
-      );
-    }
     if (venue.whatsapp != null) {
       actions.add(
         _ContactButton(
@@ -275,28 +293,147 @@ class VenueDetailScreen extends ConsumerWidget {
         ),
       );
     }
-    if (venue.woltUrl != null) {
-      actions.add(
-        _ContactButton(
-          icon: Icons.delivery_dining_outlined,
-          label: 'Wolt',
-          onTap: () => launchUrl(Uri.parse(venue.woltUrl!)),
-        ),
-      );
-    }
-    if (venue.boltFoodUrl != null) {
-      actions.add(
-        _ContactButton(
-          icon: Icons.delivery_dining_outlined,
-          label: 'Bolt Food',
-          onTap: () => launchUrl(Uri.parse(venue.boltFoodUrl!)),
-        ),
-      );
-    }
 
     if (actions.isEmpty) return const SizedBox.shrink();
 
     return Wrap(spacing: 12, runSpacing: 8, children: actions);
+  }
+
+  void _openGallery(
+    BuildContext context,
+    List<VenueMediaItem> items,
+    int initialIndex,
+  ) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            _FullscreenGallery(items: items, initialIndex: initialIndex),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------
+// Menu tab: menu photos + food photos
+// ---------------------------------------------------------------------
+class _MenuTab extends StatelessWidget {
+  final AsyncValue<List<VenueMediaItem>> mediaAsync;
+
+  const _MenuTab({required this.mediaAsync});
+
+  @override
+  Widget build(BuildContext context) {
+    return mediaAsync.when(
+      data: (mediaList) {
+        final menuItems = mediaList.where((m) => m.category == 'menu').toList();
+        final foodItems = mediaList.where((m) => m.category == 'food').toList();
+
+        if (menuItems.isEmpty && foodItems.isEmpty) {
+          return const Center(child: Text('No menu or food photos yet'));
+        }
+
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            if (menuItems.isNotEmpty) ...[
+              Text(
+                'Menu',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 10),
+              _PhotoGrid(items: menuItems),
+              const SizedBox(height: 24),
+            ],
+            if (foodItems.isNotEmpty) ...[
+              Text(
+                'Food',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 10),
+              _PhotoGrid(items: foodItems),
+            ],
+          ],
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, __) => const Center(child: Text('Failed to load photos')),
+    );
+  }
+}
+
+class _PhotoGrid extends StatelessWidget {
+  final List<VenueMediaItem> items;
+
+  const _PhotoGrid({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: items.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
+        childAspectRatio: 1,
+      ),
+      itemBuilder: (context, index) {
+        return GestureDetector(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  _FullscreenGallery(items: items, initialIndex: index),
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.network(
+              items[index].url,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                color: Colors.grey.shade300,
+                child: const Icon(Icons.broken_image_outlined),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ---------------------------------------------------------------------
+// About tab: description (placeholder for now — expand later)
+// ---------------------------------------------------------------------
+class _AboutTab extends StatelessWidget {
+  final VenueDetail venue;
+
+  const _AboutTab({required this.venue});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        if (venue.description != null && venue.description!.isNotEmpty)
+          Text(
+            venue.description!,
+            style: Theme.of(context).textTheme.bodyMedium,
+          )
+        else
+          Text(
+            'No additional information yet.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+      ],
+    );
   }
 }
 
