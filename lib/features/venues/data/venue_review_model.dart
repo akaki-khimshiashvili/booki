@@ -5,6 +5,7 @@ class VenueReview {
   final int rating;
   final String? comment;
   final DateTime createdAt;
+  final bool isAnonymous;
   final String reviewerName;
 
   VenueReview({
@@ -13,6 +14,7 @@ class VenueReview {
     required this.rating,
     this.comment,
     required this.createdAt,
+    required this.isAnonymous,
     required this.reviewerName,
   });
 
@@ -23,6 +25,7 @@ class VenueReview {
       rating: (json['rating'] as num).toInt(),
       comment: json['comment'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
+      isAnonymous: json['is_anonymous'] as bool? ?? false,
       reviewerName: json['reviewer_name'] as String? ?? 'Anonymous',
     );
   }

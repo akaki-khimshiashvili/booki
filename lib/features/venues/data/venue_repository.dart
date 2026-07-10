@@ -67,10 +67,12 @@ class VenueRepository {
     }
   }
 
+  // lib/features/venues/data/venue_repository.dart — replace submitReview, add deleteReview
   Future<void> submitReview({
     required String venueId,
     required int rating,
     String? comment,
+    required bool isAnonymous,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) {
@@ -82,7 +84,16 @@ class VenueRepository {
         'user_id': userId,
         'rating': rating,
         'comment': comment,
+        'is_anonymous': isAnonymous,
       }, onConflict: 'venue_id,user_id');
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  Future<void> deleteReview(String reviewId) async {
+    try {
+      await _client.from('ratings').delete().eq('id', reviewId);
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }

@@ -4,128 +4,90 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../data/venue_review_model.dart';
 import '../providers/venue_review_provider.dart';
-import 'star_rating_input.dart';
+import 'review_composer_sheet.dart';
 
-const _maxCommentLength = 500;
 const _collapsedCharLimit = 150;
 
-class ReviewSection extends ConsumerStatefulWidget {
+class ReviewSection extends ConsumerWidget {
   final String venueId;
 
   const ReviewSection({super.key, required this.venueId});
 
-  @override
-  ConsumerState<ReviewSection> createState() => _ReviewSectionState();
-}
-
-class _ReviewSectionState extends ConsumerState<ReviewSection> {
-  int _rating = 0;
-  final _commentController = TextEditingController();
-
-  @override
-  void dispose() {
-    _commentController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_rating == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a star rating')),
-      );
-      return;
-    }
-
-    final controller = ref.read(reviewSubmissionProvider.notifier);
-    final success = await controller.submit(
-      venueId: widget.venueId,
-      rating: _rating,
-      comment: _commentController.text.trim().isEmpty
-          ? null
-          : _commentController.text.trim(),
+  Future<void> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    VenueReview review,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete review?'),
+        content: const Text(
+          'This will permanently remove your review. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
     );
 
-    if (!mounted) return;
+    if (confirmed != true) return;
+    if (!context.mounted) return;
 
-    if (success) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Thanks for your review!')));
-      setState(() {
-        _rating = 0;
-        _commentController.clear();
-      });
-    } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Failed to submit review')));
-    }
+    final controller = ref.read(reviewSubmissionProvider.notifier);
+    final success = await controller.delete(
+      reviewId: review.id,
+      venueId: venueId,
+    );
+
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(success ? 'Review deleted' : 'Failed to delete review'),
+      ),
+    );
   }
 
   @override
-  Widget build(BuildContext context) {
-    final reviewsAsync = ref.watch(venueReviewsProvider(widget.venueId));
-    final submissionState = ref.watch(reviewSubmissionProvider);
-    final isSubmitting = submissionState.isLoading;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reviewsAsync = ref.watch(venueReviewsProvider(venueId));
+    final myReview = ref.watch(myReviewProvider(venueId));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Reviews',
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 12),
-
-        // Leave a review card
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Leave a review',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 10),
-                StarRatingInput(
-                  rating: _rating,
-                  onChanged: (value) => setState(() => _rating = value),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _commentController,
-                  maxLength: _maxCommentLength,
-                  maxLines: 4,
-                  minLines: 2,
-                  decoration: const InputDecoration(
-                    hintText: 'What did you like most?',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton(
-                    onPressed: isSubmitting ? null : _submit,
-                    child: isSubmitting
-                        ? const SizedBox(
-                            height: 18,
-                            width: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Submit'),
-                  ),
-                ),
-              ],
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Reviews',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
-          ),
+            OutlinedButton.icon(
+              onPressed: () => showReviewComposer(
+                context,
+                venueId: venueId,
+                existingReview: myReview,
+              ),
+              icon: Icon(myReview != null ? Icons.edit_outlined : Icons.add),
+              label: Text(
+                myReview != null ? 'Edit Your Review' : 'Write a Review',
+              ),
+            ),
+          ],
         ),
-
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
 
         reviewsAsync.when(
           data: (reviews) {
@@ -136,9 +98,23 @@ class _ReviewSectionState extends ConsumerState<ReviewSection> {
               );
             }
             return Column(
-              children: reviews
-                  .map((review) => _ReviewCard(review: review))
-                  .toList(),
+              children: reviews.map((review) {
+                final isMine = myReview?.id == review.id;
+                return _ReviewCard(
+                  review: review,
+                  isMine: isMine,
+                  onEdit: isMine
+                      ? () => showReviewComposer(
+                          context,
+                          venueId: venueId,
+                          existingReview: review,
+                        )
+                      : null,
+                  onDelete: isMine
+                      ? () => _confirmDelete(context, ref, review)
+                      : null,
+                );
+              }).toList(),
             );
           },
           loading: () => const Padding(
@@ -157,8 +133,16 @@ class _ReviewSectionState extends ConsumerState<ReviewSection> {
 
 class _ReviewCard extends StatefulWidget {
   final VenueReview review;
+  final bool isMine;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
-  const _ReviewCard({required this.review});
+  const _ReviewCard({
+    required this.review,
+    required this.isMine,
+    this.onEdit,
+    this.onDelete,
+  });
 
   @override
   State<_ReviewCard> createState() => _ReviewCardState();
@@ -176,8 +160,17 @@ class _ReviewCardState extends State<_ReviewCard> {
         ? comment
         : '${comment.substring(0, _collapsedCharLimit)}...';
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: widget.isMine ? const EdgeInsets.all(12) : EdgeInsets.zero,
+      decoration: widget.isMine
+          ? BoxDecoration(
+              color: Theme.of(
+                context,
+              ).colorScheme.primaryContainer.withValues(alpha: 0.25),
+              borderRadius: BorderRadius.circular(12),
+            )
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -196,11 +189,24 @@ class _ReviewCardState extends State<_ReviewCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      review.reviewerName,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          widget.isMine ? 'You' : review.reviewerName,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        if (widget.isMine && review.isAnonymous) ...[
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.visibility_off_outlined,
+                            size: 14,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ],
                     ),
                     Text(
                       DateFormat('d MMM y').format(review.createdAt),
@@ -220,6 +226,19 @@ class _ReviewCardState extends State<_ReviewCard> {
                   );
                 }),
               ),
+              if (widget.isMine) ...[
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert, size: 18),
+                  onSelected: (value) {
+                    if (value == 'edit') widget.onEdit?.call();
+                    if (value == 'delete') widget.onDelete?.call();
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
+              ],
             ],
           ),
           if (comment.isNotEmpty) ...[
