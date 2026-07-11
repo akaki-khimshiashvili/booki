@@ -14,6 +14,7 @@ class Venue {
   final int ratingCount;
   final String? coverImagePath;
   final List<String> cuisines;
+  final int totalCount;
 
   Venue({
     required this.id,
@@ -28,6 +29,7 @@ class Venue {
     required this.ratingCount,
     this.coverImagePath,
     required this.cuisines,
+    required this.totalCount,
   });
 
   factory Venue.fromJson(Map<String, dynamic> json) {
@@ -46,6 +48,7 @@ class Venue {
       cuisines: (json['cuisines'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList(),
+      totalCount: (json['total_count'] as num?)?.toInt() ?? 0,
     );
   }
 

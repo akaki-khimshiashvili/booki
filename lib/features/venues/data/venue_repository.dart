@@ -23,6 +23,70 @@ class VenueRepository {
     }
   }
 
+  // venue_repository.dart
+  Future<List<Venue>> fetchVenuesPage({
+    required String languageCode,
+    List<String>? categories,
+    String? search,
+    List<String>? cuisines,
+    List<String>? priceTiers,
+    String? districtId,
+    double? minHourlyRate,
+    double? maxHourlyRate,
+    String sort = 'recommended',
+    required int limit,
+    required int offset,
+  }) async {
+    try {
+      final data = await _client.rpc(
+        'get_venues',
+        params: {
+          'lang': languageCode,
+          'p_categories': categories,
+          'p_search': search,
+          'p_cuisines': cuisines,
+          'p_price_tiers': priceTiers,
+          'p_district_id': districtId,
+          'p_min_hourly_rate': minHourlyRate,
+          'p_max_hourly_rate': maxHourlyRate,
+          'p_sort': sort,
+          'p_limit': limit,
+          'p_offset': offset,
+        },
+      );
+      return (data as List)
+          .map((row) => Venue.fromJson(row as Map<String, dynamic>))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAllCuisines() async {
+    try {
+      final data = await _client
+          .from('cuisines')
+          .select('id, name')
+          .order('name');
+      return (data as List).cast<Map<String, dynamic>>();
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchDistricts() async {
+    try {
+      final data = await _client
+          .from('regions')
+          .select('id, name')
+          .eq('level', 'district')
+          .order('name');
+      return (data as List).cast<Map<String, dynamic>>();
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
   Future<VenueDetail> fetchVenueDetail({
     required String venueId,
     required String languageCode,
