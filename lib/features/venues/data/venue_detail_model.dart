@@ -17,6 +17,7 @@ class VenueDetail {
   final double? latitude;
   final double? longitude;
   final List<String> cuisines;
+  final String? districtName;
 
   VenueDetail({
     required this.id,
@@ -34,6 +35,7 @@ class VenueDetail {
     this.latitude,
     this.longitude,
     required this.cuisines,
+    this.districtName,
   });
 
   factory VenueDetail.fromJson(Map<String, dynamic> json) {
@@ -55,6 +57,7 @@ class VenueDetail {
       cuisines: (json['cuisines'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList(),
+      districtName: json['district_name'] as String?,
     );
   }
 }
