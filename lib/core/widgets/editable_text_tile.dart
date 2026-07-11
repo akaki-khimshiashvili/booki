@@ -6,6 +6,7 @@ class EditableTextTile extends StatefulWidget {
   final String? value;
   final String placeholder;
   final Future<bool> Function(String newValue) onSave;
+  final int? maxLength;
 
   const EditableTextTile({
     super.key,
@@ -13,6 +14,7 @@ class EditableTextTile extends StatefulWidget {
     required this.value,
     required this.onSave,
     this.placeholder = 'Not set',
+    this.maxLength,
   });
 
   @override
@@ -55,8 +57,21 @@ class _EditableTextTileState extends State<EditableTextTile> {
   }
 
   Future<void> _save() async {
+    final trimmed = _controller.text.trim();
+
+    if (widget.maxLength != null && trimmed.length > widget.maxLength!) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${widget.label} must be ${widget.maxLength} characters or fewer',
+          ),
+        ),
+      );
+      return;
+    }
+
     setState(() => _saving = true);
-    final success = await widget.onSave(_controller.text);
+    final success = await widget.onSave(trimmed);
     if (!mounted) return;
     setState(() {
       _saving = false;
@@ -108,32 +123,38 @@ class _EditableTextTileState extends State<EditableTextTile> {
               ],
             )
           else
-            Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    autofocus: true,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      border: OutlineInputBorder(),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        autofocus: true,
+                        maxLength: widget.maxLength,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                IconButton(
-                  icon: _saving
-                      ? const SizedBox(
-                          height: 18,
-                          width: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.check, color: Colors.green),
-                  onPressed: _saving ? null : _save,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, color: Colors.red),
-                  onPressed: _saving ? null : _cancel,
+                    const SizedBox(width: 4),
+                    IconButton(
+                      icon: _saving
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.check, color: Colors.green),
+                      onPressed: _saving ? null : _save,
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, color: Colors.red),
+                      onPressed: _saving ? null : _cancel,
+                    ),
+                  ],
                 ),
               ],
             ),

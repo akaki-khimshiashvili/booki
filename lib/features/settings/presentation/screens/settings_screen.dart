@@ -7,6 +7,7 @@ import '../../../../core/widgets/editable_text_tile.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/profile_provider.dart';
+import '../widgets/delete_account_dialog.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -67,6 +68,7 @@ class SettingsScreen extends ConsumerWidget {
                   label: 'Name',
                   value: profile.fullName,
                   placeholder: 'Add your name',
+                  maxLength: 50,
                   onSave: (newValue) => ref
                       .read(profileUpdateProvider.notifier)
                       .updateFullName(newValue),
@@ -157,7 +159,24 @@ class SettingsScreen extends ConsumerWidget {
               l10n.logOut,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-            onTap: () => ref.read(authRepositoryProvider).signOut(),
+            onTap: () async {
+              await ref.read(authRepositoryProvider).signOut();
+              if (context.mounted) {
+                Navigator.of(
+                  context,
+                  rootNavigator: true,
+                ).popUntil((route) => route.isFirst);
+              }
+            },
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            leading: const Icon(Icons.delete_outline, color: Colors.red),
+            title: const Text(
+              'Delete Account',
+              style: TextStyle(color: Colors.red),
+            ),
+            onTap: () => showDeleteAccountDialog(context, ref),
           ),
         ],
       ),

@@ -46,3 +46,27 @@ class AuthController extends StateNotifier<AsyncValue<void>> {
     }
   }
 }
+
+/// Tracks the state of an in-flight account deletion request
+final accountDeletionProvider =
+    StateNotifierProvider<AccountDeletionController, AsyncValue<void>>((ref) {
+      return AccountDeletionController(ref.watch(authRepositoryProvider));
+    });
+
+class AccountDeletionController extends StateNotifier<AsyncValue<void>> {
+  AccountDeletionController(this._repository) : super(const AsyncData(null));
+
+  final AuthRepository _repository;
+
+  Future<bool> deleteAccount() async {
+    state = const AsyncLoading();
+    try {
+      await _repository.deleteAccount();
+      state = const AsyncData(null);
+      return true;
+    } on AppFailure catch (e, st) {
+      state = AsyncError(e, st);
+      return false;
+    }
+  }
+}
