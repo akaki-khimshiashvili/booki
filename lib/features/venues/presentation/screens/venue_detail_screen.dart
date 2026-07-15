@@ -9,8 +9,11 @@ import '../widgets/review_section.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../widgets/venue_location_section.dart';
 import '../../../../core/utils/transparent_route.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '../widgets/social_contact_button.dart';
+import '../../../../core/widgets/open_status_badge.dart';
 
-const double _kHeaderHeight = 290;
+const double _kHeaderHeight = 335;
 
 class VenueDetailScreen extends ConsumerWidget {
   final String venueId;
@@ -175,7 +178,13 @@ class _VenueHeader extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
+              OpenStatusBadge(
+                isOpen: venue.isOpen,
+                nextOpenDay: venue.nextOpenDay,
+                nextOpenTime: venue.nextOpenTime,
+              ),
+              const SizedBox(height: 6),
               Row(
                 children: [
                   ..._buildStars(venue.ratingAvg),
@@ -328,6 +337,19 @@ class _OverviewTab extends StatelessWidget {
         ),
         const SizedBox(height: 20),
       ],
+      if (venue.whatsapp != null ||
+          venue.instagramUrl != null ||
+          venue.facebookUrl != null ||
+          venue.telegramUrl != null ||
+          venue.websiteUrl != null) ...[
+        Text(
+          'Socials',
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 10),
+      ],
       _buildContactRow(context, venue),
       mediaAsync.when(
         data: (mediaList) {
@@ -397,7 +419,7 @@ class _OverviewTab extends StatelessWidget {
     if (venue.whatsapp != null) {
       actions.add(
         _ContactButton(
-          icon: Icons.chat_bubble_outline,
+          icon: FontAwesomeIcons.whatsapp,
           label: 'WhatsApp',
           onTap: () => launchUrl(Uri.parse('https://wa.me/${venue.whatsapp}')),
         ),
@@ -406,7 +428,7 @@ class _OverviewTab extends StatelessWidget {
     if (venue.instagramUrl != null) {
       actions.add(
         _ContactButton(
-          icon: Icons.camera_alt_outlined,
+          icon: FontAwesomeIcons.instagram,
           label: 'Instagram',
           onTap: () => launchUrl(Uri.parse(venue.instagramUrl!)),
         ),
@@ -415,7 +437,7 @@ class _OverviewTab extends StatelessWidget {
     if (venue.facebookUrl != null) {
       actions.add(
         _ContactButton(
-          icon: Icons.facebook_outlined,
+          icon: FontAwesomeIcons.facebook,
           label: 'Facebook',
           onTap: () => launchUrl(Uri.parse(venue.facebookUrl!)),
         ),
@@ -424,7 +446,7 @@ class _OverviewTab extends StatelessWidget {
     if (venue.telegramUrl != null) {
       actions.add(
         _ContactButton(
-          icon: Icons.send_outlined,
+          icon: FontAwesomeIcons.telegram,
           label: 'Telegram',
           onTap: () => launchUrl(Uri.parse(venue.telegramUrl!)),
         ),
@@ -433,7 +455,7 @@ class _OverviewTab extends StatelessWidget {
     if (venue.websiteUrl != null) {
       actions.add(
         _ContactButton(
-          icon: Icons.language,
+          icon: FontAwesomeIcons.globe,
           label: 'Website',
           onTap: () => launchUrl(Uri.parse(venue.websiteUrl!)),
         ),
@@ -563,6 +585,7 @@ class _MenuTab extends StatelessWidget {
   }
 }
 
+// venue_detail_screen.dart — update _PhotoGrid
 class _PhotoGrid extends StatelessWidget {
   final List<VenueMediaItem> items;
 
@@ -581,6 +604,7 @@ class _PhotoGrid extends StatelessWidget {
         childAspectRatio: 1,
       ),
       itemBuilder: (context, index) {
+        final item = items[index];
         return GestureDetector(
           onTap: () => Navigator.of(context).push(
             transparentRoute(
@@ -589,13 +613,50 @@ class _PhotoGrid extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Image.network(
-              items[index].url,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                color: Colors.grey.shade300,
-                child: const Icon(Icons.broken_image_outlined),
-              ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.network(
+                  item.url,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: Colors.grey.shade300,
+                    child: const Icon(Icons.broken_image_outlined),
+                  ),
+                ),
+                // venue_detail_screen.dart — replace the label block inside _PhotoGrid
+                if (item.label != null && item.label!.isNotEmpty)
+                  Positioned(
+                    left: 8,
+                    bottom: 8,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            item.label!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         );
@@ -665,7 +726,7 @@ class _ContactButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       onPressed: onTap,
-      icon: Icon(icon, size: 18),
+      icon: FaIcon(icon, size: 16),
       label: Text(label),
     );
   }

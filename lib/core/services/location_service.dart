@@ -19,7 +19,7 @@ class LocationService {
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.medium,
         ),
-      );
+      ).timeout(const Duration(seconds: 5));
     } catch (_) {
       return null;
     }

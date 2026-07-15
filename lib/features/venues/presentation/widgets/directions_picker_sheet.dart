@@ -28,20 +28,31 @@ Future<void> showDirectionsPicker(
             ListTile(
               leading: const Icon(Icons.map_outlined),
               title: const Text('Google Maps'),
-              onTap: () =>
-                  _launch(sheetContext, NavApp.googleMaps, destLat, destLng),
+              onTap: () => _launch(
+                sheetContext,
+                context,
+                NavApp.googleMaps,
+                destLat,
+                destLng,
+              ),
             ),
             if (Theme.of(sheetContext).platform == TargetPlatform.iOS)
               ListTile(
                 leading: const Icon(Icons.map_outlined),
                 title: const Text('Apple Maps'),
-                onTap: () =>
-                    _launch(sheetContext, NavApp.appleMaps, destLat, destLng),
+                onTap: () => _launch(
+                  sheetContext,
+                  context,
+                  NavApp.appleMaps,
+                  destLat,
+                  destLng,
+                ),
               ),
             ListTile(
               leading: const Icon(Icons.navigation_outlined),
               title: const Text('Waze'),
-              onTap: () => _launch(sheetContext, NavApp.waze, destLat, destLng),
+              onTap: () =>
+                  _launch(sheetContext, context, NavApp.waze, destLat, destLng),
             ),
             const SizedBox(height: 8),
           ],
@@ -51,9 +62,9 @@ Future<void> showDirectionsPicker(
   );
 }
 
-// directions_picker_sheet.dart — update _launch temporarily
 Future<void> _launch(
   BuildContext sheetContext,
+  BuildContext pageContext,
   NavApp app,
   double destLat,
   double destLng,
@@ -73,9 +84,9 @@ Future<void> _launch(
     );
   } catch (e) {
     debugPrint('Directions launch failed: $e');
-    if (sheetContext.mounted) {
+    if (pageContext.mounted) {
       ScaffoldMessenger.of(
-        sheetContext,
+        pageContext,
       ).showSnackBar(SnackBar(content: Text('Could not open navigation: $e')));
     }
   }

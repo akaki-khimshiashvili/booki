@@ -5,6 +5,7 @@ import 'venue_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'venue_detail_model.dart';
 import 'venue_review_model.dart';
+import 'package:flutter/foundation.dart';
 
 class VenueRepository {
   final _client = SupabaseConfig.client;
@@ -96,7 +97,9 @@ class VenueRepository {
         'get_venue_detail',
         params: {'p_venue_id': venueId, 'lang': languageCode},
       );
+      debugPrint('RAW RPC RESPONSE: $data'); // ← add this line temporarily
       final row = (data as List).first as Map<String, dynamic>;
+      debugPrint('is_open in row: ${row['is_open']}'); // ← and this
       return VenueDetail.fromJson(row);
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);

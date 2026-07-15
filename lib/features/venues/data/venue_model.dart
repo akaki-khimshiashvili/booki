@@ -15,6 +15,7 @@ class Venue {
   final String? coverImagePath;
   final List<String> cuisines;
   final int totalCount;
+  final bool isOpen;
 
   Venue({
     required this.id,
@@ -30,6 +31,7 @@ class Venue {
     this.coverImagePath,
     required this.cuisines,
     required this.totalCount,
+    this.isOpen = false,
   });
 
   factory Venue.fromJson(Map<String, dynamic> json) {
@@ -49,6 +51,7 @@ class Venue {
           .map((e) => e.toString())
           .toList(),
       totalCount: (json['total_count'] as num?)?.toInt() ?? 0,
+      isOpen: json['is_open'] as bool? ?? false,
     );
   }
 

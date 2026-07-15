@@ -77,15 +77,53 @@ class VenueCard extends StatelessWidget {
                   ),
                 ),
 
-                // Rating badge, top-left
-                Positioned(
-                  top: 12,
-                  left: 12,
-                  child: _RatingBadge(
-                    rating: venue.ratingAvg,
-                    count: venue.ratingCount,
+                // Grayed-out overlay + "Closed" badge when the venue is shut
+                // Grayed-out overlay + "Closed" badge when the venue is shut
+                if (!venue.isOpen)
+                  Positioned.fill(
+                    child: Container(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(
+                              0xFF1D1D20,
+                            ).withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: const Color(
+                                0xFFE0A94A,
+                              ).withValues(alpha: 0.6),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.schedule_outlined,
+                                size: 20,
+                                color: Color(0xFFE0A94A),
+                              ),
+                              const SizedBox(width: 8),
+                              const Text(
+                                'Closed',
+                                style: TextStyle(
+                                  color: Color(0xFFE0A94A),
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 18,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
 
                 // Price tier badge, top-right (only if set)
                 if (venue.priceTier != null)
