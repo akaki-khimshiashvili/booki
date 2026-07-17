@@ -1,0 +1,165 @@
+// lib/core/widgets/editable_text_tile.dart
+import 'package:flutter/material.dart';
+
+class EditableTextTile extends StatefulWidget {
+  final String label;
+  final String? value;
+  final String placeholder;
+  final Future<bool> Function(String newValue) onSave;
+  final int? maxLength;
+
+  const EditableTextTile({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onSave,
+    this.placeholder = 'Not set',
+    this.maxLength,
+  });
+
+  @override
+  State<EditableTextTile> createState() => _EditableTextTileState();
+}
+
+class _EditableTextTileState extends State<EditableTextTile> {
+  bool _isEditing = false;
+  bool _saving = false;
+  late TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.value ?? '');
+  }
+
+  @override
+  void didUpdateWidget(covariant EditableTextTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_isEditing && oldWidget.value != widget.value) {
+      _controller.text = widget.value ?? '';
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _startEdit() {
+    _controller.text = widget.value ?? '';
+    setState(() => _isEditing = true);
+  }
+
+  void _cancel() {
+    _controller.text = widget.value ?? '';
+    setState(() => _isEditing = false);
+  }
+
+  Future<void> _save() async {
+    final trimmed = _controller.text.trim();
+
+    if (widget.maxLength != null && trimmed.length > widget.maxLength!) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${widget.label} must be ${widget.maxLength} characters or fewer',
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    final success = await widget.onSave(trimmed);
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      if (success) _isEditing = false;
+    });
+    if (!success && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to update ${widget.label}')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          if (!_isEditing)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    (widget.value == null || widget.value!.isEmpty)
+                        ? widget.placeholder
+                        : widget.value!,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: (widget.value == null || widget.value!.isEmpty)
+                          ? Theme.of(context).colorScheme.onSurfaceVariant
+                          : null,
+                      fontStyle: (widget.value == null || widget.value!.isEmpty)
+                          ? FontStyle.italic
+                          : FontStyle.normal,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  onPressed: _startEdit,
+                ),
+              ],
+            )
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        autofocus: true,
+                        maxLength: widget.maxLength,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      icon: _saving
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.check, color: Colors.green),
+                      onPressed: _saving ? null : _save,
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, color: Colors.red),
+                      onPressed: _saving ? null : _cancel,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}

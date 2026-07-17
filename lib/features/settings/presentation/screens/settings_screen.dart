@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/theme_provider.dart';
 import '../../../../core/providers/locale_provider.dart';
+import '../../../../core/widgets/editable_text_tile.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
+import '../widgets/delete_account_dialog.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -21,6 +24,7 @@ class SettingsScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeControllerProvider);
     final locale =
         ref.watch(localeControllerProvider) ?? Localizations.localeOf(context);
+    final profileAsync = ref.watch(userProfileProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settings)),
@@ -28,6 +32,63 @@ class SettingsScreen extends ConsumerWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(
+              'Account',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ),
+          profileAsync.when(
+            data: (profile) => Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Email',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        profile.email,
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
+                    ],
+                  ),
+                ),
+                EditableTextTile(
+                  label: 'Name',
+                  value: profile.fullName,
+                  placeholder: 'Add your name',
+                  maxLength: 50,
+                  onSave: (newValue) => ref
+                      .read(profileUpdateProvider.notifier)
+                      .updateFullName(newValue),
+                ),
+              ],
+            ),
+            loading: () => const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (err, _) => Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('Failed to load profile: $err'),
+            ),
+          ),
+
+          const Divider(height: 32),
+
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
               l10n.appearance,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -98,7 +159,24 @@ class SettingsScreen extends ConsumerWidget {
               l10n.logOut,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-            onTap: () => ref.read(authRepositoryProvider).signOut(),
+            onTap: () async {
+              await ref.read(authRepositoryProvider).signOut();
+              if (context.mounted) {
+                Navigator.of(
+                  context,
+                  rootNavigator: true,
+                ).popUntil((route) => route.isFirst);
+              }
+            },
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            leading: const Icon(Icons.delete_outline, color: Colors.red),
+            title: const Text(
+              'Delete Account',
+              style: TextStyle(color: Colors.red),
+            ),
+            onTap: () => showDeleteAccountDialog(context, ref),
           ),
         ],
       ),

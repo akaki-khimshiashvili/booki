@@ -5,6 +5,7 @@ import 'venue_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'venue_detail_model.dart';
 import 'venue_review_model.dart';
+import 'package:flutter/foundation.dart';
 
 class VenueRepository {
   final _client = SupabaseConfig.client;
@@ -23,6 +24,70 @@ class VenueRepository {
     }
   }
 
+  // venue_repository.dart
+  Future<List<Venue>> fetchVenuesPage({
+    required String languageCode,
+    List<String>? categories,
+    String? search,
+    List<String>? cuisines,
+    List<String>? priceTiers,
+    String? districtId,
+    double? minHourlyRate,
+    double? maxHourlyRate,
+    String sort = 'recommended',
+    required int limit,
+    required int offset,
+  }) async {
+    try {
+      final data = await _client.rpc(
+        'get_venues',
+        params: {
+          'lang': languageCode,
+          'p_categories': categories,
+          'p_search': search,
+          'p_cuisines': cuisines,
+          'p_price_tiers': priceTiers,
+          'p_district_id': districtId,
+          'p_min_hourly_rate': minHourlyRate,
+          'p_max_hourly_rate': maxHourlyRate,
+          'p_sort': sort,
+          'p_limit': limit,
+          'p_offset': offset,
+        },
+      );
+      return (data as List)
+          .map((row) => Venue.fromJson(row as Map<String, dynamic>))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAllCuisines() async {
+    try {
+      final data = await _client
+          .from('cuisines')
+          .select('id, name')
+          .order('name');
+      return (data as List).cast<Map<String, dynamic>>();
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchDistricts() async {
+    try {
+      final data = await _client
+          .from('regions')
+          .select('id, name')
+          .eq('level', 'district')
+          .order('name');
+      return (data as List).cast<Map<String, dynamic>>();
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
   Future<VenueDetail> fetchVenueDetail({
     required String venueId,
     required String languageCode,
@@ -32,7 +97,9 @@ class VenueRepository {
         'get_venue_detail',
         params: {'p_venue_id': venueId, 'lang': languageCode},
       );
+      debugPrint('RAW RPC RESPONSE: $data'); // ← add this line temporarily
       final row = (data as List).first as Map<String, dynamic>;
+      debugPrint('is_open in row: ${row['is_open']}'); // ← and this
       return VenueDetail.fromJson(row);
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);

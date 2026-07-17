@@ -17,6 +17,10 @@ class VenueDetail {
   final double? latitude;
   final double? longitude;
   final List<String> cuisines;
+  final String? districtName;
+  final bool isOpen;
+  final int? nextOpenDay;
+  final String? nextOpenTime;
 
   VenueDetail({
     required this.id,
@@ -34,6 +38,10 @@ class VenueDetail {
     this.latitude,
     this.longitude,
     required this.cuisines,
+    this.districtName,
+    required this.isOpen,
+    this.nextOpenDay,
+    this.nextOpenTime,
   });
 
   factory VenueDetail.fromJson(Map<String, dynamic> json) {
@@ -55,21 +63,28 @@ class VenueDetail {
       cuisines: (json['cuisines'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList(),
+      districtName: json['district_name'] as String?,
+      isOpen: json['is_open'] as bool? ?? false,
+      nextOpenDay: (json['next_open_day'] as num?)?.toInt(),
+      nextOpenTime: json['next_open_time'] as String?,
     );
   }
 }
 
+// venue_detail_model.dart — update VenueMediaItem
 class VenueMediaItem {
   final String id;
   final String category;
   final String storagePath;
   final bool isCover;
+  final String? label;
 
   VenueMediaItem({
     required this.id,
     required this.category,
     required this.storagePath,
     required this.isCover,
+    this.label,
   });
 
   factory VenueMediaItem.fromJson(Map<String, dynamic> json) {
@@ -78,6 +93,7 @@ class VenueMediaItem {
       category: json['category'] as String? ?? '',
       storagePath: json['storage_path'] as String,
       isCover: json['is_cover'] as bool? ?? false,
+      label: json['label'] as String?,
     );
   }
 

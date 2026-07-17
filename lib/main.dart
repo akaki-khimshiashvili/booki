@@ -15,6 +15,7 @@ import 'features/venues/presentation/screens/venue_detail_screen.dart';
 import 'features/venues/presentation/screens/category_home_screen.dart';
 import 'core/theme/app_theme.dart';
 import 'core/providers/theme_provider.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +24,8 @@ Future<void> main() async {
     url: dotenv.env['SUPABASE_URL']!,
     anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
   );
+
+  await GoogleFonts.pendingFonts();
   runApp(const ProviderScope(child: BookiApp()));
 }
 

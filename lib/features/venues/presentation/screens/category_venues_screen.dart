@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/venue_provider.dart';
 import '../providers/venue_filter_provider.dart';
+import '../providers/filter_options_provider.dart';
 import '../widgets/venue_card.dart';
+import '../widgets/venue_card_skeleton.dart';
 import '../widgets/venue_search_bar.dart';
 import '../widgets/restaurant_filter_sheet.dart';
 import '../widgets/gaming_hub_filter_sheet.dart';
@@ -16,6 +18,31 @@ class CategoryVenuesScreen extends ConsumerWidget {
   const CategoryVenuesScreen({super.key, required this.category});
 
   bool get _isGamingHub => category.categoryKeys.contains('gaming_hub');
+
+  void _openFilterSheet(
+    BuildContext context,
+    WidgetRef ref, {
+    required List<String> availableCuisines,
+    required List<({String id, String name})> districts,
+  }) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _isGamingHub
+          ? GamingHubFilterSheet(
+              categoryKey: category.title,
+              districts: districts,
+            )
+          : RestaurantFilterSheet(
+              categoryKey: category.title,
+              availableCuisines: availableCuisines,
+              districts: districts,
+            ),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,48 +57,12 @@ class CategoryVenuesScreen extends ConsumerWidget {
       ),
     );
     final filters = ref.watch(venueFilterProvider(categoryKey));
-    final controller = ref.read(venueFilterProvider(categoryKey).notifier);
-
-    // Derive available cuisines/districts from the unfiltered category set,
-    // so filter options don't shrink as filters get applied
-    final categoryVenues = venuesAsync.maybeWhen(
-      data: (all) => all
-          .where((v) => category.categoryKeys.contains(v.primaryCategory))
-          .toList(),
-      orElse: () => [],
+    final filterController = ref.read(
+      venueFilterProvider(categoryKey).notifier,
     );
-    final List<String> availableCuisines =
-        categoryVenues.expand<String>((v) => v.cuisines).toSet().toList()
-          ..sort();
-    final Map<String, String> districtMap = {
-      for (final v in categoryVenues)
-        if (v.districtId != null && v.districtName != null)
-          v.districtId!: v.districtName!,
-    };
 
-    final List<({String id, String name})> districts = districtMap.entries
-        .map((e) => (id: e.key, name: e.value))
-        .toList();
-
-    void openFilterSheet() {
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        builder: (_) => _isGamingHub
-            ? GamingHubFilterSheet(
-                categoryKey: categoryKey,
-                districts: districts,
-              )
-            : RestaurantFilterSheet(
-                categoryKey: categoryKey,
-                availableCuisines: availableCuisines,
-                districts: districts,
-              ),
-      );
-    }
+    final cuisinesAsync = ref.watch(allCuisinesProvider);
+    final districtsAsync = ref.watch(districtsProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(category.title)),
@@ -79,16 +70,31 @@ class CategoryVenuesScreen extends ConsumerWidget {
         children: [
           VenueSearchBar(
             initialValue: filters.searchQuery,
-            onChanged: controller.setSearchQuery,
-            onFilterTap: openFilterSheet,
+            onChanged: filterController.setSearchQuery,
+            onFilterTap: () {
+              final cuisines = cuisinesAsync.maybeWhen(
+                data: (c) => c,
+                orElse: () => <String>[],
+              );
+              final districts = districtsAsync.maybeWhen(
+                data: (d) => d,
+                orElse: () => <({String id, String name})>[],
+              );
+              _openFilterSheet(
+                context,
+                ref,
+                availableCuisines: cuisines,
+                districts: districts,
+              );
+            },
             activeFilterCount: filters.activeCount,
           ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () async => ref.invalidate(venuesProvider),
               child: filteredAsync.when(
-                data: (filtered) {
-                  if (filtered.isEmpty) {
+                data: (venues) {
+                  if (venues.isEmpty) {
                     return ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       children: const [
@@ -103,9 +109,9 @@ class CategoryVenuesScreen extends ConsumerWidget {
                   }
                   return ListView.builder(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    itemCount: filtered.length,
+                    itemCount: venues.length,
                     itemBuilder: (context, index) {
-                      final venue = filtered[index];
+                      final venue = venues[index];
                       return VenueCard(
                         venue: venue,
                         onTap: () {
@@ -120,9 +126,16 @@ class CategoryVenuesScreen extends ConsumerWidget {
                     },
                   );
                 },
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (err, _) =>
-                    Center(child: Text('Failed to load venues: $err')),
+                loading: () => const VenueListSkeleton(),
+                error: (err, _) => ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 80),
+                      child: Center(child: Text('Failed to load venues: $err')),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

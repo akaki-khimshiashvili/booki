@@ -29,4 +29,15 @@ class AuthRepository {
   Future<void> signOut() async {
     await _client.auth.signOut();
   }
+
+  Future<void> deleteAccount() async {
+    try {
+      final response = await _client.functions.invoke('delete-account');
+      if (response.status != 200) {
+        throw AppFailure('Failed to delete account. Please try again.');
+      }
+    } catch (e) {
+      throw AppFailure('Failed to delete account. Please try again.');
+    }
+  }
 }

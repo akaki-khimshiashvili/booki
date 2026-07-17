@@ -2,8 +2,6 @@
 import 'package:geolocator/geolocator.dart';
 
 class LocationService {
-  /// Returns the user's current position, or null if permission
-  /// is denied or location services are off.
   static Future<Position?> getCurrentPosition() async {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) return null;
@@ -21,7 +19,7 @@ class LocationService {
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.medium,
         ),
-      );
+      ).timeout(const Duration(seconds: 5));
     } catch (_) {
       return null;
     }

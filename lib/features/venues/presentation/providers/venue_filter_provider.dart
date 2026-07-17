@@ -197,6 +197,10 @@ final filteredVenuesProvider = Provider.family
             break;
         }
 
+        result.sort((a, b) {
+          if (a.isOpen == b.isOpen) return 0;
+          return a.isOpen ? -1 : 1;
+        });
         return result;
       });
     });
