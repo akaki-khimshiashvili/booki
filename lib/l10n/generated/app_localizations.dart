@@ -225,6 +225,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Log out'**
   String get logOut;
+
+  /// No description provided for @aiGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Hi! I\'m Booki\'s assistant. Tell me what you\'re in the mood for — cuisine, budget, party size, neighborhood — and I\'ll find the best spots for you.'**
+  String get aiGreeting;
+
+  /// No description provided for @aiInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. \"party of 3, good burgers in Saburtalo\"'**
+  String get aiInputHint;
 }
 
 class _AppLocalizationsDelegate

@@ -71,4 +71,11 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get logOut => 'გასვლა';
+
+  @override
+  String get aiGreeting =>
+      'გამარჯობა! მე ვარ Booki-ს ასისტენტი. მითხარით რას ეძებთ — სამზარეულოს ტიპი, ბიუჯეტი, კომპანიის ზომა, უბანი — და მოგიძებნით საუკეთესო ადგილებს.';
+
+  @override
+  String get aiInputHint => 'მაგ. \"3 კაცი, კარგი ბურგერები საბურთალოზე\"';
 }

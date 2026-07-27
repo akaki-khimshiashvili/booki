@@ -70,4 +70,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logOut => 'Log out';
+
+  @override
+  String get aiGreeting =>
+      'Hi! I\'m Booki\'s assistant. Tell me what you\'re in the mood for — cuisine, budget, party size, neighborhood — and I\'ll find the best spots for you.';
+
+  @override
+  String get aiInputHint => 'e.g. \"party of 3, good burgers in Saburtalo\"';
 }

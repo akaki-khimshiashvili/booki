@@ -1,6 +1,10 @@
 // lib/features/ai_chat/presentation/screens/ai_chat_screen.dart
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/chat_provider.dart';
 import '../widgets/chat_history_drawer.dart';
+import '../../../../core/providers/locale_provider.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 class ChatMessage {
   final String text;
@@ -9,43 +13,22 @@ class ChatMessage {
   ChatMessage({required this.text, required this.isUser});
 }
 
-class AiChatScreen extends StatefulWidget {
+class AiChatScreen extends ConsumerStatefulWidget {
   const AiChatScreen({super.key});
 
   @override
-  State<AiChatScreen> createState() => _AiChatScreenState();
+  ConsumerState<AiChatScreen> createState() => _AiChatScreenState();
 }
 
-class _AiChatScreenState extends State<AiChatScreen> {
+class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final List<ChatMessage> _messages = [
-    ChatMessage(
-      text:
-          "Hi! I'm Booki's assistant. Tell me what you're in the mood for — "
-          "cuisine, budget, party size, neighborhood — and I'll find the "
-          "best spots for you.",
-      isUser: false,
-    ),
-  ];
+  String? _conversationId;
+  final List<ChatMessage> _messages = [];
   bool _sending = false;
-
-  // Placeholder history — will be replaced with real persisted
-  // conversations once chat storage is wired up
-  final List<ChatHistoryItem> _history = [
-    ChatHistoryItem(
-      id: '1',
-      title: 'Burgers in Saburtalo for 3',
-      updatedAt: DateTime.now().subtract(const Duration(hours: 2)),
-    ),
-    ChatHistoryItem(
-      id: '2',
-      title: 'Romantic dinner spot in Vake',
-      updatedAt: DateTime.now().subtract(const Duration(days: 1)),
-    ),
-  ];
+  bool _greetingAdded = false;
 
   @override
   void dispose() {
@@ -54,7 +37,14 @@ class _AiChatScreenState extends State<AiChatScreen> {
     super.dispose();
   }
 
-  void _sendMessage() {
+  void _ensureGreeting() {
+    if (_greetingAdded) return;
+    final l10n = AppLocalizations.of(context)!;
+    _messages.add(ChatMessage(text: l10n.aiGreeting, isUser: false));
+    _greetingAdded = true;
+  }
+
+  Future<void> _sendMessage() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
 
@@ -65,22 +55,37 @@ class _AiChatScreenState extends State<AiChatScreen> {
     _controller.clear();
     _scrollToBottom();
 
-    Future.delayed(const Duration(milliseconds: 600), () {
+    try {
+      final repo = ref.read(chatRepositoryProvider);
+      final locale = ref.read(localeControllerProvider) ?? const Locale('en');
+
+      final result = await repo.sendMessage(
+        message: text,
+        conversationId: _conversationId,
+        languageCode: locale.languageCode,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _conversationId = result.conversationId;
+        _messages.add(ChatMessage(text: result.reply, isUser: false));
+        _sending = false;
+      });
+      ref.invalidate(conversationsProvider);
+      _scrollToBottom();
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _messages.add(
           ChatMessage(
-            text:
-                "Got it — I'm still being connected to real recommendations. "
-                "Soon I'll search Booki's venues and suggest the best match "
-                "for exactly what you asked.",
+            text: "Sorry, something went wrong. Please try again.",
             isUser: false,
           ),
         );
         _sending = false;
       });
       _scrollToBottom();
-    });
+    }
   }
 
   void _scrollToBottom() {
@@ -96,39 +101,72 @@ class _AiChatScreenState extends State<AiChatScreen> {
   }
 
   void _startNewChat() {
+    final l10n = AppLocalizations.of(context)!;
     setState(() {
+      _conversationId = null;
       _messages.clear();
-      _messages.add(
-        ChatMessage(
-          text:
-              "Hi! I'm Booki's assistant. Tell me what you're in the mood "
-              "for — cuisine, budget, party size, neighborhood — and I'll "
-              "find the best spots for you.",
-          isUser: false,
-        ),
-      );
+      _messages.add(ChatMessage(text: l10n.aiGreeting, isUser: false));
     });
   }
 
-  void _selectHistoryChat(String chatId) {
-    // Placeholder — will load the real conversation once chat
-    // persistence is wired up
+  Future<void> _selectHistoryChat(String chatId) async {
     setState(() {
+      _conversationId = chatId;
       _messages.clear();
-      _messages.add(
-        ChatMessage(text: 'Loading previous conversation...', isUser: false),
-      );
     });
+
+    try {
+      final repo = ref.read(chatRepositoryProvider);
+      final stored = await repo.fetchMessages(chatId);
+      if (!mounted) return;
+      setState(() {
+        _messages.addAll(
+          stored.map((m) => ChatMessage(text: m.content, isUser: m.isUser)),
+        );
+      });
+      _scrollToBottom();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _messages.add(
+          ChatMessage(text: 'Failed to load this conversation.', isUser: false),
+        );
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    _ensureGreeting();
+
+    final conversationsAsync = ref.watch(conversationsProvider);
+    final l10n = AppLocalizations.of(context)!;
+
     return Scaffold(
       key: _scaffoldKey,
-      endDrawer: ChatHistoryDrawer(
-        history: _history,
-        onSelectChat: _selectHistoryChat,
-        onNewChat: _startNewChat,
+      endDrawer: conversationsAsync.when(
+        data: (conversations) => ChatHistoryDrawer(
+          history: conversations
+              .map(
+                (c) => ChatHistoryItem(
+                  id: c.id,
+                  title: c.title,
+                  updatedAt: c.updatedAt,
+                ),
+              )
+              .toList(),
+          activeChatId: _conversationId,
+          onSelectChat: _selectHistoryChat,
+          onNewChat: _startNewChat,
+        ),
+        loading: () => const Drawer(
+          width: 300,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+        error: (_, __) => const Drawer(
+          width: 300,
+          child: Center(child: Text('Failed to load chats')),
+        ),
       ),
       appBar: AppBar(
         title: Row(
@@ -194,8 +232,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                     child: TextField(
                       controller: _controller,
                       decoration: InputDecoration(
-                        hintText:
-                            'e.g. "party of 3, good burgers in Saburtalo"',
+                        hintText: l10n.aiInputHint,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(24),
                         ),
