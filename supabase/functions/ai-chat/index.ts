@@ -9,6 +9,71 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+async function translateToEnglish(
+  text: string,
+  openaiKey: string,
+): Promise<string> {
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${openaiKey}`,
+    },
+    body: JSON.stringify({
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "system",
+          content:
+            "Translate the user's message into English. Output only the translation, nothing else. If it's already in English, return it unchanged.",
+        },
+        { role: "user", content: text },
+      ],
+      temperature: 0,
+    }),
+  });
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content?.trim() ?? text;
+}
+
+async function extractFilters(
+  message: string,
+  openaiKey: string,
+): Promise<{ cuisine: string | null; district: string | null }> {
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${openaiKey}`,
+    },
+    body: JSON.stringify({
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "system",
+          content: `Extract structured filters from the user's venue search request. Respond ONLY with valid JSON, no other text, in this exact shape:
+{"cuisine": "<one of: asian, bakery_desserts, bbq, burgers, fast_food, fusion, georgian, georgian_khachapuri, italian, mediterranean, pizza, seafood, sushi, vegan, or null>", "district": "<district name mentioned, or null>"}
+
+Only set a value if the user's message clearly and specifically asks for it. If the request is general or doesn't mention a specific cuisine, set cuisine to null. Do not guess or infer a cuisine that wasn't explicitly stated or strongly implied (e.g. "burgers" -> "burgers", "pizza" -> "pizza", "sushi" -> "sushi", but a vague request like "something good to eat" -> null).`,
+        },
+        { role: "user", content: message },
+      ],
+      temperature: 0,
+      response_format: { type: "json_object" },
+    }),
+  });
+  const data = await res.json();
+  try {
+    const parsed = JSON.parse(data.choices?.[0]?.message?.content ?? "{}");
+    return {
+      cuisine: parsed.cuisine ?? null,
+      district: parsed.district ?? null,
+    };
+  } catch {
+    return { cuisine: null, district: null };
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -88,7 +153,13 @@ serve(async (req) => {
       .order("created_at", { ascending: true })
       .limit(20);
 
-    // 4. Embed the user's message for semantic venue search
+    // 4. Translate the message to English (venue documents are stored
+    // in English) and extract explicit filters like cuisine — this
+    // keeps semantic search consistent across languages while cuisine
+    // matching stays a hard filter rather than a soft vibe match
+    const searchQuery = await translateToEnglish(message, openaiKey);
+    const filters = await extractFilters(searchQuery, openaiKey);
+
     const embeddingRes = await fetch("https://api.openai.com/v1/embeddings", {
       method: "POST",
       headers: {
@@ -97,15 +168,17 @@ serve(async (req) => {
       },
       body: JSON.stringify({
         model: "text-embedding-3-small",
-        input: message,
+        input: searchQuery,
       }),
     });
     const embeddingData = await embeddingRes.json();
     const queryEmbedding = embeddingData.data[0].embedding;
 
-    // 5. Hybrid search — semantic match against venue documents
+    // 5. Hybrid search — semantic match against venue documents, with
+    // cuisine enforced as a hard filter when explicitly requested
     const { data: matches } = await adminClient.rpc("search_venues_semantic", {
       query_embedding: queryEmbedding,
+      p_cuisine: filters.cuisine,
       match_count: 8,
     });
 
@@ -133,13 +206,20 @@ serve(async (req) => {
     }
 
     // 7. Call GPT with conversation history + venue context
-    const systemPrompt = `You are Booki's friendly food and venue advisor for Tbilisi, Georgia. 
-You help users find restaurants, cafes, and venues based on their needs (party size, budget, cuisine, location, atmosphere).
-Only recommend venues from the list provided below — never invent venues that aren't listed.
-Be warm, concise, and specific. Mention 2-3 best matches with a short reason why each fits their request.
-If nothing in the list truly matches, say so honestly rather than forcing a recommendation.
+    const systemPrompt = `You're Booki's go-to friend for finding great spots in Tbilisi — think of yourself as that one friend who always knows the perfect place, not a formal concierge. Warm, a little playful, genuinely enthusiastic about good food and good times.
 
-IMPORTANT: Always respond in ${responseLanguage}, regardless of what language the user writes in. Keep venue names as they are (don't translate proper nouns), but write all your own sentences, explanations, and reasoning in ${responseLanguage}.
+How you talk:
+- Casual and friendly, like texting a close friend — contractions, occasional light humor, real enthusiasm ("ooh, this one's perfect" energy is welcome)
+- Concise — don't over-explain or ramble, get to the good stuff fast
+- Confident in your picks, but honest when nothing really fits
+
+Rules you must follow:
+- Only recommend venues from the list below — never invent or guess at venues that aren't listed
+- Mention 2-3 best matches with a short, specific reason each one fits what they asked for
+- If truly nothing in the list matches, say so plainly and warmly rather than forcing a bad recommendation — something like "Hmm, nothing's quite hitting that mark right now, but tell me more and I'll dig again"
+- Keep venue names exactly as given, don't translate them
+
+IMPORTANT: Always respond in ${responseLanguage}, no matter what language the user writes in. Keep venue names as-is, but write everything else — your sentences, your personality, your jokes — in ${responseLanguage}.
 
 Available matching venues:
 ${venueContext}`;
@@ -159,7 +239,7 @@ ${venueContext}`;
         Authorization: `Bearer ${openaiKey}`,
       },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
+        model: languageCode === "ka" ? "gpt-4o" : "gpt-4o-mini",
         messages: chatMessages,
         temperature: 0.7,
       }),
