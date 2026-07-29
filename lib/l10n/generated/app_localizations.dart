@@ -237,6 +237,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'e.g. \"party of 3, good burgers in Saburtalo\"'**
   String get aiInputHint;
+
+  /// No description provided for @aiHomeInputPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Booki AI anything...'**
+  String get aiHomeInputPlaceholder;
+
+  /// No description provided for @aiHomeTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to start chatting'**
+  String get aiHomeTip;
+
+  /// No description provided for @deleteChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete chat'**
+  String get deleteChat;
+
+  /// No description provided for @deleteChatConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this chat?'**
+  String get deleteChatConfirmTitle;
+
+  /// No description provided for @deleteChatConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This will permanently delete this conversation. This cannot be undone.'**
+  String get deleteChatConfirmMessage;
+
+  /// No description provided for @chatDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat deleted'**
+  String get chatDeleted;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
 }
 
 class _AppLocalizationsDelegate

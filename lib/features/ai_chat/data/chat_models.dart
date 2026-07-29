@@ -1,4 +1,6 @@
 // lib/features/ai_chat/data/chat_models.dart
+import '../../../core/config/supabase_config.dart';
+
 class ChatConversationSummary {
   final String id;
   final String title;
@@ -33,4 +35,37 @@ class StoredChatMessage {
   }
 
   bool get isUser => role == 'user';
+}
+
+class RecommendedVenue {
+  final String id;
+  final String title;
+  final String? coverImagePath;
+  final double? latitude;
+  final double? longitude;
+
+  RecommendedVenue({
+    required this.id,
+    required this.title,
+    this.coverImagePath,
+    this.latitude,
+    this.longitude,
+  });
+
+  factory RecommendedVenue.fromJson(Map<String, dynamic> json) {
+    return RecommendedVenue(
+      id: json['id'] as String,
+      title: json['title'] as String? ?? '',
+      coverImagePath: json['coverImagePath'] as String?,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+    );
+  }
+
+  String? get coverImageUrl {
+    if (coverImagePath == null) return null;
+    return SupabaseConfig.client.storage
+        .from('venue-media')
+        .getPublicUrl(coverImagePath!);
+  }
 }

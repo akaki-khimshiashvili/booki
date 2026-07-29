@@ -1,5 +1,6 @@
 // lib/features/ai_chat/presentation/widgets/chat_history_drawer.dart
 import 'package:flutter/material.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 class ChatHistoryItem {
   final String id;
@@ -18,18 +19,51 @@ class ChatHistoryDrawer extends StatelessWidget {
   final String? activeChatId;
   final ValueChanged<String> onSelectChat;
   final VoidCallback onNewChat;
+  final ValueChanged<String> onDeleteChat;
 
   const ChatHistoryDrawer({
     super.key,
     required this.history,
     required this.onSelectChat,
     required this.onNewChat,
+    required this.onDeleteChat,
     this.activeChatId,
   });
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    ChatHistoryItem item,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.deleteChatConfirmTitle),
+        content: Text(l10n.deleteChatConfirmMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: Text(l10n.delete),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      onDeleteChat(item.id);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     return Drawer(
       width: 300,
@@ -113,6 +147,37 @@ class ChatHistoryDrawer extends StatelessWidget {
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
+                          ),
+                          trailing: PopupMenuButton<String>(
+                            icon: Icon(
+                              Icons.more_vert,
+                              size: 18,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            onSelected: (value) {
+                              if (value == 'delete') {
+                                _confirmDelete(context, item);
+                              }
+                            },
+                            itemBuilder: (menuContext) => [
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.delete_outline,
+                                      size: 18,
+                                      color: Colors.red,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      l10n.deleteChat,
+                                      style: const TextStyle(color: Colors.red),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                           onTap: () {
                             Navigator.of(context).pop();

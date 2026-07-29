@@ -78,4 +78,29 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiInputHint => 'e.g. \"party of 3, good burgers in Saburtalo\"';
+
+  @override
+  String get aiHomeInputPlaceholder => 'Ask Booki AI anything...';
+
+  @override
+  String get aiHomeTip => 'Tap to start chatting';
+
+  @override
+  String get deleteChat => 'Delete chat';
+
+  @override
+  String get deleteChatConfirmTitle => 'Delete this chat?';
+
+  @override
+  String get deleteChatConfirmMessage =>
+      'This will permanently delete this conversation. This cannot be undone.';
+
+  @override
+  String get chatDeleted => 'Chat deleted';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get delete => 'Delete';
 }

@@ -175,19 +175,34 @@ serve(async (req) => {
     const queryEmbedding = embeddingData.data[0].embedding;
 
     // 5. Hybrid search — semantic match against venue documents, with
-    // cuisine enforced as a hard filter when explicitly requested
+    // cuisine enforced as a hard filter when explicitly requested.
+    // Cap at 3 — this is exactly what GPT is told about and exactly
+    // what gets shown as cards, no mismatch between the two.
     const { data: matches } = await adminClient.rpc("search_venues_semantic", {
       query_embedding: queryEmbedding,
       p_cuisine: filters.cuisine,
-      match_count: 8,
+      match_count: 3,
     });
 
     const matchedVenueIds: string[] = (matches ?? []).map(
       (m: { venue_id: string }) => m.venue_id,
     );
 
-    // 6. Pull full details for the matched venues to give GPT real context
+    // 6. Pull full details for the matched venues to give GPT real
+    // context, and build a trimmed client-facing version with cover
+    // photo + coordinates for rendering venue cards in the chat UI.
+    // .in() does not preserve order, so we explicitly re-sort both
+    // the GPT context and the client-facing cards to match the rank
+    // order returned by search_venues_semantic.
     let venueContext = "No matching venues found in the database.";
+    let recommendedVenues: {
+      id: string;
+      title: string;
+      coverImagePath: string | null;
+      latitude: number | null;
+      longitude: number | null;
+    }[] = [];
+
     if (matchedVenueIds.length > 0) {
       const { data: venues } = await adminClient
         .from("venues")
@@ -197,31 +212,66 @@ serve(async (req) => {
         .in("id", matchedVenueIds)
         .eq("is_active", true);
 
-      venueContext = (venues ?? [])
+      const venuesById = new Map((venues ?? []).map((v) => [v.id, v]));
+      const orderedVenues = matchedVenueIds
+        .map((id) => venuesById.get(id))
+        .filter((v): v is NonNullable<typeof v> => v != null);
+
+      venueContext = orderedVenues
         .map(
           (v) =>
             `- ${v.title} (${v.primary_category}, ${v.price_tier ?? "price not specified"}): ${v.story ?? v.description ?? ""} ${v.atmosphere_description ?? ""} Rating: ${v.rating_avg ?? "no ratings yet"}. Address: ${v.address_line ?? "not specified"}.`,
         )
         .join("\n");
+
+      const { data: mediaRows } = await adminClient
+        .from("media")
+        .select("venue_id, storage_path")
+        .in("venue_id", matchedVenueIds)
+        .eq("is_cover", true);
+
+      const { data: coordRows } = await adminClient.rpc(
+        "get_venues_coordinates_batch",
+        { p_venue_ids: matchedVenueIds },
+      );
+
+      recommendedVenues = orderedVenues.map((v) => {
+        const media = mediaRows?.find(
+          (m: { venue_id: string }) => m.venue_id === v.id,
+        );
+        const coords = coordRows?.find(
+          (c: { venue_id: string }) => c.venue_id === v.id,
+        );
+        return {
+          id: v.id,
+          title: v.title,
+          coverImagePath: media?.storage_path ?? null,
+          latitude: coords?.latitude ?? null,
+          longitude: coords?.longitude ?? null,
+        };
+      });
     }
 
     // 7. Call GPT with conversation history + venue context
     const systemPrompt = `You're Booki's go-to friend for finding great spots in Tbilisi — think of yourself as that one friend who always knows the perfect place, not a formal concierge. Warm, a little playful, genuinely enthusiastic about good food and good times.
 
 How you talk:
-- Casual and friendly, like texting a close friend — contractions, occasional light humor, real enthusiasm ("ooh, this one's perfect" energy is welcome)
-- Concise — don't over-explain or ramble, get to the good stuff fast
-- Confident in your picks, but honest when nothing really fits
+- Friendly and natural — not stiff or overly formal, but always grammatically correct and clear
+- Concise — get to the good recommendations quickly, no rambling
+- Confident in your picks, honest when nothing truly fits
+- Light warmth is welcome, but prioritize being clear and correct over being clever — especially important since you must write fluently in whatever language is requested below
 
 Rules you must follow:
 - Only recommend venues from the list below — never invent or guess at venues that aren't listed
-- Mention 2-3 best matches with a short, specific reason each one fits what they asked for
-- If truly nothing in the list matches, say so plainly and warmly rather than forcing a bad recommendation — something like "Hmm, nothing's quite hitting that mark right now, but tell me more and I'll dig again"
+- The list below contains at most 3 venues, already ranked best-match first — mention all of them that are genuinely relevant, in that same order
+- Give a short, specific reason each one fits what they asked for
+- If truly nothing in the list matches, say so plainly and warmly rather than forcing a bad recommendation
 - Keep venue names exactly as given, don't translate them
+- Do not use emojis excessively — at most one, only if it clearly fits naturally
 
-IMPORTANT: Always respond in ${responseLanguage}, no matter what language the user writes in. Keep venue names as-is, but write everything else — your sentences, your personality, your jokes — in ${responseLanguage}.
+IMPORTANT: Always respond in ${responseLanguage}, no matter what language the user writes in. Write in natural, grammatically correct ${responseLanguage} — this matters more than being playful. Keep venue names as-is.
 
-Available matching venues:
+Available matching venues (ranked best match first):
 ${venueContext}`;
 
     const chatMessages = [
@@ -241,7 +291,7 @@ ${venueContext}`;
       body: JSON.stringify({
         model: languageCode === "ka" ? "gpt-4o" : "gpt-4o-mini",
         messages: chatMessages,
-        temperature: 0.7,
+        temperature: 0.6,
       }),
     });
 
@@ -258,7 +308,7 @@ ${venueContext}`;
       recommended_venue_ids: matchedVenueIds,
     });
 
-    // 9. Update conversation's updated_at (and title if this was the first message)
+    // 9. Update conversation's updated_at
     await adminClient
       .from("chat_conversations")
       .update({ updated_at: new Date().toISOString() })
@@ -269,6 +319,7 @@ ${venueContext}`;
         conversationId: activeConversationId,
         reply: assistantReply,
         recommendedVenueIds: matchedVenueIds,
+        recommendedVenues,
       }),
       {
         status: 200,

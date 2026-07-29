@@ -5,12 +5,20 @@ import '../providers/chat_provider.dart';
 import '../widgets/chat_history_drawer.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../widgets/chat_venue_card.dart';
+import '../../data/chat_models.dart';
+import '../widgets/typing_indicator.dart';
 
 class ChatMessage {
   final String text;
   final bool isUser;
+  final List<RecommendedVenue> venues;
 
-  ChatMessage({required this.text, required this.isUser});
+  ChatMessage({
+    required this.text,
+    required this.isUser,
+    this.venues = const [],
+  });
 }
 
 class AiChatScreen extends ConsumerStatefulWidget {
@@ -68,7 +76,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       if (!mounted) return;
       setState(() {
         _conversationId = result.conversationId;
-        _messages.add(ChatMessage(text: result.reply, isUser: false));
+        _messages.add(
+          ChatMessage(text: result.reply, isUser: false, venues: result.venues),
+        );
         _sending = false;
       });
       ref.invalidate(conversationsProvider);
@@ -107,6 +117,31 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       _messages.clear();
       _messages.add(ChatMessage(text: l10n.aiGreeting, isUser: false));
     });
+  }
+
+  Future<void> _deleteChat(String chatId) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final repo = ref.read(chatRepositoryProvider);
+      await repo.deleteConversation(chatId);
+
+      // If the deleted chat was the currently open one, reset to a fresh chat
+      if (_conversationId == chatId) {
+        _startNewChat();
+      }
+
+      ref.invalidate(conversationsProvider);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.chatDeleted)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Failed to delete chat')));
+    }
   }
 
   Future<void> _selectHistoryChat(String chatId) async {
@@ -158,6 +193,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
           activeChatId: _conversationId,
           onSelectChat: _selectHistoryChat,
           onNewChat: _startNewChat,
+          onDeleteChat: _deleteChat,
         ),
         loading: () => const Drawer(
           width: 300,
@@ -202,47 +238,44 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
             ),
           ),
           if (_sending)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8, left: 16),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Thinking...',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: TypingIndicator(),
             ),
           SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
-                    child: TextField(
-                      controller: _controller,
-                      decoration: InputDecoration(
-                        hintText: l10n.aiInputHint,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
+                    child: Container(
+                      constraints: const BoxConstraints(maxHeight: 120),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.outline,
                         ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      child: SingleChildScrollView(
+                        reverse: true,
+                        child: TextField(
+                          controller: _controller,
+                          minLines: 1,
+                          maxLines: null,
+                          keyboardType: TextInputType.multiline,
+                          textInputAction: TextInputAction.newline,
+                          decoration: InputDecoration(
+                            hintText: l10n.aiInputHint,
+                            border: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                          ),
                         ),
                       ),
-                      onSubmitted: (_) => _sendMessage(),
-                      textInputAction: TextInputAction.send,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -260,6 +293,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   }
 }
 
+// ai_chat_screen.dart — update _ChatBubble
 class _ChatBubble extends StatelessWidget {
   final ChatMessage message;
 
@@ -270,32 +304,53 @@ class _ChatBubble extends StatelessWidget {
     final theme = Theme.of(context);
     final isUser = message.isUser;
 
-    return Align(
-      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.78,
-        ),
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: isUser
-              ? theme.colorScheme.primary
-              : theme.colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(isUser ? 16 : 4),
-            bottomRight: Radius.circular(isUser ? 4 : 16),
+    return Column(
+      crossAxisAlignment: isUser
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        Align(
+          alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+          child: Container(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.of(context).size.width * 0.78,
+            ),
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: isUser
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.only(
+                topLeft: const Radius.circular(16),
+                topRight: const Radius.circular(16),
+                bottomLeft: Radius.circular(isUser ? 16 : 4),
+                bottomRight: Radius.circular(isUser ? 4 : 16),
+              ),
+            ),
+            child: Text(
+              message.text,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: isUser ? Colors.white : theme.colorScheme.onSurface,
+              ),
+            ),
           ),
         ),
-        child: Text(
-          message.text,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: isUser ? Colors.white : theme.colorScheme.onSurface,
+        if (!isUser && message.venues.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: SizedBox(
+              height: 140,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: message.venues.length,
+                itemBuilder: (context, index) {
+                  return ChatVenueCard(venue: message.venues[index]);
+                },
+              ),
+            ),
           ),
-        ),
-      ),
+      ],
     );
   }
 }

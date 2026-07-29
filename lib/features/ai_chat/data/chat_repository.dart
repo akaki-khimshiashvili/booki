@@ -39,11 +39,19 @@ class ChatRepository {
     }
   }
 
-  /// Sends a message to the AI, creating a new conversation if
-  /// [conversationId] is null. Returns the (possibly new) conversation ID
-  /// and the assistant's reply.
-  // lib/features/ai_chat/data/chat_repository.dart — update sendMessage
-  Future<({String conversationId, String reply})> sendMessage({
+  Future<void> deleteConversation(String conversationId) async {
+    try {
+      await _client
+          .from('chat_conversations')
+          .delete()
+          .eq('id', conversationId);
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  Future<({String conversationId, String reply, List<RecommendedVenue> venues})>
+  sendMessage({
     required String message,
     String? conversationId,
     required String languageCode,
@@ -63,9 +71,14 @@ class ChatRepository {
       }
 
       final data = response.data as Map<String, dynamic>;
+      final venuesJson = data['recommendedVenues'] as List<dynamic>? ?? [];
+
       return (
         conversationId: data['conversationId'] as String,
         reply: data['reply'] as String,
+        venues: venuesJson
+            .map((v) => RecommendedVenue.fromJson(v as Map<String, dynamic>))
+            .toList(),
       );
     } catch (e) {
       throw AppFailure('Failed to reach Booki AI. Please try again.');

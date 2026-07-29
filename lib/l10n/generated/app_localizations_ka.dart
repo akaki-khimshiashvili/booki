@@ -78,4 +78,30 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get aiInputHint => 'მაგ. \"3 კაცი, კარგი ბურგერები საბურთალოზე\"';
+
+  @override
+  String get aiHomeInputPlaceholder =>
+      'მისწერე Booki AI-ს ნებისმიერი კითხვა...';
+
+  @override
+  String get aiHomeTip => 'დააჭირე საუბრის დასაწყებად';
+
+  @override
+  String get deleteChat => 'საუბრის წაშლა';
+
+  @override
+  String get deleteChatConfirmTitle => 'წავშალო ეს ჩათი?';
+
+  @override
+  String get deleteChatConfirmMessage =>
+      'ეს სამუდამოდ წაშლის ჩათი. მოქმედების გაუქმება შეუძლებელია.';
+
+  @override
+  String get chatDeleted => 'ჩათი წაიშალა';
+
+  @override
+  String get cancel => 'გაუქმება';
+
+  @override
+  String get delete => 'წაშლა';
 }
