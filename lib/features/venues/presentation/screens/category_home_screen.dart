@@ -105,12 +105,47 @@ class CategoryHomeScreen extends ConsumerWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 16, 12),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
             child: Text(
-              AppLocalizations.of(context)!.aiHomeTip,
+              AppLocalizations.of(context)!.aiHomeDescription,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
+                height: 1.4,
               ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  AppLocalizations.of(context)!.aiTryAsking,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _SamplePromptChip(
+                      text: AppLocalizations.of(context)!.aiSamplePrompt1,
+                    ),
+                    _SamplePromptChip(
+                      text: AppLocalizations.of(context)!.aiSamplePrompt2,
+                    ),
+                    _SamplePromptChip(
+                      text: AppLocalizations.of(context)!.aiSamplePrompt3,
+                    ),
+                    _SamplePromptChip(
+                      text: AppLocalizations.of(context)!.aiSamplePrompt4,
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
           Expanded(
@@ -151,97 +186,93 @@ class _CategoryRow extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Material(
         color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: SizedBox(
-            height: 200,
-            child: Stack(
-              fit: StackFit.expand,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
               children: [
-                // Decorative tinted background instead of flat color
                 Container(
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        category.accentColor.withValues(alpha: 0.25),
-                        colorScheme.surfaceContainerLow,
-                      ],
-                    ),
+                    color: category.accentColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                ),
-
-                // Large watermark icon, bottom-right
-                Positioned(
-                  right: -10,
-                  bottom: -10,
                   child: Icon(
                     category.icon,
-                    size: 140,
-                    color: category.accentColor.withValues(alpha: 0.15),
+                    color: category.accentColor,
+                    size: 24,
                   ),
                 ),
-
-                // Content
-                Padding(
-                  padding: const EdgeInsets.all(24),
+                const SizedBox(width: 14),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          color: category.accentColor.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Icon(
-                          category.icon,
-                          color: category.accentColor,
-                          size: 28,
+                      Text(
+                        category.title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            category.title,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  category.subtitle,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                              Icon(
-                                Icons.arrow_forward,
-                                color: category.accentColor,
-                              ),
-                            ],
-                          ),
-                        ],
+                      const SizedBox(height: 3),
+                      Text(
+                        category.subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 1,
+                  height: 32,
+                  color: colorScheme.outline.withValues(alpha: 0.3),
+                ),
+                const SizedBox(width: 12),
+                Icon(
+                  Icons.chevron_right,
+                  color: colorScheme.onSurfaceVariant,
+                  size: 20,
+                ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SamplePromptChip extends StatelessWidget {
+  final String text;
+
+  const _SamplePromptChip({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       ),
     );

@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/chat_provider.dart';
 import '../widgets/chat_history_drawer.dart';
+import '../widgets/chat_venue_card.dart';
+import '../widgets/typing_indicator.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../widgets/chat_venue_card.dart';
 import '../../data/chat_models.dart';
-import '../widgets/typing_indicator.dart';
 
 class ChatMessage {
   final String text;
@@ -22,7 +22,9 @@ class ChatMessage {
 }
 
 class AiChatScreen extends ConsumerStatefulWidget {
-  const AiChatScreen({super.key});
+  final String? initialMessage;
+
+  const AiChatScreen({super.key, this.initialMessage});
 
   @override
   ConsumerState<AiChatScreen> createState() => _AiChatScreenState();
@@ -37,6 +39,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   final List<ChatMessage> _messages = [];
   bool _sending = false;
   bool _greetingAdded = false;
+  bool _initialMessageSent = false;
 
   @override
   void dispose() {
@@ -50,6 +53,15 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     final l10n = AppLocalizations.of(context)!;
     _messages.add(ChatMessage(text: l10n.aiGreeting, isUser: false));
     _greetingAdded = true;
+  }
+
+  void _maybeSendInitialMessage() {
+    if (_initialMessageSent || widget.initialMessage == null) return;
+    _initialMessageSent = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _controller.text = widget.initialMessage!;
+      _sendMessage();
+    });
   }
 
   Future<void> _sendMessage() async {
@@ -119,31 +131,6 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     });
   }
 
-  Future<void> _deleteChat(String chatId) async {
-    final l10n = AppLocalizations.of(context)!;
-    try {
-      final repo = ref.read(chatRepositoryProvider);
-      await repo.deleteConversation(chatId);
-
-      // If the deleted chat was the currently open one, reset to a fresh chat
-      if (_conversationId == chatId) {
-        _startNewChat();
-      }
-
-      ref.invalidate(conversationsProvider);
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.chatDeleted)));
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Failed to delete chat')));
-    }
-  }
-
   Future<void> _selectHistoryChat(String chatId) async {
     setState(() {
       _conversationId = chatId;
@@ -170,9 +157,34 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     }
   }
 
+  Future<void> _deleteChat(String chatId) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final repo = ref.read(chatRepositoryProvider);
+      await repo.deleteConversation(chatId);
+
+      if (_conversationId == chatId) {
+        _startNewChat();
+      }
+
+      ref.invalidate(conversationsProvider);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.chatDeleted)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Failed to delete chat')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     _ensureGreeting();
+    _maybeSendInitialMessage();
 
     final conversationsAsync = ref.watch(conversationsProvider);
     final l10n = AppLocalizations.of(context)!;
@@ -293,7 +305,6 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   }
 }
 
-// ai_chat_screen.dart — update _ChatBubble
 class _ChatBubble extends StatelessWidget {
   final ChatMessage message;
 

@@ -102,4 +102,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get delete => 'Delete';
+
+  @override
+  String get aiHomeDescription =>
+      'Tell Booki AI what you\'re craving, your budget, or who you\'re with — we\'ll find the perfect spot for you.';
+
+  @override
+  String get aiTryAsking => 'Try asking';
+
+  @override
+  String get aiSamplePrompt1 => 'Best burgers nearby';
+
+  @override
+  String get aiSamplePrompt2 => 'Romantic dinner in Vake';
+
+  @override
+  String get aiSamplePrompt3 => 'Cheap lunch for 2';
+
+  @override
+  String get aiSamplePrompt4 => 'Best sushi in town';
 }

@@ -285,6 +285,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete'**
   String get delete;
+
+  /// No description provided for @aiHomeDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell Booki AI what you\'re craving, your budget, or who you\'re with — we\'ll find the perfect spot for you.'**
+  String get aiHomeDescription;
+
+  /// No description provided for @aiTryAsking.
+  ///
+  /// In en, this message translates to:
+  /// **'Try asking'**
+  String get aiTryAsking;
+
+  /// No description provided for @aiSamplePrompt1.
+  ///
+  /// In en, this message translates to:
+  /// **'Best burgers nearby'**
+  String get aiSamplePrompt1;
+
+  /// No description provided for @aiSamplePrompt2.
+  ///
+  /// In en, this message translates to:
+  /// **'Romantic dinner in Vake'**
+  String get aiSamplePrompt2;
+
+  /// No description provided for @aiSamplePrompt3.
+  ///
+  /// In en, this message translates to:
+  /// **'Cheap lunch for 2'**
+  String get aiSamplePrompt3;
+
+  /// No description provided for @aiSamplePrompt4.
+  ///
+  /// In en, this message translates to:
+  /// **'Best sushi in town'**
+  String get aiSamplePrompt4;
 }
 
 class _AppLocalizationsDelegate

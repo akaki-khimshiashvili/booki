@@ -30,5 +30,11 @@
   "deleteChatConfirmMessage": "This will permanently delete this conversation. This cannot be undone.",
   "chatDeleted": "Chat deleted",
   "cancel": "Cancel",
-  "delete": "Delete"
+  "delete": "Delete",
+  "aiHomeDescription": "Tell Booki AI what you're craving, your budget, or who you're with — we'll find the perfect spot for you.",
+"aiTryAsking": "Try asking",
+"aiSamplePrompt1": "Best burgers nearby",
+"aiSamplePrompt2": "Romantic dinner in Vake",
+"aiSamplePrompt3": "Cheap lunch for 2",
+"aiSamplePrompt4": "Best sushi in town"
 }
