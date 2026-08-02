@@ -111,14 +111,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiTryAsking => 'Try asking';
 
   @override
-  String get aiSamplePrompt1 => 'Best burgers nearby';
-
-  @override
-  String get aiSamplePrompt2 => 'Romantic dinner in Vake';
-
-  @override
-  String get aiSamplePrompt3 => 'Cheap lunch for 2';
-
-  @override
-  String get aiSamplePrompt4 => 'Best sushi in town';
+  String get aiSamplePrompt1 =>
+      'Find me the best place nearby for burgers, we have a company of 3';
 }

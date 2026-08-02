@@ -36,6 +36,36 @@ async function translateToEnglish(
   return data.choices?.[0]?.message?.content?.trim() ?? text;
 }
 
+async function generateConversationTitle(
+  message: string,
+  openaiKey: string,
+  responseLanguage: string,
+): Promise<string> {
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${openaiKey}`,
+    },
+    body: JSON.stringify({
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "system",
+          content:
+            `Summarize the user's venue search request into a short chat title, max 6 words. ` +
+            `No quotes, no trailing punctuation, no emojis. Write it in ${responseLanguage}.`,
+        },
+        { role: "user", content: message },
+      ],
+      temperature: 0.3,
+    }),
+  });
+  const data = await res.json();
+  const title = data.choices?.[0]?.message?.content?.trim();
+  return title && title.length > 0 ? title : message.slice(0, 60);
+}
+
 async function extractFilters(
   message: string,
   openaiKey: string,
@@ -129,9 +159,14 @@ serve(async (req) => {
     // 1. Resolve or create the conversation
     let activeConversationId = conversationId;
     if (!activeConversationId) {
+      const title = await generateConversationTitle(
+        message,
+        openaiKey,
+        responseLanguage,
+      );
       const { data: newConvo, error: convoError } = await adminClient
         .from("chat_conversations")
-        .insert({ user_id: user.id, title: message.slice(0, 60) })
+        .insert({ user_id: user.id, title })
         .select("id")
         .single();
       if (convoError) throw convoError;

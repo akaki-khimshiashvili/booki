@@ -68,20 +68,21 @@ class VenueRepository {
       final data = await _client
           .from('cuisines')
           .select('id, name')
-          .order('name');
+          .order('name', ascending: true);
       return (data as List).cast<Map<String, dynamic>>();
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }
   }
 
-  Future<List<Map<String, dynamic>>> fetchDistricts() async {
+  Future<List<Map<String, dynamic>>> fetchDistricts({
+    required String languageCode,
+  }) async {
     try {
-      final data = await _client
-          .from('regions')
-          .select('id, name')
-          .eq('level', 'district')
-          .order('name');
+      final data = await _client.rpc(
+        'get_districts',
+        params: {'lang': languageCode},
+      );
       return (data as List).cast<Map<String, dynamic>>();
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);

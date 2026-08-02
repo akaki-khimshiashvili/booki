@@ -24,13 +24,22 @@ class ChatConversationSummary {
 class StoredChatMessage {
   final String role; // 'user' | 'assistant'
   final String content;
+  final List<String> recommendedVenueIds;
 
-  StoredChatMessage({required this.role, required this.content});
+  StoredChatMessage({
+    required this.role,
+    required this.content,
+    this.recommendedVenueIds = const [],
+  });
 
   factory StoredChatMessage.fromJson(Map<String, dynamic> json) {
     return StoredChatMessage(
       role: json['role'] as String,
       content: json['content'] as String,
+      recommendedVenueIds:
+          (json['recommended_venue_ids'] as List<dynamic>?)
+              ?.cast<String>() ??
+          const [],
     );
   }
 

@@ -115,7 +115,7 @@ class CategoryHomeScreen extends ConsumerWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -127,23 +127,8 @@ class CategoryHomeScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _SamplePromptChip(
-                      text: AppLocalizations.of(context)!.aiSamplePrompt1,
-                    ),
-                    _SamplePromptChip(
-                      text: AppLocalizations.of(context)!.aiSamplePrompt2,
-                    ),
-                    _SamplePromptChip(
-                      text: AppLocalizations.of(context)!.aiSamplePrompt3,
-                    ),
-                    _SamplePromptChip(
-                      text: AppLocalizations.of(context)!.aiSamplePrompt4,
-                    ),
-                  ],
+                _SamplePromptChip(
+                  text: AppLocalizations.of(context)!.aiSamplePrompt1,
                 ),
               ],
             ),

@@ -113,14 +113,6 @@ class AppLocalizationsKa extends AppLocalizations {
   String get aiTryAsking => 'სცადე მაგალითად';
 
   @override
-  String get aiSamplePrompt1 => 'საუკეთესო ბურგერები ახლოს';
-
-  @override
-  String get aiSamplePrompt2 => 'რომანტიული ვახშამი ვაკეში';
-
-  @override
-  String get aiSamplePrompt3 => 'იაფი სადილი 2 კაცისთვის';
-
-  @override
-  String get aiSamplePrompt4 => 'საუკეთესო სუში ქალაქში';
+  String get aiSamplePrompt1 =>
+      'მომიძებნე საუკეთესო ბურგერების რესტორანი ჩემთან ახლოს, სულ 3-ნი ვართ.';
 }

@@ -140,10 +140,27 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     try {
       final repo = ref.read(chatRepositoryProvider);
       final stored = await repo.fetchMessages(chatId);
+
+      final allVenueIds = stored
+          .expand((m) => m.recommendedVenueIds)
+          .toSet()
+          .toList();
+      final venues = await repo.fetchVenuesByIds(allVenueIds);
+      final venuesById = {for (final v in venues) v.id: v};
+
       if (!mounted) return;
       setState(() {
         _messages.addAll(
-          stored.map((m) => ChatMessage(text: m.content, isUser: m.isUser)),
+          stored.map(
+            (m) => ChatMessage(
+              text: m.content,
+              isUser: m.isUser,
+              venues: m.recommendedVenueIds
+                  .map((id) => venuesById[id])
+                  .whereType<RecommendedVenue>()
+                  .toList(),
+            ),
+          ),
         );
       });
       _scrollToBottom();
@@ -280,6 +297,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                           textInputAction: TextInputAction.newline,
                           decoration: InputDecoration(
                             hintText: l10n.aiInputHint,
+                            filled: false,
                             border: InputBorder.none,
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 16,
