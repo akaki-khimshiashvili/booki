@@ -47,6 +47,52 @@ class AuthController extends StateNotifier<AsyncValue<void>> {
   }
 }
 
+/// Tracks the state of an in-flight password reset request (request code /
+/// verify code / set new password all share this — only one step is ever
+/// in flight at a time).
+final passwordResetProvider =
+    StateNotifierProvider<PasswordResetController, AsyncValue<void>>((ref) {
+      return PasswordResetController(ref.watch(authRepositoryProvider));
+    });
+
+class PasswordResetController extends StateNotifier<AsyncValue<void>> {
+  PasswordResetController(this._repository) : super(const AsyncData(null));
+
+  final AuthRepository _repository;
+
+  Future<bool> requestCode({required String email}) async {
+    state = const AsyncLoading();
+    try {
+      await _repository.requestPasswordReset(email: email);
+      state = const AsyncData(null);
+      return true;
+    } on AppFailure catch (e, st) {
+      state = AsyncError(e, st);
+      return false;
+    }
+  }
+
+  /// Verifies the emailed code and sets the new password as one atomic
+  /// step, so the UI sees a single loading transition rather than a flicker
+  /// between the two underlying calls.
+  Future<bool> verifyCodeAndSetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    state = const AsyncLoading();
+    try {
+      await _repository.verifyPasswordResetCode(email: email, code: code);
+      await _repository.updatePassword(newPassword: newPassword);
+      state = const AsyncData(null);
+      return true;
+    } on AppFailure catch (e, st) {
+      state = AsyncError(e, st);
+      return false;
+    }
+  }
+}
+
 /// Tracks the state of an in-flight account deletion request
 final accountDeletionProvider =
     StateNotifierProvider<AccountDeletionController, AsyncValue<void>>((ref) {

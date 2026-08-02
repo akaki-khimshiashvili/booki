@@ -5,11 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _localeKey = 'app_locale';
 
-final supportedLocales = <Locale>[
-  const Locale('en'),
-  const Locale('ru'),
-  const Locale('ka'),
-];
+final supportedLocales = <Locale>[const Locale('en'), const Locale('ka')];
 
 class LocaleController extends StateNotifier<Locale?> {
   LocaleController() : super(null) {
@@ -19,7 +15,8 @@ class LocaleController extends StateNotifier<Locale?> {
   Future<void> _loadSavedLocale() async {
     final prefs = await SharedPreferences.getInstance();
     final code = prefs.getString(_localeKey);
-    if (code != null) {
+    if (code != null &&
+        supportedLocales.any((l) => l.languageCode == code)) {
       state = Locale(code);
     }
     // if null, MaterialApp falls back to system locale / first supported locale

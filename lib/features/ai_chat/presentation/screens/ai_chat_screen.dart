@@ -122,6 +122,22 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     });
   }
 
+  void _showHelpDialog(BuildContext context, AppLocalizations l10n) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.chatHelpTitle),
+        content: SingleChildScrollView(child: Text(l10n.chatHelpBody)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.gotIt),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _startNewChat() {
     final l10n = AppLocalizations.of(context)!;
     setState(() {
@@ -247,6 +263,11 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
         ),
         actions: [
           IconButton(
+            icon: const Icon(Icons.tips_and_updates_outlined),
+            tooltip: l10n.chatHelpTitle,
+            onPressed: () => _showHelpDialog(context, l10n),
+          ),
+          IconButton(
             icon: const Icon(Icons.menu_open),
             tooltip: 'Previous chats',
             onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
@@ -369,7 +390,7 @@ class _ChatBubble extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: SizedBox(
-              height: 140,
+              height: 190,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 itemCount: message.venues.length,

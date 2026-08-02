@@ -6,7 +6,7 @@ import '../providers/locale_provider.dart';
 class LanguageSwitcher extends ConsumerWidget {
   const LanguageSwitcher({super.key});
 
-  static const _labels = {'en': 'English', 'ru': 'Русский', 'ka': 'ქართული'};
+  static const _labels = {'en': 'English', 'ka': 'ქართული'};
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

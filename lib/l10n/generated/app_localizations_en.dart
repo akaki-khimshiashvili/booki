@@ -113,4 +113,71 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiSamplePrompt1 =>
       'Find me the best place nearby for burgers, we have a company of 3';
+
+  @override
+  String get forgotPassword => 'Forgot password?';
+
+  @override
+  String get forgotPasswordTitle => 'Forgot password';
+
+  @override
+  String get forgotPasswordDescription =>
+      'Enter your email and we\'ll send you a code to reset your password.';
+
+  @override
+  String get sendResetCode => 'Send code';
+
+  @override
+  String get resetCodeSentMessage => 'We\'ve sent a code to your email.';
+
+  @override
+  String get resetPasswordTitle => 'Reset password';
+
+  @override
+  String resetPasswordDescription(String email) {
+    return 'Enter the code we sent to $email and choose a new password.';
+  }
+
+  @override
+  String get verificationCode => 'Verification code';
+
+  @override
+  String get verificationCodeRequired => 'Enter the code we sent you';
+
+  @override
+  String get verificationCodeInvalid => 'Enter the 6-digit code';
+
+  @override
+  String get newPassword => 'New password';
+
+  @override
+  String get confirmPassword => 'Confirm password';
+
+  @override
+  String get confirmPasswordRequired => 'Please confirm your password';
+
+  @override
+  String get passwordsDoNotMatch => 'Passwords do not match';
+
+  @override
+  String get resetPasswordButton => 'Reset password';
+
+  @override
+  String get resendCode => 'Resend code';
+
+  @override
+  String get passwordResetSuccess => 'Password updated. Please log in.';
+
+  @override
+  String get backToLogin => 'Back to login';
+
+  @override
+  String get chatHelpTitle => 'How to use Booki AI';
+
+  @override
+  String get chatHelpBody =>
+      'Just tell me what you\'re looking for — cuisine, budget, how many people, or the neighborhood you\'re in.\n\nTry things like:\n• “Best burgers nearby for 3 people”\n• “Cheap sushi in Vake”\n• “Romantic dinner spot for 2”\n\nTap any suggested place to see more details, get directions, or check how far it is from you. You can keep chatting anytime to refine your search.';
+
+  @override
+  String get gotIt => 'Got it';
 }

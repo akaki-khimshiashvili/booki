@@ -33,5 +33,31 @@
   "delete": "Delete",
   "aiHomeDescription": "Tell Booki AI what you're craving, your budget, or who you're with — we'll find the perfect spot for you.",
 "aiTryAsking": "Try asking",
-"aiSamplePrompt1": "Find me the best place nearby for burgers, we have a company of 3"
+"aiSamplePrompt1": "Find me the best place nearby for burgers, we have a company of 3",
+  "forgotPassword": "Forgot password?",
+  "forgotPasswordTitle": "Forgot password",
+  "forgotPasswordDescription": "Enter your email and we'll send you a code to reset your password.",
+  "sendResetCode": "Send code",
+  "resetCodeSentMessage": "We've sent a code to your email.",
+  "resetPasswordTitle": "Reset password",
+  "resetPasswordDescription": "Enter the code we sent to {email} and choose a new password.",
+  "@resetPasswordDescription": {
+    "placeholders": {
+      "email": {"type": "String"}
+    }
+  },
+  "verificationCode": "Verification code",
+  "verificationCodeRequired": "Enter the code we sent you",
+  "verificationCodeInvalid": "Enter the 6-digit code",
+  "newPassword": "New password",
+  "confirmPassword": "Confirm password",
+  "confirmPasswordRequired": "Please confirm your password",
+  "passwordsDoNotMatch": "Passwords do not match",
+  "resetPasswordButton": "Reset password",
+  "resendCode": "Resend code",
+  "passwordResetSuccess": "Password updated. Please log in.",
+  "backToLogin": "Back to login",
+  "chatHelpTitle": "How to use Booki AI",
+  "chatHelpBody": "Just tell me what you're looking for — cuisine, budget, how many people, or the neighborhood you're in.\n\nTry things like:\n• “Best burgers nearby for 3 people”\n• “Cheap sushi in Vake”\n• “Romantic dinner spot for 2”\n\nTap any suggested place to see more details, get directions, or check how far it is from you. You can keep chatting anytime to refine your search.",
+  "gotIt": "Got it"
 }

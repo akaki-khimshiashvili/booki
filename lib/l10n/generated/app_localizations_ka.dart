@@ -115,4 +115,73 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get aiSamplePrompt1 =>
       'მომიძებნე საუკეთესო ბურგერების რესტორანი ჩემთან ახლოს, სულ 3-ნი ვართ.';
+
+  @override
+  String get forgotPassword => 'დაგავიწყდათ პაროლი?';
+
+  @override
+  String get forgotPasswordTitle => 'პაროლის აღდგენა';
+
+  @override
+  String get forgotPasswordDescription =>
+      'შეიყვანეთ თქვენი ელფოსტა და გამოგიგზავნით კოდს პაროლის აღსადგენად.';
+
+  @override
+  String get sendResetCode => 'კოდის გაგზავნა';
+
+  @override
+  String get resetCodeSentMessage => 'კოდი გამოგზავნილია თქვენს ელფოსტაზე.';
+
+  @override
+  String get resetPasswordTitle => 'ახალი პაროლი';
+
+  @override
+  String resetPasswordDescription(String email) {
+    return 'შეიყვანეთ კოდი, რომელიც გამოვუგზავნეთ $email-ს და აირჩიეთ ახალი პაროლი.';
+  }
+
+  @override
+  String get verificationCode => 'დამადასტურებელი კოდი';
+
+  @override
+  String get verificationCodeRequired =>
+      'შეიყვანეთ კოდი, რომელიც გამოგიგზავნეთ';
+
+  @override
+  String get verificationCodeInvalid => 'შეიყვანეთ 6-ნიშნა კოდი';
+
+  @override
+  String get newPassword => 'ახალი პაროლი';
+
+  @override
+  String get confirmPassword => 'გაიმეორეთ პაროლი';
+
+  @override
+  String get confirmPasswordRequired => 'გაიმეორეთ პაროლი';
+
+  @override
+  String get passwordsDoNotMatch => 'პაროლები არ ემთხვევა';
+
+  @override
+  String get resetPasswordButton => 'პაროლის განახლება';
+
+  @override
+  String get resendCode => 'კოდის ხელახლა გაგზავნა';
+
+  @override
+  String get passwordResetSuccess =>
+      'პაროლი განახლდა. გთხოვთ გაიაროთ ავტორიზაცია.';
+
+  @override
+  String get backToLogin => 'დაბრუნება შესვლაზე';
+
+  @override
+  String get chatHelpTitle => 'როგორ გამოვიყენო Booki AI';
+
+  @override
+  String get chatHelpBody =>
+      'უბრალოდ მითხარით რას ეძებთ — სამზარეულოს ტიპი, ბიუჯეტი, რამდენი ხართ, ან რომელ უბანში ხართ.\n\nსცადეთ მაგალითად:\n• „საუკეთესო ბურგერები 3 კაცისთვის ახლოს“\n• „იაფი სუში ვაკეში“\n• „რომანტიული ვახშამი 2 კაცისთვის“\n\nდააჭირეთ ნებისმიერ შემოთავაზებულ ადგილს დეტალების სანახავად, მარშრუტის ასაღებად ან იმის გასაგებად, რამდენად შორს არის თქვენგან.';
+
+  @override
+  String get gotIt => 'გასაგებია';
 }

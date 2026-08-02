@@ -145,7 +145,6 @@ serve(async (req) => {
 
     const langNames: Record<string, string> = {
       en: "English",
-      ru: "Russian",
       ka: "Georgian",
     };
     const responseLanguage = langNames[languageCode] ?? "English";

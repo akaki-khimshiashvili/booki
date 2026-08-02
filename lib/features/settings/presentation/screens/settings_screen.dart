@@ -12,11 +12,7 @@ import '../widgets/delete_account_dialog.dart';
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
-  static const _languageLabels = {
-    'en': 'English',
-    'ru': 'Русский',
-    'ka': 'ქართული',
-  };
+  static const _languageLabels = {'en': 'English', 'ka': 'ქართული'};
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

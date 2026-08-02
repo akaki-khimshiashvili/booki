@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/widgets/language_switcher.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import 'forgot_password_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -150,7 +151,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     enabled: !isLoading,
                     onFieldSubmitted: (_) => _submit(),
                   ),
-                  const SizedBox(height: 24),
+                  if (!_isSignUp) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: isLoading
+                            ? null
+                            : () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const ForgotPasswordScreen(),
+                                ),
+                              ),
+                        child: Text(l10n.forgotPassword),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
                   FilledButton(
                     onPressed: isLoading ? null : _submit,
                     child: isLoading

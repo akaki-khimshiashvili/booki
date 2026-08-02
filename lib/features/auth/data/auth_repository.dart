@@ -30,6 +30,39 @@ class AuthRepository {
     await _client.auth.signOut();
   }
 
+  Future<void> requestPasswordReset({required String email}) async {
+    try {
+      await _client.auth.resetPasswordForEmail(email);
+    } on AuthException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  Future<void> verifyPasswordResetCode({
+    required String email,
+    required String code,
+  }) async {
+    try {
+      await _client.auth.verifyOTP(
+        type: OtpType.recovery,
+        email: email,
+        token: code,
+      );
+    } on AuthException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  Future<void> updatePassword({required String newPassword}) async {
+    try {
+      await _client.auth.updateUser(
+        UserAttributes(password: newPassword),
+      );
+    } on AuthException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
   Future<void> deleteAccount() async {
     try {
       final response = await _client.functions.invoke('delete-account');
