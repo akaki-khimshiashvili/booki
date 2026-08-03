@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../data/venue_review_model.dart';
 import '../providers/venue_review_provider.dart';
 import 'review_composer_sheet.dart';
+import '../../../../core/services/haptics_service.dart';
 
 const _collapsedCharLimit = 150;
 
@@ -245,7 +246,10 @@ class _ReviewCardState extends State<_ReviewCard> {
             const SizedBox(height: 8),
             GestureDetector(
               onTap: isLong
-                  ? () => setState(() => _expanded = !_expanded)
+                  ? () {
+                      HapticsService.tap();
+                      setState(() => _expanded = !_expanded);
+                    }
                   : null,
               child: RichText(
                 text: TextSpan(

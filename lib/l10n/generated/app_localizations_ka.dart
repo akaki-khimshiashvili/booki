@@ -70,6 +70,12 @@ class AppLocalizationsKa extends AppLocalizations {
   String get language => 'ენა';
 
   @override
+  String get haptics => 'ვიბრაცია';
+
+  @override
+  String get hapticFeedback => 'შეხებაზე ვიბრაცია';
+
+  @override
   String get logOut => 'გასვლა';
 
   @override

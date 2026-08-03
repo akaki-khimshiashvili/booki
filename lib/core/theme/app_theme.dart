@@ -1,6 +1,7 @@
 // lib/core/theme/app_theme.dart
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'haptic_splash_factory.dart';
 
 class AppTheme {
   AppTheme._();
@@ -37,6 +38,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
+      splashFactory: const HapticInkSplashFactory(),
       scaffoldBackgroundColor: colorScheme.surface,
       textTheme: _buildTextTheme(ThemeData.light().textTheme),
       appBarTheme: AppBarTheme(
@@ -71,6 +73,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
+      splashFactory: const HapticInkSplashFactory(),
       scaffoldBackgroundColor: _darkBase,
       textTheme: _buildTextTheme(ThemeData.dark().textTheme),
       appBarTheme: AppBarTheme(

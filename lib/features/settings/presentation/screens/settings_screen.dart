@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/theme_provider.dart';
 import '../../../../core/providers/locale_provider.dart';
+import '../../../../core/providers/haptics_provider.dart';
 import '../../../../core/widgets/editable_text_tile.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -21,6 +22,7 @@ class SettingsScreen extends ConsumerWidget {
     final locale =
         ref.watch(localeControllerProvider) ?? Localizations.localeOf(context);
     final profileAsync = ref.watch(userProfileProvider);
+    final hapticsEnabled = ref.watch(hapticsControllerProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settings)),
@@ -143,6 +145,25 @@ class SettingsScreen extends ConsumerWidget {
                   ref.read(localeControllerProvider.notifier).setLocale(loc),
             );
           }),
+
+          const Divider(height: 32),
+
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              l10n.haptics,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.vibration),
+            title: Text(l10n.hapticFeedback),
+            value: hapticsEnabled,
+            onChanged: (value) =>
+                ref.read(hapticsControllerProvider.notifier).setEnabled(value),
+          ),
 
           const Divider(height: 32),
 

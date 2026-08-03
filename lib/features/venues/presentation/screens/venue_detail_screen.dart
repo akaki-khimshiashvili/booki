@@ -12,6 +12,7 @@ import '../../../../core/utils/transparent_route.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../widgets/social_contact_button.dart';
 import '../../../../core/widgets/open_status_badge.dart';
+import '../../../../core/services/haptics_service.dart';
 
 const double _kHeaderHeight = 335;
 
@@ -380,7 +381,10 @@ class _OverviewTab extends StatelessWidget {
                     separatorBuilder: (_, __) => const SizedBox(width: 10),
                     itemBuilder: (context, index) {
                       return GestureDetector(
-                        onTap: () => _openGallery(context, highlights, index),
+                        onTap: () {
+                          HapticsService.tap();
+                          _openGallery(context, highlights, index);
+                        },
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(14),
                           child: Image.network(
@@ -606,11 +610,14 @@ class _PhotoGrid extends StatelessWidget {
       itemBuilder: (context, index) {
         final item = items[index];
         return GestureDetector(
-          onTap: () => Navigator.of(context).push(
-            transparentRoute(
-              (_) => _FullscreenGallery(items: items, initialIndex: index),
-            ),
-          ),
+          onTap: () {
+            HapticsService.tap();
+            Navigator.of(context).push(
+              transparentRoute(
+                (_) => _FullscreenGallery(items: items, initialIndex: index),
+              ),
+            );
+          },
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Stack(

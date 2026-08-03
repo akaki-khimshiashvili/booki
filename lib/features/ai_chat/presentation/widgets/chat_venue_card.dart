@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/chat_models.dart';
 import '../../../venues/presentation/widgets/directions_picker_sheet.dart';
-import '../../../venues/presentation/screens/venue_detail_screen.dart';
+import '../../../venues/presentation/widgets/venue_preview_page.dart';
 import '../../../../core/providers/user_location_provider.dart';
 import '../../../../core/services/distance_service.dart';
+import '../../../../core/services/haptics_service.dart';
 
 class ChatVenueCard extends ConsumerWidget {
   final RecommendedVenue venue;
@@ -15,6 +16,7 @@ class ChatVenueCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final userPositionAsync = ref.watch(userPositionProvider);
+    final heroTag = 'venue-cover-${venue.id}';
     return Padding(
       padding: const EdgeInsets.only(right: 10),
       child: Material(
@@ -22,30 +24,32 @@ class ChatVenueCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(10),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => VenueDetailScreen(venueId: venue.id),
-            ),
-          ),
+          onTap: () {
+            HapticsService.tap();
+            openVenuePreview(context, venueId: venue.id, heroTag: heroTag);
+          },
           child: SizedBox(
             width: 220,
             child: Stack(
               fit: StackFit.expand,
               children: [
                 // Cover photo fills the entire card
-                venue.coverImageUrl != null
-                    ? Image.network(
-                        venue.coverImageUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
+                Hero(
+                  tag: heroTag,
+                  child: venue.coverImageUrl != null
+                      ? Image.network(
+                          venue.coverImageUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: Colors.grey.shade300,
+                            child: const Icon(Icons.storefront_outlined),
+                          ),
+                        )
+                      : Container(
                           color: Colors.grey.shade300,
                           child: const Icon(Icons.storefront_outlined),
                         ),
-                      )
-                    : Container(
-                        color: Colors.grey.shade300,
-                        child: const Icon(Icons.storefront_outlined),
-                      ),
+                ),
 
                 // Gradient scrim so the title stays legible over any photo
                 DecoratedBox(
@@ -113,12 +117,15 @@ class ChatVenueCard extends ConsumerWidget {
                           venue.longitude != null) ...[
                         const SizedBox(height: 6),
                         GestureDetector(
-                          onTap: () => showDirectionsPicker(
-                            context,
-                            destLat: venue.latitude!,
-                            destLng: venue.longitude!,
-                            venueTitle: venue.title,
-                          ),
+                          onTap: () {
+                            HapticsService.tap();
+                            showDirectionsPicker(
+                              context,
+                              destLat: venue.latitude!,
+                              destLng: venue.longitude!,
+                              venueTitle: venue.title,
+                            );
+                          },
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,

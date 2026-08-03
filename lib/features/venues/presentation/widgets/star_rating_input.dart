@@ -1,5 +1,6 @@
 // lib/features/venues/presentation/widgets/star_rating_input.dart
 import 'package:flutter/material.dart';
+import '../../../../core/services/haptics_service.dart';
 
 class StarRatingInput extends StatelessWidget {
   final int rating;
@@ -18,7 +19,10 @@ class StarRatingInput extends StatelessWidget {
       children: List.generate(5, (index) {
         final starValue = index + 1;
         return GestureDetector(
-          onTap: () => onChanged(starValue),
+          onTap: () {
+            HapticsService.tap();
+            onChanged(starValue);
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: Icon(
