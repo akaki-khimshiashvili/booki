@@ -186,4 +186,151 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gotIt => 'Got it';
+
+  @override
+  String get bookATable => 'Book a table';
+
+  @override
+  String get seeFullDetails => 'See full details';
+
+  @override
+  String bookingScreenTitle(String venueTitle) {
+    return 'Book a table · $venueTitle';
+  }
+
+  @override
+  String get noBookableSeatsYet => 'No bookable seats yet';
+
+  @override
+  String failedToLoadSeats(String error) {
+    return 'Failed to load seats: $error';
+  }
+
+  @override
+  String floorLabel(String floor) {
+    return 'Floor $floor';
+  }
+
+  @override
+  String get otherFloorLabel => 'Other';
+
+  @override
+  String get outdoorLabel => 'Outdoor';
+
+  @override
+  String get seatStatusFree => 'Free';
+
+  @override
+  String get seatStatusBooked => 'Booked';
+
+  @override
+  String get seatStatusOccupied => 'Occupied';
+
+  @override
+  String get seatStatusBlocked => 'Blocked';
+
+  @override
+  String get seatDefaultName => 'Seat';
+
+  @override
+  String seatCapacityRange(int min, int max) {
+    return '$min-$max seats';
+  }
+
+  @override
+  String seatUnavailableMessage(String status) {
+    return 'This seat is currently $status and can\'t be booked right now.';
+  }
+
+  @override
+  String get partySizeLabel => 'Party size';
+
+  @override
+  String get whenLabel => 'When';
+
+  @override
+  String get nowLabel => 'Now';
+
+  @override
+  String get pickATimeLabel => 'Pick a time';
+
+  @override
+  String todayAt(String time) {
+    return 'Today $time';
+  }
+
+  @override
+  String get requestThisSeatButton => 'Request this seat';
+
+  @override
+  String bookingConfirmedMessage(String seat) {
+    return 'Confirmed! $seat is booked.';
+  }
+
+  @override
+  String get bookingDeclinedMessage =>
+      'Declined — the venue couldn\'t accommodate this request.';
+
+  @override
+  String bookingCompletedMessage(String seat) {
+    return '$seat is complete.';
+  }
+
+  @override
+  String get bookingPendingMessage =>
+      'Request sent — waiting for the venue to respond...';
+
+  @override
+  String get yourBookingTitle => 'You booked this seat';
+
+  @override
+  String yourBookingSubtitle(int partySize, String time, String status) {
+    return 'Party of $partySize · $time · $status';
+  }
+
+  @override
+  String get bookingStatusConfirmed => 'Confirmed';
+
+  @override
+  String get bookingStatusDeclined => 'Declined';
+
+  @override
+  String get bookingStatusCompleted => 'Completed';
+
+  @override
+  String get bookingStatusPending => 'Pending';
+
+  @override
+  String get bookingStatusExpired => 'Expired';
+
+  @override
+  String get yourBookingsSectionTitle => 'Your bookings';
+
+  @override
+  String get cancelBookingRequestTitle => 'Cancel this booking request?';
+
+  @override
+  String get removeBookingTitle => 'Remove this booking?';
+
+  @override
+  String get cancelBookingRequestMessage =>
+      'The venue hasn\'t responded yet — you can cancel your request.';
+
+  @override
+  String get removeBookingMessage =>
+      'This just clears it from your list — it\'s already over.';
+
+  @override
+  String get keepItButton => 'Keep it';
+
+  @override
+  String get cancelRequestButton => 'Cancel request';
+
+  @override
+  String get removeButton => 'Remove';
+
+  @override
+  String bookingCardSubtitle(String seatName, int partySize) {
+    return '$seatName · Party of $partySize';
+  }
 }

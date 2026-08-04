@@ -5,6 +5,7 @@ import '../../../settings/presentation/screens/settings_screen.dart';
 import 'category_venues_screen.dart';
 import '../../../ai_chat/presentation/screens/ai_chat_screen.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../booking/presentation/widgets/my_bookings_section.dart';
 
 class CategoryDefinition {
   final String title;
@@ -134,23 +135,23 @@ class CategoryHomeScreen extends ConsumerWidget {
             ),
           ),
           Expanded(
-            child: ListView.builder(
+            child: ListView(
               padding: const EdgeInsets.all(16),
-              itemCount: categories.length,
-              itemBuilder: (context, index) {
-                final category = categories[index];
-                return _CategoryRow(
-                  category: category,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            CategoryVenuesScreen(category: category),
-                      ),
-                    );
-                  },
-                );
-              },
+              children: [
+                for (final category in categories)
+                  _CategoryRow(
+                    category: category,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              CategoryVenuesScreen(category: category),
+                        ),
+                      );
+                    },
+                  ),
+                const MyBookingsSection(),
+              ],
             ),
           ),
         ],

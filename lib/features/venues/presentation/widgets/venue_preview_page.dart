@@ -6,6 +6,8 @@ import '../providers/venue_detail_provider.dart';
 import '../../data/venue_detail_model.dart';
 import '../screens/venue_detail_screen.dart';
 import '../../../../core/utils/text_formatting.dart';
+import '../../../booking/presentation/screens/booking_screen.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 /// Pushes [VenuePreviewPage] with a custom transition: the venue's cover
 /// photo (tagged [heroTag] on both ends) flies from wherever it was tapped
@@ -140,6 +142,7 @@ class _PreviewContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return ListView(
       padding: EdgeInsets.zero,
       children: [
@@ -222,13 +225,30 @@ class _PreviewContent extends StatelessWidget {
         const SizedBox(height: 20),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: FilledButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => VenueDetailScreen(venueId: venue.id),
+          child: Column(
+            children: [
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => BookingScreen(
+                      venueId: venue.id,
+                      venueTitle: venue.title,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.event_seat_outlined),
+                label: Text(l10n.bookATable),
               ),
-            ),
-            child: const Text('See full details'),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => VenueDetailScreen(venueId: venue.id),
+                  ),
+                ),
+                child: Text(l10n.seeFullDetails),
+              ),
+            ],
           ),
         ),
       ],

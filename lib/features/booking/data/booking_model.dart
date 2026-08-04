@@ -1,0 +1,83 @@
+// lib/features/booking/data/booking_model.dart
+class Booking {
+  final String id;
+  final String seatId;
+  final String venueId;
+  final int partySize;
+  final DateTime startTime;
+  final DateTime? endTime;
+  final String status;
+
+  const Booking({
+    required this.id,
+    required this.seatId,
+    required this.venueId,
+    required this.partySize,
+    required this.startTime,
+    this.endTime,
+    required this.status,
+  });
+
+  bool get isPending => status == 'pending';
+  bool get isConfirmed => status == 'confirmed';
+  bool get isDeclined => status == 'cancelled';
+  // Set when the venue releases the seat a confirmed booking was on —
+  // see venue-seat-grid.tsx's updateStatus in booki-partner.
+  bool get isCompleted => status == 'completed';
+
+  /// The reservation's time window has passed — the venue either never
+  /// responded in time or the confirmed slot is over.
+  bool get isExpired => DateTime.now().isAfter(endTime ?? startTime);
+
+  /// Currently confirmed and still within its time window — a locked-in
+  /// reservation the venue is honoring right now. Can't be removed until
+  /// it's "lifted off from the venue" (expires, is declined, or the venue
+  /// releases the seat early).
+  bool get isActive => isConfirmed && !isExpired;
+
+  /// Declined, completed, or its time has passed — nothing left to act on.
+  bool get isResolved => isDeclined || isCompleted || isExpired;
+
+  /// Anything except a locked-in active reservation: a still-pending
+  /// request the venue hasn't committed to yet (so the user can withdraw
+  /// it any time), or a resolved (declined/expired) one to clear away.
+  bool get isDeletable => !isActive;
+
+  factory Booking.fromJson(Map<String, dynamic> json) {
+    return Booking(
+      id: json['id'] as String,
+      seatId: json['seat_id'] as String,
+      venueId: json['venue_id'] as String,
+      partySize: (json['party_size'] as num?)?.toInt() ?? 1,
+      startTime: DateTime.parse(json['start_time'] as String),
+      endTime: json['end_time'] != null
+          ? DateTime.parse(json['end_time'] as String)
+          : null,
+      status: json['status'] as String? ?? 'pending',
+    );
+  }
+}
+
+/// A booking joined with the venue/seat names needed to display it outside
+/// the venue's own booking screen (e.g. the home screen's "Your bookings").
+class BookingWithDetails {
+  final Booking booking;
+  final String venueTitle;
+  final String seatName;
+
+  const BookingWithDetails({
+    required this.booking,
+    required this.venueTitle,
+    required this.seatName,
+  });
+
+  factory BookingWithDetails.fromJson(Map<String, dynamic> json) {
+    final seat = json['seats'] as Map<String, dynamic>?;
+    final venue = json['venues'] as Map<String, dynamic>?;
+    return BookingWithDetails(
+      booking: Booking.fromJson(json),
+      venueTitle: venue?['title'] as String? ?? 'Venue',
+      seatName: seat?['name'] as String? ?? 'Seat',
+    );
+  }
+}

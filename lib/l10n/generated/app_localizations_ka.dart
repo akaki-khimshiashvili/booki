@@ -190,4 +190,151 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get gotIt => 'გასაგებია';
+
+  @override
+  String get bookATable => 'მაგიდის დაჯავშნა';
+
+  @override
+  String get seeFullDetails => 'სრული დეტალები';
+
+  @override
+  String bookingScreenTitle(String venueTitle) {
+    return 'მაგიდის დაჯავშნა · $venueTitle';
+  }
+
+  @override
+  String get noBookableSeatsYet => 'ჯერ არ არის ჯავშნადი ადგილები';
+
+  @override
+  String failedToLoadSeats(String error) {
+    return 'ადგილების ჩატვირთვა ვერ მოხერხდა: $error';
+  }
+
+  @override
+  String floorLabel(String floor) {
+    return 'სართული $floor';
+  }
+
+  @override
+  String get otherFloorLabel => 'სხვა';
+
+  @override
+  String get outdoorLabel => 'გარეთ';
+
+  @override
+  String get seatStatusFree => 'თავისუფალი';
+
+  @override
+  String get seatStatusBooked => 'დაჯავშნილი';
+
+  @override
+  String get seatStatusOccupied => 'დაკავებული';
+
+  @override
+  String get seatStatusBlocked => 'დაბლოკილი';
+
+  @override
+  String get seatDefaultName => 'ადგილი';
+
+  @override
+  String seatCapacityRange(int min, int max) {
+    return '$min-$max ადგილი';
+  }
+
+  @override
+  String seatUnavailableMessage(String status) {
+    return 'ეს ადგილი ამჟამად „$status“-ია და მისი დაჯავშნა ვერ მოხერხდება.';
+  }
+
+  @override
+  String get partySizeLabel => 'კომპანიის ზომა';
+
+  @override
+  String get whenLabel => 'დრო';
+
+  @override
+  String get nowLabel => 'ახლა';
+
+  @override
+  String get pickATimeLabel => 'დროის არჩევა';
+
+  @override
+  String todayAt(String time) {
+    return 'დღეს $time';
+  }
+
+  @override
+  String get requestThisSeatButton => 'ამ ადგილის მოთხოვნა';
+
+  @override
+  String bookingConfirmedMessage(String seat) {
+    return 'დადასტურდა! $seat დაჯავშნილია.';
+  }
+
+  @override
+  String get bookingDeclinedMessage =>
+      'უარყოფილია — ვენიუმ ვერ დააკმაყოფილა ეს მოთხოვნა.';
+
+  @override
+  String bookingCompletedMessage(String seat) {
+    return '$seat დასრულებულია.';
+  }
+
+  @override
+  String get bookingPendingMessage =>
+      'მოთხოვნა გაგზავნილია — ველოდებით ვენიუს პასუხს...';
+
+  @override
+  String get yourBookingTitle => 'თქვენ დაჯავშნეთ ეს ადგილი';
+
+  @override
+  String yourBookingSubtitle(int partySize, String time, String status) {
+    return '$partySize კაცი · $time · $status';
+  }
+
+  @override
+  String get bookingStatusConfirmed => 'დადასტურებული';
+
+  @override
+  String get bookingStatusDeclined => 'უარყოფილი';
+
+  @override
+  String get bookingStatusCompleted => 'დასრულებული';
+
+  @override
+  String get bookingStatusPending => 'მოლოდინში';
+
+  @override
+  String get bookingStatusExpired => 'ვადაგასული';
+
+  @override
+  String get yourBookingsSectionTitle => 'თქვენი ჯავშნები';
+
+  @override
+  String get cancelBookingRequestTitle => 'გავაუქმო ეს ჯავშნის მოთხოვნა?';
+
+  @override
+  String get removeBookingTitle => 'წავშალო ეს ჯავშანი?';
+
+  @override
+  String get cancelBookingRequestMessage =>
+      'ვენიუს ჯერ არ უპასუხია — შეგიძლიათ გააუქმოთ მოთხოვნა.';
+
+  @override
+  String get removeBookingMessage =>
+      'ეს უბრალოდ წაშლის მას თქვენი სიიდან — ის უკვე დასრულებულია.';
+
+  @override
+  String get keepItButton => 'დატოვება';
+
+  @override
+  String get cancelRequestButton => 'მოთხოვნის გაუქმება';
+
+  @override
+  String get removeButton => 'წაშლა';
+
+  @override
+  String bookingCardSubtitle(String seatName, int partySize) {
+    return '$seatName · $partySize კაცი';
+  }
 }

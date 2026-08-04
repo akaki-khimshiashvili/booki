@@ -61,5 +61,100 @@
   "backToLogin": "Back to login",
   "chatHelpTitle": "How to use Booki AI",
   "chatHelpBody": "Just tell me what you're looking for — cuisine, budget, how many people, or the neighborhood you're in.\n\nTry things like:\n• “Best burgers nearby for 3 people”\n• “Cheap sushi in Vake”\n• “Romantic dinner spot for 2”\n\nTap any suggested place to see more details, get directions, or check how far it is from you. You can keep chatting anytime to refine your search.",
-  "gotIt": "Got it"
+  "gotIt": "Got it",
+  "bookATable": "Book a table",
+  "seeFullDetails": "See full details",
+  "bookingScreenTitle": "Book a table · {venueTitle}",
+  "@bookingScreenTitle": {
+    "placeholders": {
+      "venueTitle": {"type": "String"}
+    }
+  },
+  "noBookableSeatsYet": "No bookable seats yet",
+  "failedToLoadSeats": "Failed to load seats: {error}",
+  "@failedToLoadSeats": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "floorLabel": "Floor {floor}",
+  "@floorLabel": {
+    "placeholders": {
+      "floor": {"type": "String"}
+    }
+  },
+  "otherFloorLabel": "Other",
+  "outdoorLabel": "Outdoor",
+  "seatStatusFree": "Free",
+  "seatStatusBooked": "Booked",
+  "seatStatusOccupied": "Occupied",
+  "seatStatusBlocked": "Blocked",
+  "seatDefaultName": "Seat",
+  "seatCapacityRange": "{min}-{max} seats",
+  "@seatCapacityRange": {
+    "placeholders": {
+      "min": {"type": "int"},
+      "max": {"type": "int"}
+    }
+  },
+  "seatUnavailableMessage": "This seat is currently {status} and can't be booked right now.",
+  "@seatUnavailableMessage": {
+    "placeholders": {
+      "status": {"type": "String"}
+    }
+  },
+  "partySizeLabel": "Party size",
+  "whenLabel": "When",
+  "nowLabel": "Now",
+  "pickATimeLabel": "Pick a time",
+  "todayAt": "Today {time}",
+  "@todayAt": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "requestThisSeatButton": "Request this seat",
+  "bookingConfirmedMessage": "Confirmed! {seat} is booked.",
+  "@bookingConfirmedMessage": {
+    "placeholders": {
+      "seat": {"type": "String"}
+    }
+  },
+  "bookingDeclinedMessage": "Declined — the venue couldn't accommodate this request.",
+  "bookingCompletedMessage": "{seat} is complete.",
+  "@bookingCompletedMessage": {
+    "placeholders": {
+      "seat": {"type": "String"}
+    }
+  },
+  "bookingPendingMessage": "Request sent — waiting for the venue to respond...",
+  "yourBookingTitle": "You booked this seat",
+  "yourBookingSubtitle": "Party of {partySize} · {time} · {status}",
+  "@yourBookingSubtitle": {
+    "placeholders": {
+      "partySize": {"type": "int"},
+      "time": {"type": "String"},
+      "status": {"type": "String"}
+    }
+  },
+  "bookingStatusConfirmed": "Confirmed",
+  "bookingStatusDeclined": "Declined",
+  "bookingStatusCompleted": "Completed",
+  "bookingStatusPending": "Pending",
+  "bookingStatusExpired": "Expired",
+  "yourBookingsSectionTitle": "Your bookings",
+  "cancelBookingRequestTitle": "Cancel this booking request?",
+  "removeBookingTitle": "Remove this booking?",
+  "cancelBookingRequestMessage": "The venue hasn't responded yet — you can cancel your request.",
+  "removeBookingMessage": "This just clears it from your list — it's already over.",
+  "keepItButton": "Keep it",
+  "cancelRequestButton": "Cancel request",
+  "removeButton": "Remove",
+  "bookingCardSubtitle": "{seatName} · Party of {partySize}",
+  "@bookingCardSubtitle": {
+    "placeholders": {
+      "seatName": {"type": "String"},
+      "partySize": {"type": "int"}
+    }
+  }
 }

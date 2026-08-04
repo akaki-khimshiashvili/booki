@@ -13,6 +13,8 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../widgets/social_contact_button.dart';
 import '../../../../core/widgets/open_status_badge.dart';
 import '../../../../core/services/haptics_service.dart';
+import '../../../booking/presentation/screens/booking_screen.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 const double _kHeaderHeight = 335;
 
@@ -318,7 +320,22 @@ class _OverviewTab extends StatelessWidget {
   }
 
   List<Widget> _buildChildren(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return [
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  BookingScreen(venueId: venue.id, venueTitle: venue.title),
+            ),
+          ),
+          icon: const Icon(Icons.event_seat_outlined),
+          label: Text(l10n.bookATable),
+        ),
+      ),
+      const SizedBox(height: 20),
       if (venue.latitude != null && venue.longitude != null) ...[
         VenueLocationSection(
           latitude: venue.latitude!,

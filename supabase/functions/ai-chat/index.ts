@@ -251,10 +251,36 @@ serve(async (req) => {
         .map((id) => venuesById.get(id))
         .filter((v): v is NonNullable<typeof v> => v != null);
 
+      // Live, bookable seating — kept separate from the (static, embedded)
+      // venue_seating_areas description used at index time, so the AI always
+      // sees current real availability rather than a stale snapshot.
+      const { data: seatRows } = await adminClient
+        .from("seats")
+        .select("venue_id, seat_type, capacity_min, capacity_max, status")
+        .in("venue_id", matchedVenueIds)
+        .eq("is_bookable", true);
+
+      function summarizeSeating(venueId: string): string {
+        const seats = (seatRows ?? []).filter((s) => s.venue_id === venueId);
+        if (seats.length === 0) return "";
+        const available = seats.filter((s) => s.status === "available");
+        const features = new Set<string>();
+        for (const s of seats) {
+          for (const t of s.seat_type ?? []) features.add(t);
+        }
+        const minCap = Math.min(...seats.map((s) => s.capacity_min));
+        const maxCap = Math.max(...seats.map((s) => s.capacity_max));
+        const featureText =
+          features.size > 0
+            ? `, features: ${[...features].join(", ").replace(/_/g, " ")}`
+            : "";
+        return ` Seating: ${available.length}/${seats.length} tables available right now, seats ${minCap}-${maxCap} people${featureText}. Bookable in-app.`;
+      }
+
       venueContext = orderedVenues
         .map(
           (v) =>
-            `- ${v.title} (${v.primary_category}, ${v.price_tier ?? "price not specified"}): ${v.story ?? v.description ?? ""} ${v.atmosphere_description ?? ""} Rating: ${v.rating_avg ?? "no ratings yet"}. Address: ${v.address_line ?? "not specified"}.`,
+            `- ${v.title} (${v.primary_category}, ${v.price_tier ?? "price not specified"}): ${v.story ?? v.description ?? ""} ${v.atmosphere_description ?? ""} Rating: ${v.rating_avg ?? "no ratings yet"}. Address: ${v.address_line ?? "not specified"}.${summarizeSeating(v.id)}`,
         )
         .join("\n");
 
@@ -302,6 +328,8 @@ Rules you must follow:
 - If truly nothing in the list matches, say so plainly and warmly rather than forcing a bad recommendation
 - Keep venue names exactly as given, don't translate them
 - Do not use emojis excessively — at most one, only if it clearly fits naturally
+- Only mention seat availability, capacity, or features (outdoor, near TV, private room, etc.) using the "Seating" info given for that venue below — never guess or assume it if a venue has no Seating line
+- You cannot make a booking yourself — if someone wants to book, tell them to tap the venue card and use the Book option there
 
 IMPORTANT: Always respond in ${responseLanguage}, no matter what language the user writes in. Write in natural, grammatically correct ${responseLanguage} — this matters more than being playful. Keep venue names as-is.
 

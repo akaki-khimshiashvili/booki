@@ -439,6 +439,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Got it'**
   String get gotIt;
+
+  /// No description provided for @bookATable.
+  ///
+  /// In en, this message translates to:
+  /// **'Book a table'**
+  String get bookATable;
+
+  /// No description provided for @seeFullDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'See full details'**
+  String get seeFullDetails;
+
+  /// No description provided for @bookingScreenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Book a table · {venueTitle}'**
+  String bookingScreenTitle(String venueTitle);
+
+  /// No description provided for @noBookableSeatsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No bookable seats yet'**
+  String get noBookableSeatsYet;
+
+  /// No description provided for @failedToLoadSeats.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load seats: {error}'**
+  String failedToLoadSeats(String error);
+
+  /// No description provided for @floorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Floor {floor}'**
+  String floorLabel(String floor);
+
+  /// No description provided for @otherFloorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get otherFloorLabel;
+
+  /// No description provided for @outdoorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Outdoor'**
+  String get outdoorLabel;
+
+  /// No description provided for @seatStatusFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get seatStatusFree;
+
+  /// No description provided for @seatStatusBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked'**
+  String get seatStatusBooked;
+
+  /// No description provided for @seatStatusOccupied.
+  ///
+  /// In en, this message translates to:
+  /// **'Occupied'**
+  String get seatStatusOccupied;
+
+  /// No description provided for @seatStatusBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get seatStatusBlocked;
+
+  /// No description provided for @seatDefaultName.
+  ///
+  /// In en, this message translates to:
+  /// **'Seat'**
+  String get seatDefaultName;
+
+  /// No description provided for @seatCapacityRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{min}-{max} seats'**
+  String seatCapacityRange(int min, int max);
+
+  /// No description provided for @seatUnavailableMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This seat is currently {status} and can\'t be booked right now.'**
+  String seatUnavailableMessage(String status);
+
+  /// No description provided for @partySizeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Party size'**
+  String get partySizeLabel;
+
+  /// No description provided for @whenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'When'**
+  String get whenLabel;
+
+  /// No description provided for @nowLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get nowLabel;
+
+  /// No description provided for @pickATimeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a time'**
+  String get pickATimeLabel;
+
+  /// No description provided for @todayAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Today {time}'**
+  String todayAt(String time);
+
+  /// No description provided for @requestThisSeatButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Request this seat'**
+  String get requestThisSeatButton;
+
+  /// No description provided for @bookingConfirmedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed! {seat} is booked.'**
+  String bookingConfirmedMessage(String seat);
+
+  /// No description provided for @bookingDeclinedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Declined — the venue couldn\'t accommodate this request.'**
+  String get bookingDeclinedMessage;
+
+  /// No description provided for @bookingCompletedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{seat} is complete.'**
+  String bookingCompletedMessage(String seat);
+
+  /// No description provided for @bookingPendingMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent — waiting for the venue to respond...'**
+  String get bookingPendingMessage;
+
+  /// No description provided for @yourBookingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You booked this seat'**
+  String get yourBookingTitle;
+
+  /// No description provided for @yourBookingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Party of {partySize} · {time} · {status}'**
+  String yourBookingSubtitle(int partySize, String time, String status);
+
+  /// No description provided for @bookingStatusConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed'**
+  String get bookingStatusConfirmed;
+
+  /// No description provided for @bookingStatusDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'Declined'**
+  String get bookingStatusDeclined;
+
+  /// No description provided for @bookingStatusCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get bookingStatusCompleted;
+
+  /// No description provided for @bookingStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get bookingStatusPending;
+
+  /// No description provided for @bookingStatusExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get bookingStatusExpired;
+
+  /// No description provided for @yourBookingsSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your bookings'**
+  String get yourBookingsSectionTitle;
+
+  /// No description provided for @cancelBookingRequestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this booking request?'**
+  String get cancelBookingRequestTitle;
+
+  /// No description provided for @removeBookingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this booking?'**
+  String get removeBookingTitle;
+
+  /// No description provided for @cancelBookingRequestMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The venue hasn\'t responded yet — you can cancel your request.'**
+  String get cancelBookingRequestMessage;
+
+  /// No description provided for @removeBookingMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This just clears it from your list — it\'s already over.'**
+  String get removeBookingMessage;
+
+  /// No description provided for @keepItButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get keepItButton;
+
+  /// No description provided for @cancelRequestButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel request'**
+  String get cancelRequestButton;
+
+  /// No description provided for @removeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get removeButton;
+
+  /// No description provided for @bookingCardSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{seatName} · Party of {partySize}'**
+  String bookingCardSubtitle(String seatName, int partySize);
 }
 
 class _AppLocalizationsDelegate
