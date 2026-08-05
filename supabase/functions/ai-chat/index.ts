@@ -315,6 +315,26 @@ serve(async (req) => {
         .in("venue_id", matchedVenueIds)
         .eq("is_bookable", true);
 
+      // Menu with real GEL prices — this is what lets GPT actually do
+      // budget math (per-person or total, party size) instead of just
+      // eyeballing the coarse price_tier label.
+      const { data: dishRows } = await adminClient
+        .from("venue_dishes")
+        .select("venue_id, name, price, sort_order")
+        .in("venue_id", matchedVenueIds)
+        .order("sort_order");
+
+      function summarizeMenu(venueId: string): string {
+        const dishes = (dishRows ?? []).filter((d) => d.venue_id === venueId);
+        if (dishes.length === 0) return "";
+        const items = dishes
+          .map((d) =>
+            d.price != null ? `${d.name} (${d.price} GEL)` : d.name
+          )
+          .join(", ");
+        return ` Menu: ${items}.`;
+      }
+
       function summarizeSeating(venueId: string): string {
         const seats = (seatRows ?? []).filter((s) => s.venue_id === venueId);
         if (seats.length === 0) return "";
@@ -349,7 +369,7 @@ serve(async (req) => {
       venueContext = orderedVenues
         .map(
           (v) =>
-            `- ${v.title} (${v.primary_category}, ${v.price_tier ?? "price not specified"}): ${v.story ?? v.description ?? ""} ${v.atmosphere_description ?? ""} Rating: ${v.rating_avg ?? "no ratings yet"}. Address: ${v.address_line ?? "not specified"}.${summarizeSeating(v.id)}${summarizeVerifiedFeedback(v.id)}`,
+            `- ${v.title} (${v.primary_category}, ${v.price_tier ?? "price not specified"}): ${v.story ?? v.description ?? ""} ${v.atmosphere_description ?? ""} Rating: ${v.rating_avg ?? "no ratings yet"}. Address: ${v.address_line ?? "not specified"}.${summarizeSeating(v.id)}${summarizeVerifiedFeedback(v.id)}${summarizeMenu(v.id)}`,
         )
         .join("\n");
 
@@ -398,6 +418,7 @@ Rules you must follow:
 - Do not use emojis excessively — at most one, only if it clearly fits naturally
 - Only mention seat availability, capacity, or features (outdoor, near TV, private room, etc.) using the "Seating" info given for that venue below — never guess or assume it if a venue has no Seating line
 - If a venue has "Verified diner feedback" listed, that's from people who actually dined there after booking through the app — a stronger signal than the general Rating. Weigh it accordingly, and feel free to mention it (e.g. "people who've actually eaten here rate it highly") when it supports the pick. Don't mention it if it's missing for a venue.
+- Budget math: if the user states a budget (per person or total, in GEL or any currency they name), use each venue's "Menu" line — real prices, not the general price_tier label — to actually calculate whether it fits, accounting for party size. Name specific dishes that work within budget when it's relevant. Never recommend a venue whose menu clearly runs over what they said they want to spend, and if a listed venue doesn't fit, say so plainly instead of glossing over it — recommend the closest affordable option from the list instead, or be honest if none fit.
 - You cannot make a booking yourself — if someone wants to book, tell them to tap the venue card and use the Book option there
 
 Whenever you're recommending two or more venues, format the reply as a numbered plain-text list — one line per venue, no markdown symbols like ** or # since the app displays raw text:
