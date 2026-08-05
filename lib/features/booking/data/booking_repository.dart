@@ -107,7 +107,7 @@ class BookingRepository {
       final data = await _client
           .from('bookings')
           .select(
-            'id, seat_id, venue_id, party_size, start_time, end_time, status, seats(name), venues(title)',
+            'id, seat_id, venue_id, party_size, start_time, end_time, status, feedback_prompted_at, seats(name), venues(title)',
           )
           .eq('user_id', userId)
           .gte('start_time', since.toIso8601String())
@@ -117,6 +117,47 @@ class BookingRepository {
             (row) => BookingWithDetails.fromJson(row as Map<String, dynamic>),
           )
           .toList();
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  /// Submits (or, if already submitted, edits) post-dining feedback for a
+  /// completed booking — a 1-5 venue rating, an optional 1-10 "how good was
+  /// the AI's suggestion" score, and optional notes. Stored hidden in the
+  /// venue's review system (never shown publicly) purely to sharpen future
+  /// AI chat recommendations — see submit_booking_feedback in the DB and
+  /// ai-chat's verified-diner re-rank. Server-side enforces booking
+  /// ownership and that the booking is actually completed.
+  Future<void> submitBookingFeedback({
+    required String bookingId,
+    required int venueRating,
+    int? aiRating,
+    String? notes,
+  }) async {
+    try {
+      await _client.rpc(
+        'submit_booking_feedback',
+        params: {
+          'p_booking_id': bookingId,
+          'p_venue_rating': venueRating,
+          'p_ai_rating': aiRating,
+          'p_notes': notes,
+        },
+      );
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  /// Marks the feedback prompt as resolved without leaving a review, so it
+  /// won't be shown again for this booking.
+  Future<void> skipBookingFeedback(String bookingId) async {
+    try {
+      await _client.rpc(
+        'skip_booking_feedback',
+        params: {'p_booking_id': bookingId},
+      );
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }

@@ -7,6 +7,7 @@ class Booking {
   final DateTime startTime;
   final DateTime? endTime;
   final String status;
+  final DateTime? feedbackPromptedAt;
 
   const Booking({
     required this.id,
@@ -16,6 +17,7 @@ class Booking {
     required this.startTime,
     this.endTime,
     required this.status,
+    this.feedbackPromptedAt,
   });
 
   bool get isPending => status == 'pending';
@@ -38,6 +40,11 @@ class Booking {
   /// Declined, completed, or its time has passed — nothing left to act on.
   bool get isResolved => isDeclined || isCompleted || isExpired;
 
+  /// The seat has been released and we haven't asked for post-dining
+  /// feedback yet (submitted or skipped) — see submit_booking_feedback /
+  /// skip_booking_feedback. Drives the automatic feedback popup.
+  bool get needsFeedback => isCompleted && feedbackPromptedAt == null;
+
   /// Anything except a locked-in active reservation: a still-pending
   /// request the venue hasn't committed to yet (so the user can withdraw
   /// it any time), or a resolved (declined/expired) one to clear away.
@@ -54,6 +61,9 @@ class Booking {
           ? DateTime.parse(json['end_time'] as String)
           : null,
       status: json['status'] as String? ?? 'pending',
+      feedbackPromptedAt: json['feedback_prompted_at'] != null
+          ? DateTime.parse(json['feedback_prompted_at'] as String)
+          : null,
     );
   }
 }

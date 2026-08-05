@@ -337,4 +337,38 @@ class AppLocalizationsKa extends AppLocalizations {
   String bookingCardSubtitle(String seatName, int partySize) {
     return '$seatName · $partySize კაცი';
   }
+
+  @override
+  String feedbackSheetTitle(String venueTitle) {
+    return 'როგორი იყო თქვენი ვიზიტი · $venueTitle';
+  }
+
+  @override
+  String get feedbackVenueRatingLabel => 'შეაფასეთ ობიექტი';
+
+  @override
+  String get feedbackAiRatingLabel => 'რამდენად კარგი იყო AI-ს რჩევა?';
+
+  @override
+  String get feedbackAiRatingHint =>
+      '1 = არ დამეხმარა · 10 = იდეალურად მომარგო';
+
+  @override
+  String get feedbackNotesHint => 'დამატებითი კომენტარი? (არასავალდებულო)';
+
+  @override
+  String get feedbackSkipButton => 'გამოტოვება';
+
+  @override
+  String get feedbackSubmitButton => 'გაგზავნა';
+
+  @override
+  String get feedbackThankYouMessage => 'მადლობა შეფასებისთვის!';
+
+  @override
+  String get feedbackRatingRequiredMessage => 'გთხოვთ ჯერ შეაფასოთ ობიექტი';
+
+  @override
+  String get feedbackSubmitFailedMessage =>
+      'შეფასების გაგზავნა ვერ მოხერხდა — სცადეთ თავიდან';
 }

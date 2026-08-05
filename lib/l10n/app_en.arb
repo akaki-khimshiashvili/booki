@@ -156,5 +156,20 @@
       "seatName": {"type": "String"},
       "partySize": {"type": "int"}
     }
-  }
+  },
+  "feedbackSheetTitle": "How was your visit to {venueTitle}?",
+  "@feedbackSheetTitle": {
+    "placeholders": {
+      "venueTitle": {"type": "String"}
+    }
+  },
+  "feedbackVenueRatingLabel": "Rate the venue",
+  "feedbackAiRatingLabel": "How good was the AI's suggestion?",
+  "feedbackAiRatingHint": "1 = not helpful · 10 = perfect match",
+  "feedbackNotesHint": "Any notes? (optional)",
+  "feedbackSkipButton": "Skip",
+  "feedbackSubmitButton": "Submit",
+  "feedbackThankYouMessage": "Thanks for the feedback!",
+  "feedbackRatingRequiredMessage": "Please rate the venue first",
+  "feedbackSubmitFailedMessage": "Couldn't submit your feedback — please try again"
 }

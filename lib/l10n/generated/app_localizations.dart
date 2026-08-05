@@ -685,6 +685,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{seatName} · Party of {partySize}'**
   String bookingCardSubtitle(String seatName, int partySize);
+
+  /// No description provided for @feedbackSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How was your visit to {venueTitle}?'**
+  String feedbackSheetTitle(String venueTitle);
+
+  /// No description provided for @feedbackVenueRatingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate the venue'**
+  String get feedbackVenueRatingLabel;
+
+  /// No description provided for @feedbackAiRatingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'How good was the AI\'s suggestion?'**
+  String get feedbackAiRatingLabel;
+
+  /// No description provided for @feedbackAiRatingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'1 = not helpful · 10 = perfect match'**
+  String get feedbackAiRatingHint;
+
+  /// No description provided for @feedbackNotesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Any notes? (optional)'**
+  String get feedbackNotesHint;
+
+  /// No description provided for @feedbackSkipButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get feedbackSkipButton;
+
+  /// No description provided for @feedbackSubmitButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit'**
+  String get feedbackSubmitButton;
+
+  /// No description provided for @feedbackThankYouMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Thanks for the feedback!'**
+  String get feedbackThankYouMessage;
+
+  /// No description provided for @feedbackRatingRequiredMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Please rate the venue first'**
+  String get feedbackRatingRequiredMessage;
+
+  /// No description provided for @feedbackSubmitFailedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t submit your feedback — please try again'**
+  String get feedbackSubmitFailedMessage;
 }
 
 class _AppLocalizationsDelegate

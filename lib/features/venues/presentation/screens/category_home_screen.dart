@@ -6,6 +6,7 @@ import 'category_venues_screen.dart';
 import '../../../ai_chat/presentation/screens/ai_chat_screen.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../booking/presentation/widgets/my_bookings_section.dart';
+import '../../../booking/presentation/widgets/booking_feedback_listener.dart';
 
 class CategoryDefinition {
   final String title;
@@ -151,6 +152,7 @@ class CategoryHomeScreen extends ConsumerWidget {
                     },
                   ),
                 const MyBookingsSection(),
+                const BookingFeedbackListener(),
               ],
             ),
           ),

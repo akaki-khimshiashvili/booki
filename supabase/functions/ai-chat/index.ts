@@ -209,18 +209,73 @@ serve(async (req) => {
     const queryEmbedding = embeddingData.data[0].embedding;
 
     // 5. Hybrid search — semantic match against venue documents, with
-    // cuisine enforced as a hard filter when explicitly requested.
-    // Cap at 3 — this is exactly what GPT is told about and exactly
-    // what gets shown as cards, no mismatch between the two.
+    // cuisine enforced as a hard filter when explicitly requested. Pull a
+    // wider candidate pool than we'll actually show (8, not 3) so step 5b
+    // below has room to re-rank using verified post-dining feedback before
+    // we commit to the final 3 — the RPC's own ranking is semantic-only.
+    const CANDIDATE_COUNT = 8;
+    const FINAL_COUNT = 3;
     const { data: matches } = await adminClient.rpc("search_venues_semantic", {
       query_embedding: queryEmbedding,
       p_cuisine: filters.cuisine,
-      match_count: 3,
+      match_count: CANDIDATE_COUNT,
     });
 
-    const matchedVenueIds: string[] = (matches ?? []).map(
-      (m: { venue_id: string }) => m.venue_id,
-    );
+    const candidates: { venue_id: string; similarity: number }[] = matches ?? [];
+
+    // Hoisted so step 6 (below) can also use it when describing the final
+    // venues to GPT — populated in step 5b regardless of which candidates
+    // end up making the final cut.
+    const feedbackByVenue = new Map<
+      string,
+      { ratingSum: number; ratingCount: number; aiSum: number; aiCount: number }
+    >();
+
+    // 5b. Verified-diner re-rank. "Verified" because, unlike the public
+    // ratings anyone can leave, these rows only exist because someone
+    // actually completed a booking there (see submit_booking_feedback) —
+    // a stronger signal of real fit, including how good the AI's own pick
+    // turned out to be. Blended lightly, and only once a venue has enough
+    // hidden feedback (>=2) that one outlier visit can't swing its rank.
+    let matchedVenueIds: string[];
+    if (candidates.length > 0) {
+      const candidateIds = candidates.map((c) => c.venue_id);
+      const { data: hiddenFeedback } = await adminClient
+        .from("ratings")
+        .select("venue_id, rating, ai_suggestion_rating")
+        .in("venue_id", candidateIds)
+        .eq("is_hidden", true);
+
+      for (const row of hiddenFeedback ?? []) {
+        const entry = feedbackByVenue.get(row.venue_id) ??
+          { ratingSum: 0, ratingCount: 0, aiSum: 0, aiCount: 0 };
+        entry.ratingSum += row.rating;
+        entry.ratingCount += 1;
+        if (row.ai_suggestion_rating != null) {
+          entry.aiSum += row.ai_suggestion_rating;
+          entry.aiCount += 1;
+        }
+        feedbackByVenue.set(row.venue_id, entry);
+      }
+
+      const ranked = candidates.map((c) => {
+        const fb = feedbackByVenue.get(c.venue_id);
+        let finalScore = c.similarity;
+        if (fb && fb.ratingCount >= 2) {
+          const avgRating = fb.ratingSum / fb.ratingCount; // 1-5
+          const avgAi = fb.aiCount > 0 ? fb.aiSum / fb.aiCount : null; // 1-10
+          const verifiedScore = avgAi != null
+            ? (avgRating / 5) * 0.6 + (avgAi / 10) * 0.4
+            : avgRating / 5;
+          finalScore = c.similarity * 0.85 + verifiedScore * 0.15;
+        }
+        return { venueId: c.venue_id, finalScore };
+      });
+      ranked.sort((a, b) => b.finalScore - a.finalScore);
+      matchedVenueIds = ranked.slice(0, FINAL_COUNT).map((r) => r.venueId);
+    } else {
+      matchedVenueIds = [];
+    }
 
     // 6. Pull full details for the matched venues to give GPT real
     // context, and build a trimmed client-facing version with cover
@@ -277,10 +332,24 @@ serve(async (req) => {
         return ` Seating: ${available.length}/${seats.length} tables available right now, seats ${minCap}-${maxCap} people${featureText}. Bookable in-app.`;
       }
 
+      // Verified diner feedback — from people who actually completed a
+      // booking there (see submit_booking_feedback), not just anyone who
+      // browsed in. Only surfaced once there's enough of it (>=2) to mean
+      // something; same threshold used for the re-rank in step 5b.
+      function summarizeVerifiedFeedback(venueId: string): string {
+        const fb = feedbackByVenue.get(venueId);
+        if (!fb || fb.ratingCount < 2) return "";
+        const avgRating = (fb.ratingSum / fb.ratingCount).toFixed(1);
+        const aiText = fb.aiCount > 0
+          ? `, AI-match quality ${(fb.aiSum / fb.aiCount).toFixed(1)}/10`
+          : "";
+        return ` Verified diner feedback: ${avgRating}/5 from ${fb.ratingCount} completed visit${fb.ratingCount === 1 ? "" : "s"}${aiText}.`;
+      }
+
       venueContext = orderedVenues
         .map(
           (v) =>
-            `- ${v.title} (${v.primary_category}, ${v.price_tier ?? "price not specified"}): ${v.story ?? v.description ?? ""} ${v.atmosphere_description ?? ""} Rating: ${v.rating_avg ?? "no ratings yet"}. Address: ${v.address_line ?? "not specified"}.${summarizeSeating(v.id)}`,
+            `- ${v.title} (${v.primary_category}, ${v.price_tier ?? "price not specified"}): ${v.story ?? v.description ?? ""} ${v.atmosphere_description ?? ""} Rating: ${v.rating_avg ?? "no ratings yet"}. Address: ${v.address_line ?? "not specified"}.${summarizeSeating(v.id)}${summarizeVerifiedFeedback(v.id)}`,
         )
         .join("\n");
 
@@ -324,12 +393,17 @@ How you talk:
 Rules you must follow:
 - Only recommend venues from the list below — never invent or guess at venues that aren't listed
 - The list below contains at most 3 venues, already ranked best-match first — mention all of them that are genuinely relevant, in that same order
-- Give a short, specific reason each one fits what they asked for
 - If truly nothing in the list matches, say so plainly and warmly rather than forcing a bad recommendation
 - Keep venue names exactly as given, don't translate them
 - Do not use emojis excessively — at most one, only if it clearly fits naturally
 - Only mention seat availability, capacity, or features (outdoor, near TV, private room, etc.) using the "Seating" info given for that venue below — never guess or assume it if a venue has no Seating line
+- If a venue has "Verified diner feedback" listed, that's from people who actually dined there after booking through the app — a stronger signal than the general Rating. Weigh it accordingly, and feel free to mention it (e.g. "people who've actually eaten here rate it highly") when it supports the pick. Don't mention it if it's missing for a venue.
 - You cannot make a booking yourself — if someone wants to book, tell them to tap the venue card and use the Book option there
+
+Whenever you're recommending two or more venues, format the reply as a numbered plain-text list — one line per venue, no markdown symbols like ** or # since the app displays raw text:
+1. Venue Name — one short sentence on why it fits what they specifically asked for (their interest, mood, cuisine, occasion, seating need, etc.), pulling from that venue's info below.
+2. Venue Name — same.
+A brief one-line intro before the list is fine (e.g. "Here's what I've got for you:"), and a short closing line after is fine too, but keep the list itself tight — no extra paragraphs per venue. If you're only recommending a single clearly-best venue, a normal short sentence is fine instead of a list.
 
 IMPORTANT: Always respond in ${responseLanguage}, no matter what language the user writes in. Write in natural, grammatically correct ${responseLanguage} — this matters more than being playful. Keep venue names as-is.
 

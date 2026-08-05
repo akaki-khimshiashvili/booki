@@ -333,4 +333,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String bookingCardSubtitle(String seatName, int partySize) {
     return '$seatName · Party of $partySize';
   }
+
+  @override
+  String feedbackSheetTitle(String venueTitle) {
+    return 'How was your visit to $venueTitle?';
+  }
+
+  @override
+  String get feedbackVenueRatingLabel => 'Rate the venue';
+
+  @override
+  String get feedbackAiRatingLabel => 'How good was the AI\'s suggestion?';
+
+  @override
+  String get feedbackAiRatingHint => '1 = not helpful · 10 = perfect match';
+
+  @override
+  String get feedbackNotesHint => 'Any notes? (optional)';
+
+  @override
+  String get feedbackSkipButton => 'Skip';
+
+  @override
+  String get feedbackSubmitButton => 'Submit';
+
+  @override
+  String get feedbackThankYouMessage => 'Thanks for the feedback!';
+
+  @override
+  String get feedbackRatingRequiredMessage => 'Please rate the venue first';
+
+  @override
+  String get feedbackSubmitFailedMessage =>
+      'Couldn\'t submit your feedback — please try again';
 }

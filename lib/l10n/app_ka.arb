@@ -102,5 +102,15 @@
   "keepItButton": "დატოვება",
   "cancelRequestButton": "მოთხოვნის გაუქმება",
   "removeButton": "წაშლა",
-  "bookingCardSubtitle": "{seatName} · {partySize} კაცი"
+  "bookingCardSubtitle": "{seatName} · {partySize} კაცი",
+  "feedbackSheetTitle": "როგორი იყო თქვენი ვიზიტი · {venueTitle}",
+  "feedbackVenueRatingLabel": "შეაფასეთ ობიექტი",
+  "feedbackAiRatingLabel": "რამდენად კარგი იყო AI-ს რჩევა?",
+  "feedbackAiRatingHint": "1 = არ დამეხმარა · 10 = იდეალურად მომარგო",
+  "feedbackNotesHint": "დამატებითი კომენტარი? (არასავალდებულო)",
+  "feedbackSkipButton": "გამოტოვება",
+  "feedbackSubmitButton": "გაგზავნა",
+  "feedbackThankYouMessage": "მადლობა შეფასებისთვის!",
+  "feedbackRatingRequiredMessage": "გთხოვთ ჯერ შეაფასოთ ობიექტი",
+  "feedbackSubmitFailedMessage": "შეფასების გაგზავნა ვერ მოხერხდა — სცადეთ თავიდან"
 }
