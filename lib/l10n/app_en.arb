@@ -143,6 +143,7 @@
   "bookingStatusPending": "Pending",
   "bookingStatusExpired": "Expired",
   "yourBookingsSectionTitle": "Your bookings",
+  "noBookingsYetMessage": "You haven't reserved anything yet",
   "cancelBookingRequestTitle": "Cancel this booking request?",
   "removeBookingTitle": "Remove this booking?",
   "cancelBookingRequestMessage": "The venue hasn't responded yet — you can cancel your request.",

@@ -8,9 +8,10 @@ import '../../../../core/services/haptics_service.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
 /// Shown on the home screen below the category list — the user's own
-/// bookings, live. Renders nothing when there are none. Expired/declined
-/// bookings stay visible as a dismissible "draft" until the user swipes
-/// them away; active ones can't be swiped.
+/// bookings, live. Always renders the section (title + either the list or
+/// an empty-state message) so the home screen never silently drops it.
+/// Expired/declined bookings stay visible as a dismissible "draft" until
+/// the user swipes them away; active ones can't be swiped.
 class MyBookingsSection extends ConsumerWidget {
   const MyBookingsSection({super.key});
 
@@ -21,7 +22,6 @@ class MyBookingsSection extends ConsumerWidget {
 
     return bookingsAsync.when(
       data: (bookings) {
-        if (bookings.isEmpty) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Column(
@@ -34,10 +34,13 @@ class MyBookingsSection extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              for (final booking in bookings) ...[
-                _BookingCard(booking: booking),
-                const SizedBox(height: 10),
-              ],
+              if (bookings.isEmpty)
+                _NoBookingsEmptyState(l10n: l10n)
+              else
+                for (final booking in bookings) ...[
+                  _BookingCard(booking: booking),
+                  const SizedBox(height: 10),
+                ],
             ],
           ),
         );
@@ -205,6 +208,42 @@ class _CardContent extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _NoBookingsEmptyState extends StatelessWidget {
+  final AppLocalizations l10n;
+
+  const _NoBookingsEmptyState({required this.l10n});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            Icons.event_seat_outlined,
+            size: 28,
+            color: colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            l10n.noBookingsYetMessage,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }

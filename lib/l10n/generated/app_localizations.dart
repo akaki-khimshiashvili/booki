@@ -638,6 +638,12 @@ abstract class AppLocalizations {
   /// **'Your bookings'**
   String get yourBookingsSectionTitle;
 
+  /// No description provided for @noBookingsYetMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You haven\'t reserved anything yet'**
+  String get noBookingsYetMessage;
+
   /// No description provided for @cancelBookingRequestTitle.
   ///
   /// In en, this message translates to:

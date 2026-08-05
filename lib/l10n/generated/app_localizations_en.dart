@@ -307,6 +307,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get yourBookingsSectionTitle => 'Your bookings';
 
   @override
+  String get noBookingsYetMessage => 'You haven\'t reserved anything yet';
+
+  @override
   String get cancelBookingRequestTitle => 'Cancel this booking request?';
 
   @override

@@ -311,6 +311,9 @@ class AppLocalizationsKa extends AppLocalizations {
   String get yourBookingsSectionTitle => 'თქვენი ჯავშნები';
 
   @override
+  String get noBookingsYetMessage => 'ჯერ არაფერი დაგიჯავშნიათ';
+
+  @override
   String get cancelBookingRequestTitle => 'გავაუქმო ეს ჯავშნის მოთხოვნა?';
 
   @override

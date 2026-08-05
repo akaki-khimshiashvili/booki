@@ -95,6 +95,7 @@
   "bookingStatusPending": "მოლოდინში",
   "bookingStatusExpired": "ვადაგასული",
   "yourBookingsSectionTitle": "თქვენი ჯავშნები",
+  "noBookingsYetMessage": "ჯერ არაფერი დაგიჯავშნიათ",
   "cancelBookingRequestTitle": "გავაუქმო ეს ჯავშნის მოთხოვნა?",
   "removeBookingTitle": "წავშალო ეს ჯავშანი?",
   "cancelBookingRequestMessage": "ვენიუს ჯერ არ უპასუხია — შეგიძლიათ გააუქმოთ მოთხოვნა.",
