@@ -231,6 +231,21 @@ class AppLocalizationsKa extends AppLocalizations {
   String get outdoorLabel => 'გარეთ';
 
   @override
+  String get seatTypeIndoor => 'შიდა';
+
+  @override
+  String get seatTypeWindow => 'ფანჯარასთან';
+
+  @override
+  String get seatTypeTv => 'ტელევიზორთან';
+
+  @override
+  String get seatTypePrivateRoom => 'პირადი ოთახი';
+
+  @override
+  String get seatTypeBarCounter => 'ბარის დახლი';
+
+  @override
   String get seatStatusFree => 'თავისუფალი';
 
   @override

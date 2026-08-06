@@ -8,7 +8,6 @@ import '../../data/venue_detail_model.dart';
 import '../widgets/review_section.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../widgets/venue_location_section.dart';
-import '../../../../core/utils/transparent_route.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../widgets/social_contact_button.dart';
 import '../../../../core/widgets/open_status_badge.dart';
@@ -404,16 +403,19 @@ class _OverviewTab extends StatelessWidget {
                         },
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(14),
-                          child: Image.network(
-                            highlights[index].url,
-                            width: 220,
-                            height: 180,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
+                          child: Hero(
+                            tag: _mediaHeroTag(highlights[index].id),
+                            child: Image.network(
+                              highlights[index].url,
                               width: 220,
                               height: 180,
-                              color: Colors.grey.shade300,
-                              child: const Icon(Icons.broken_image_outlined),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                width: 220,
+                                height: 180,
+                                color: Colors.grey.shade300,
+                                child: const Icon(Icons.broken_image_outlined),
+                              ),
                             ),
                           ),
                         ),
@@ -493,11 +495,9 @@ class _OverviewTab extends StatelessWidget {
     List<VenueMediaItem> items,
     int initialIndex,
   ) {
-    Navigator.of(context).push(
-      transparentRoute(
-        (_) => _FullscreenGallery(items: items, initialIndex: initialIndex),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push(_galleryRoute(items: items, initialIndex: initialIndex));
   }
 }
 
@@ -629,23 +629,24 @@ class _PhotoGrid extends StatelessWidget {
         return GestureDetector(
           onTap: () {
             HapticsService.tap();
-            Navigator.of(context).push(
-              transparentRoute(
-                (_) => _FullscreenGallery(items: items, initialIndex: index),
-              ),
-            );
+            Navigator.of(
+              context,
+            ).push(_galleryRoute(items: items, initialIndex: index));
           },
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.network(
-                  item.url,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    color: Colors.grey.shade300,
-                    child: const Icon(Icons.broken_image_outlined),
+                Hero(
+                  tag: _mediaHeroTag(item.id),
+                  child: Image.network(
+                    item.url,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: Colors.grey.shade300,
+                      child: const Icon(Icons.broken_image_outlined),
+                    ),
                   ),
                 ),
                 // venue_detail_screen.dart — replace the label block inside _PhotoGrid
@@ -756,6 +757,61 @@ class _ContactButton extends StatelessWidget {
   }
 }
 
+/// Shared between the Highlights strip and the Menu/food grid so a photo
+/// tapped in either place has a unique tag to fly from — keyed by the
+/// media row's id, which is unique across every grid on this screen.
+String _mediaHeroTag(String mediaId) => 'venue-media-$mediaId';
+
+/// Same treatment as [VenuePreviewPage]'s route (see venue_preview_page.dart):
+/// the tapped photo flies into place via [Hero] while the backdrop blurs
+/// and dims in over the transition instead of snapping in instantly.
+/// Replaces the old [transparentRoute] use here, which had zero animation
+/// by design — fine for a plain dialog, but a jarring instant-snap for a
+/// photo the user just tapped.
+Route<void> _galleryRoute({
+  required List<VenueMediaItem> items,
+  required int initialIndex,
+}) {
+  return PageRouteBuilder<void>(
+    opaque: false,
+    barrierColor: Colors.transparent,
+    transitionDuration: const Duration(milliseconds: 380),
+    reverseTransitionDuration: const Duration(milliseconds: 280),
+    pageBuilder: (context, animation, secondaryAnimation) {
+      return _FullscreenGallery(items: items, initialIndex: initialIndex);
+    },
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return AnimatedBuilder(
+        animation: curved,
+        builder: (context, fadingChild) {
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: 20 * curved.value,
+                    sigmaY: 20 * curved.value,
+                  ),
+                  child: Container(
+                    color: Colors.black.withValues(alpha: 0.4 * curved.value),
+                  ),
+                ),
+              ),
+              fadingChild!,
+            ],
+          );
+        },
+        child: FadeTransition(opacity: curved, child: child),
+      );
+    },
+  );
+}
+
 class _FullscreenGallery extends StatefulWidget {
   final List<VenueMediaItem> items;
   final int initialIndex;
@@ -788,14 +844,12 @@ class _FullscreenGalleryState extends State<_FullscreenGallery> {
       behavior: HitTestBehavior.opaque,
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        // No blur/dim layer here — _galleryRoute's transitionsBuilder owns
+        // that (animated, growing in with the transition) so it isn't
+        // doubled up with an always-on full-strength blur snapping in the
+        // instant this widget itself fades in.
         body: Stack(
           children: [
-            Positioned.fill(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                child: Container(color: Colors.black.withValues(alpha: 0.4)),
-              ),
-            ),
             SafeArea(
               child: PageView.builder(
                 controller: _pageController,
@@ -804,14 +858,17 @@ class _FullscreenGalleryState extends State<_FullscreenGallery> {
                   return GestureDetector(
                     onTap: () {},
                     child: Center(
-                      child: InteractiveViewer(
-                        child: Image.network(
-                          widget.items[index].url,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => const Icon(
-                            Icons.broken_image_outlined,
-                            color: Colors.white54,
-                            size: 48,
+                      child: Hero(
+                        tag: _mediaHeroTag(widget.items[index].id),
+                        child: InteractiveViewer(
+                          child: Image.network(
+                            widget.items[index].url,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.broken_image_outlined,
+                              color: Colors.white54,
+                              size: 48,
+                            ),
                           ),
                         ),
                       ),

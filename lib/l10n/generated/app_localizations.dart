@@ -506,6 +506,36 @@ abstract class AppLocalizations {
   /// **'Outdoor'**
   String get outdoorLabel;
 
+  /// No description provided for @seatTypeIndoor.
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor'**
+  String get seatTypeIndoor;
+
+  /// No description provided for @seatTypeWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Window'**
+  String get seatTypeWindow;
+
+  /// No description provided for @seatTypeTv.
+  ///
+  /// In en, this message translates to:
+  /// **'TV'**
+  String get seatTypeTv;
+
+  /// No description provided for @seatTypePrivateRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Private Room'**
+  String get seatTypePrivateRoom;
+
+  /// No description provided for @seatTypeBarCounter.
+  ///
+  /// In en, this message translates to:
+  /// **'Bar Counter'**
+  String get seatTypeBarCounter;
+
   /// No description provided for @seatStatusFree.
   ///
   /// In en, this message translates to:

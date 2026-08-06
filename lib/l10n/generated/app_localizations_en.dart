@@ -227,6 +227,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get outdoorLabel => 'Outdoor';
 
   @override
+  String get seatTypeIndoor => 'Indoor';
+
+  @override
+  String get seatTypeWindow => 'Window';
+
+  @override
+  String get seatTypeTv => 'TV';
+
+  @override
+  String get seatTypePrivateRoom => 'Private Room';
+
+  @override
+  String get seatTypeBarCounter => 'Bar Counter';
+
+  @override
   String get seatStatusFree => 'Free';
 
   @override

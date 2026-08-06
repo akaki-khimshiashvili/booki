@@ -333,7 +333,7 @@ class _SeatTypeFilterBar extends StatelessWidget {
                 const SizedBox(width: 8),
                 for (final type in availableTypes) ...[
                   FilterChip(
-                    label: Text(formatEnumLabel(type)),
+                    label: Text(_seatTypeLabel(l10n, type)),
                     selected: selectedTypes.contains(type),
                     onSelected: (_) => onToggle(type),
                   ),
@@ -493,6 +493,29 @@ String _statusLabel(AppLocalizations l10n, String status) {
   }
 }
 
+/// Localizes a seats.seat_type value (see public.seat_type enum) — used by
+/// both the seating filter bar and the seat-detail sheet's type chips, so
+/// switching languages stays consistent everywhere a seat type is shown.
+/// Falls back to [formatEnumLabel] for any value not in the enum yet.
+String _seatTypeLabel(AppLocalizations l10n, String type) {
+  switch (type) {
+    case 'outdoor':
+      return l10n.outdoorLabel;
+    case 'standard':
+      return l10n.seatTypeIndoor;
+    case 'window':
+      return l10n.seatTypeWindow;
+    case 'tv':
+      return l10n.seatTypeTv;
+    case 'private_room':
+      return l10n.seatTypePrivateRoom;
+    case 'bar_counter':
+      return l10n.seatTypeBarCounter;
+    default:
+      return formatEnumLabel(type);
+  }
+}
+
 /// Same confirm dialog My Bookings' swipe-to-cancel uses — kept consistent
 /// so "cancel a pending request" reads the same everywhere it's offered.
 Future<bool> _confirmCancelRequest(BuildContext context) async {
@@ -640,7 +663,7 @@ class _SeatDetailSheetState extends ConsumerState<_SeatDetailSheet> {
                 children: seat.seatType
                     .map(
                       (t) => Chip(
-                        label: Text(formatEnumLabel(t)),
+                        label: Text(_seatTypeLabel(l10n, t)),
                         visualDensity: VisualDensity.compact,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
