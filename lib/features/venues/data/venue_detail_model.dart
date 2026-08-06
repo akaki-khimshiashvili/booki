@@ -101,3 +101,41 @@ class VenueMediaItem {
       .from('venue-media')
       .getPublicUrl(storagePath);
 }
+
+/// A single menu item — the same dish data the AI chat's document/context
+/// (see ai-chat's "Signature dishes" and compileVenueDocument) is built
+/// from, plus an optional photo so it can be shown, not just described.
+class VenueDish {
+  final String id;
+  final String name;
+  final String? description;
+  final num? price;
+  final String? photoPath;
+  final int sortOrder;
+
+  VenueDish({
+    required this.id,
+    required this.name,
+    this.description,
+    this.price,
+    this.photoPath,
+    required this.sortOrder,
+  });
+
+  factory VenueDish.fromJson(Map<String, dynamic> json) {
+    return VenueDish(
+      id: json['id'] as String,
+      name: json['name'] as String? ?? '',
+      description: json['description'] as String?,
+      price: json['price'] as num?,
+      photoPath: json['photo_path'] as String?,
+      sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  String? get photoUrl {
+    final path = photoPath;
+    if (path == null || path.isEmpty) return null;
+    return SupabaseConfig.client.storage.from('venue-media').getPublicUrl(path);
+  }
+}

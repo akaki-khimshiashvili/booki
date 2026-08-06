@@ -8,6 +8,8 @@ import '../../data/venue_detail_model.dart';
 import '../widgets/review_section.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../widgets/venue_location_section.dart';
+import '../widgets/fullscreen_gallery.dart';
+import '../widgets/venue_photo_sections.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../widgets/social_contact_button.dart';
 import '../../../../core/widgets/open_status_badge.dart';
@@ -26,6 +28,7 @@ class VenueDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final detailAsync = ref.watch(venueDetailProvider(venueId));
     final mediaAsync = ref.watch(venueMediaProvider(venueId));
+    final dishesAsync = ref.watch(venueDishesProvider(venueId));
 
     return Scaffold(
       body: detailAsync.when(
@@ -84,7 +87,7 @@ class VenueDetailScreen extends ConsumerWidget {
                 body: TabBarView(
                   children: [
                     _OverviewTab(venue: venue, mediaAsync: mediaAsync),
-                    _MenuTab(mediaAsync: mediaAsync),
+                    _MenuTab(mediaAsync: mediaAsync, dishesAsync: dishesAsync),
                     _AboutTab(venue: venue),
                   ],
                 ),
@@ -404,7 +407,7 @@ class _OverviewTab extends StatelessWidget {
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(14),
                           child: Hero(
-                            tag: _mediaHeroTag(highlights[index].id),
+                            tag: mediaHeroTag(highlights[index].id),
                             child: Image.network(
                               highlights[index].url,
                               width: 220,
@@ -495,9 +498,12 @@ class _OverviewTab extends StatelessWidget {
     List<VenueMediaItem> items,
     int initialIndex,
   ) {
-    Navigator.of(
-      context,
-    ).push(_galleryRoute(items: items, initialIndex: initialIndex));
+    Navigator.of(context).push(
+      galleryRoute(
+        items: items.map((m) => GalleryPhoto(id: m.id, url: m.url)).toList(),
+        initialIndex: initialIndex,
+      ),
+    );
   }
 }
 
@@ -506,8 +512,9 @@ class _OverviewTab extends StatelessWidget {
 // ---------------------------------------------------------------------
 class _MenuTab extends StatelessWidget {
   final AsyncValue<List<VenueMediaItem>> mediaAsync;
+  final AsyncValue<List<VenueDish>> dishesAsync;
 
-  const _MenuTab({required this.mediaAsync});
+  const _MenuTab({required this.mediaAsync, required this.dishesAsync});
 
   @override
   Widget build(BuildContext context) {
@@ -518,11 +525,8 @@ class _MenuTab extends StatelessWidget {
             final menuItems = mediaList
                 .where((m) => m.category == 'menu')
                 .toList();
-            final foodItems = mediaList
-                .where((m) => m.category == 'food')
-                .toList();
 
-            if (menuItems.isEmpty && foodItems.isEmpty) {
+            if (menuItems.isEmpty) {
               return CustomScrollView(
                 slivers: [
                   SliverOverlapInjector(
@@ -530,9 +534,19 @@ class _MenuTab extends StatelessWidget {
                       context,
                     ),
                   ),
+                  // Dishes (venue_dishes photos — the same data behind the
+                  // AI's "Signature dishes" context) can still be non-empty
+                  // even when there are no raw menu/food uploads, so it's
+                  // shown regardless of the branch below.
+                  SliverToBoxAdapter(
+                    child: DishesSection(
+                      dishesAsync: dishesAsync,
+                      limited: false,
+                    ),
+                  ),
                   const SliverFillRemaining(
                     hasScrollBody: false,
-                    child: Center(child: Text('No menu or food photos yet')),
+                    child: Center(child: Text('No menu photos yet')),
                   ),
                 ],
               );
@@ -545,6 +559,12 @@ class _MenuTab extends StatelessWidget {
                     context,
                   ),
                 ),
+                SliverToBoxAdapter(
+                  child: DishesSection(
+                    dishesAsync: dishesAsync,
+                    limited: false,
+                  ),
+                ),
                 SliverPadding(
                   padding: const EdgeInsets.all(20),
                   sliver: SliverList(
@@ -555,18 +575,8 @@ class _MenuTab extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 4),
                         _PhotoGrid(items: menuItems),
-                        const SizedBox(height: 24),
-                      ],
-                      if (foodItems.isNotEmpty) ...[
-                        Text(
-                          'Food',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 10),
-                        _PhotoGrid(items: foodItems),
                       ],
                     ]),
                   ),
@@ -629,9 +639,14 @@ class _PhotoGrid extends StatelessWidget {
         return GestureDetector(
           onTap: () {
             HapticsService.tap();
-            Navigator.of(
-              context,
-            ).push(_galleryRoute(items: items, initialIndex: index));
+            Navigator.of(context).push(
+              galleryRoute(
+                items: items
+                    .map((m) => GalleryPhoto(id: m.id, url: m.url))
+                    .toList(),
+                initialIndex: index,
+              ),
+            );
           },
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
@@ -639,7 +654,7 @@ class _PhotoGrid extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 Hero(
-                  tag: _mediaHeroTag(item.id),
+                  tag: mediaHeroTag(item.id),
                   child: Image.network(
                     item.url,
                     fit: BoxFit.cover,
@@ -757,142 +772,7 @@ class _ContactButton extends StatelessWidget {
   }
 }
 
-/// Shared between the Highlights strip and the Menu/food grid so a photo
-/// tapped in either place has a unique tag to fly from — keyed by the
-/// media row's id, which is unique across every grid on this screen.
-String _mediaHeroTag(String mediaId) => 'venue-media-$mediaId';
-
-/// Same treatment as [VenuePreviewPage]'s route (see venue_preview_page.dart):
-/// the tapped photo flies into place via [Hero] while the backdrop blurs
-/// and dims in over the transition instead of snapping in instantly.
-/// Replaces the old [transparentRoute] use here, which had zero animation
-/// by design — fine for a plain dialog, but a jarring instant-snap for a
-/// photo the user just tapped.
-Route<void> _galleryRoute({
-  required List<VenueMediaItem> items,
-  required int initialIndex,
-}) {
-  return PageRouteBuilder<void>(
-    opaque: false,
-    barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 380),
-    reverseTransitionDuration: const Duration(milliseconds: 280),
-    pageBuilder: (context, animation, secondaryAnimation) {
-      return _FullscreenGallery(items: items, initialIndex: initialIndex);
-    },
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      );
-      return AnimatedBuilder(
-        animation: curved,
-        builder: (context, fadingChild) {
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(
-                    sigmaX: 20 * curved.value,
-                    sigmaY: 20 * curved.value,
-                  ),
-                  child: Container(
-                    color: Colors.black.withValues(alpha: 0.4 * curved.value),
-                  ),
-                ),
-              ),
-              fadingChild!,
-            ],
-          );
-        },
-        child: FadeTransition(opacity: curved, child: child),
-      );
-    },
-  );
-}
-
-class _FullscreenGallery extends StatefulWidget {
-  final List<VenueMediaItem> items;
-  final int initialIndex;
-
-  const _FullscreenGallery({required this.items, required this.initialIndex});
-
-  @override
-  State<_FullscreenGallery> createState() => _FullscreenGalleryState();
-}
-
-class _FullscreenGalleryState extends State<_FullscreenGallery> {
-  late final PageController _pageController;
-
-  @override
-  void initState() {
-    super.initState();
-    _pageController = PageController(initialPage: widget.initialIndex);
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => Navigator.of(context).pop(),
-      behavior: HitTestBehavior.opaque,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        // No blur/dim layer here — _galleryRoute's transitionsBuilder owns
-        // that (animated, growing in with the transition) so it isn't
-        // doubled up with an always-on full-strength blur snapping in the
-        // instant this widget itself fades in.
-        body: Stack(
-          children: [
-            SafeArea(
-              child: PageView.builder(
-                controller: _pageController,
-                itemCount: widget.items.length,
-                itemBuilder: (context, index) {
-                  return GestureDetector(
-                    onTap: () {},
-                    child: Center(
-                      child: Hero(
-                        tag: _mediaHeroTag(widget.items[index].id),
-                        child: InteractiveViewer(
-                          child: Image.network(
-                            widget.items[index].url,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const Icon(
-                              Icons.broken_image_outlined,
-                              color: Colors.white54,
-                              size: 48,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: SafeArea(
-                child: CircleAvatar(
-                  backgroundColor: Colors.black.withValues(alpha: 0.5),
-                  child: IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+// FullscreenGallery, galleryRoute, and mediaHeroTag now live in
+// fullscreen_gallery.dart — shared with VenuePreviewPage's cover photo and
+// menu grid (see venue_preview_page.dart) so both places open photos the
+// same way instead of duplicating this animation twice.

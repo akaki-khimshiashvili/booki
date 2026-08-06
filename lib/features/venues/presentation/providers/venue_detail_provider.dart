@@ -20,3 +20,9 @@ final venueMediaProvider = FutureProvider.family
       final repo = ref.watch(venueRepositoryProvider);
       return repo.fetchVenueMedia(venueId);
     });
+
+final venueDishesProvider = FutureProvider.family
+    .autoDispose<List<VenueDish>, String>((ref, venueId) async {
+      final repo = ref.watch(venueRepositoryProvider);
+      return repo.fetchVenueDishes(venueId);
+    });

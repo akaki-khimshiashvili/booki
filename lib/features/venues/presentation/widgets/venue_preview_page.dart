@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/venue_detail_provider.dart';
 import '../../data/venue_detail_model.dart';
 import '../screens/venue_detail_screen.dart';
+import 'fullscreen_gallery.dart';
+import 'venue_photo_sections.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../../../booking/presentation/screens/booking_screen.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -88,6 +90,7 @@ class VenuePreviewPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final detailAsync = ref.watch(venueDetailProvider(venueId));
     final mediaAsync = ref.watch(venueMediaProvider(venueId));
+    final dishesAsync = ref.watch(venueDishesProvider(venueId));
 
     return SafeArea(
       child: Padding(
@@ -102,6 +105,7 @@ class VenuePreviewPage extends ConsumerWidget {
                   data: (venue) => _PreviewContent(
                     venue: venue,
                     mediaAsync: mediaAsync,
+                    dishesAsync: dishesAsync,
                     heroTag: heroTag,
                   ),
                   loading: () =>
@@ -132,11 +136,13 @@ class VenuePreviewPage extends ConsumerWidget {
 class _PreviewContent extends StatelessWidget {
   final VenueDetail venue;
   final AsyncValue<List<VenueMediaItem>> mediaAsync;
+  final AsyncValue<List<VenueDish>> dishesAsync;
   final String heroTag;
 
   const _PreviewContent({
     required this.venue,
     required this.mediaAsync,
+    required this.dishesAsync,
     required this.heroTag,
   });
 
@@ -206,11 +212,30 @@ class _PreviewContent extends StatelessWidget {
                       .toList(),
                 ),
               ],
+              // Booking is the primary action for this panel, so it sits
+              // right under the essentials — Dishes/Menu photos below are
+              // supporting content, not something to scroll past to book.
+              const SizedBox(height: 16),
+              Center(
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => BookingScreen(
+                        venueId: venue.id,
+                        venueTitle: venue.title,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.event_seat_outlined),
+                  label: Text(l10n.bookATable),
+                ),
+              ),
             ],
           ),
         ),
+        DishesSection(dishesAsync: dishesAsync),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
           child: Text(
             'Menu',
             style: Theme.of(
@@ -218,37 +243,16 @@ class _PreviewContent extends StatelessWidget {
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
+        MenuPhotosSection(mediaAsync: mediaAsync),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _MenuGrid(mediaAsync: mediaAsync),
-        ),
-        const SizedBox(height: 20),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: Column(
-            children: [
-              FilledButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => BookingScreen(
-                      venueId: venue.id,
-                      venueTitle: venue.title,
-                    ),
-                  ),
-                ),
-                icon: const Icon(Icons.event_seat_outlined),
-                label: Text(l10n.bookATable),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: OutlinedButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => VenueDetailScreen(venueId: venue.id),
               ),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => VenueDetailScreen(venueId: venue.id),
-                  ),
-                ),
-                child: Text(l10n.seeFullDetails),
-              ),
-            ],
+            ),
+            child: Text(l10n.seeFullDetails),
           ),
         ),
       ],
@@ -290,109 +294,36 @@ class _CoverPhoto extends StatelessWidget {
                 orElse: () => mediaList.first,
               );
             }
-            return cover != null
-                ? Image.network(
-                    cover.url,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: Colors.grey.shade300,
-                      child: const Icon(Icons.image_not_supported_outlined),
-                    ),
-                  )
-                : Container(color: Colors.grey.shade300);
+            if (cover == null) return Container(color: Colors.grey.shade300);
+            final coverItem = cover;
+            // No inner Hero here — this Image already sits inside the
+            // outer Hero(tag: heroTag) that flew it in from the chat card,
+            // and Flutter forbids nesting one Hero inside another. The
+            // gallery this opens still gets the animated blur/fade from
+            // galleryRoute; it just doesn't also fly from this exact spot.
+            return GestureDetector(
+              onTap: () => Navigator.of(context).push(
+                galleryRoute(
+                  items: mediaList
+                      .map((m) => GalleryPhoto(id: m.id, url: m.url))
+                      .toList(),
+                  initialIndex: mediaList.indexOf(coverItem),
+                ),
+              ),
+              child: Image.network(
+                coverItem.url,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  color: Colors.grey.shade300,
+                  child: const Icon(Icons.image_not_supported_outlined),
+                ),
+              ),
+            );
           },
           loading: () => Container(color: Colors.grey.shade200),
           error: (_, __) => Container(color: Colors.grey.shade300),
         ),
       ),
-    );
-  }
-}
-
-class _MenuGrid extends StatelessWidget {
-  final AsyncValue<List<VenueMediaItem>> mediaAsync;
-
-  const _MenuGrid({required this.mediaAsync});
-
-  @override
-  Widget build(BuildContext context) {
-    return mediaAsync.when(
-      data: (mediaList) {
-        final menuItems = mediaList
-            .where((m) => m.category == 'menu' || m.category == 'food')
-            .toList();
-        if (menuItems.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(
-              'No menu photos yet',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          );
-        }
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: menuItems.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 8,
-            mainAxisSpacing: 8,
-            childAspectRatio: 1,
-          ),
-          itemBuilder: (context, index) {
-            final item = menuItems[index];
-            return ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.network(
-                    item.url,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: Colors.grey.shade300,
-                      child: const Icon(Icons.broken_image_outlined),
-                    ),
-                  ),
-                  if (item.label != null && item.label!.isNotEmpty)
-                    Positioned(
-                      left: 8,
-                      bottom: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          item.label!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 24),
-        child: Center(child: CircularProgressIndicator()),
-      ),
-      error: (_, __) => const SizedBox.shrink(),
     );
   }
 }

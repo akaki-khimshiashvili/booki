@@ -121,6 +121,24 @@ class VenueRepository {
     }
   }
 
+  /// Same dish rows the AI chat backend reads for its "Signature dishes"
+  /// context (venue_dishes) — "Anyone can view venue_dishes" RLS, so a
+  /// plain select is enough, no RPC needed.
+  Future<List<VenueDish>> fetchVenueDishes(String venueId) async {
+    try {
+      final data = await _client
+          .from('venue_dishes')
+          .select('id, name, description, price, photo_path, sort_order')
+          .eq('venue_id', venueId)
+          .order('sort_order');
+      return (data as List)
+          .map((row) => VenueDish.fromJson(row as Map<String, dynamic>))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
   Future<List<VenueReview>> fetchVenueReviews(String venueId) async {
     try {
       final data = await _client.rpc(
