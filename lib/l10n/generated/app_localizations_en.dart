@@ -202,6 +202,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noBookableSeatsYet => 'No bookable seats yet';
 
   @override
+  String get filterBySeatingLabel => 'Filter by seating';
+
+  @override
+  String get seatFilterAllOption => 'All';
+
+  @override
+  String get noSeatsMatchFilterMessage => 'No seats match this filter';
+
+  @override
   String failedToLoadSeats(String error) {
     return 'Failed to load seats: $error';
   }
@@ -308,6 +317,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noBookingsYetMessage => 'You haven\'t reserved anything yet';
+
+  @override
+  String get reservedByYouLabel => 'Reserved by you';
 
   @override
   String get cancelBookingRequestTitle => 'Cancel this booking request?';

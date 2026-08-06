@@ -206,6 +206,15 @@ class AppLocalizationsKa extends AppLocalizations {
   String get noBookableSeatsYet => 'ჯერ არ არის ჯავშნადი ადგილები';
 
   @override
+  String get filterBySeatingLabel => 'გაფილტრეთ ადგილის ტიპით';
+
+  @override
+  String get seatFilterAllOption => 'ყველა';
+
+  @override
+  String get noSeatsMatchFilterMessage => 'ამ ფილტრით ადგილი ვერ მოიძებნა';
+
+  @override
   String failedToLoadSeats(String error) {
     return 'ადგილების ჩატვირთვა ვერ მოხერხდა: $error';
   }
@@ -312,6 +321,9 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get noBookingsYetMessage => 'ჯერ არაფერი დაგიჯავშნიათ';
+
+  @override
+  String get reservedByYouLabel => 'დაჯავშნილია თქვენ მიერ';
 
   @override
   String get cancelBookingRequestTitle => 'გავაუქმო ეს ჯავშნის მოთხოვნა?';

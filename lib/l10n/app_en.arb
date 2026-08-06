@@ -71,6 +71,9 @@
     }
   },
   "noBookableSeatsYet": "No bookable seats yet",
+  "filterBySeatingLabel": "Filter by seating",
+  "seatFilterAllOption": "All",
+  "noSeatsMatchFilterMessage": "No seats match this filter",
   "failedToLoadSeats": "Failed to load seats: {error}",
   "@failedToLoadSeats": {
     "placeholders": {
@@ -144,6 +147,7 @@
   "bookingStatusExpired": "Expired",
   "yourBookingsSectionTitle": "Your bookings",
   "noBookingsYetMessage": "You haven't reserved anything yet",
+  "reservedByYouLabel": "Reserved by you",
   "cancelBookingRequestTitle": "Cancel this booking request?",
   "removeBookingTitle": "Remove this booking?",
   "cancelBookingRequestMessage": "The venue hasn't responded yet — you can cancel your request.",

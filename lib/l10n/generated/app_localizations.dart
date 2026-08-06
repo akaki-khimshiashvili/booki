@@ -464,6 +464,24 @@ abstract class AppLocalizations {
   /// **'No bookable seats yet'**
   String get noBookableSeatsYet;
 
+  /// No description provided for @filterBySeatingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by seating'**
+  String get filterBySeatingLabel;
+
+  /// No description provided for @seatFilterAllOption.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get seatFilterAllOption;
+
+  /// No description provided for @noSeatsMatchFilterMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No seats match this filter'**
+  String get noSeatsMatchFilterMessage;
+
   /// No description provided for @failedToLoadSeats.
   ///
   /// In en, this message translates to:
@@ -643,6 +661,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You haven\'t reserved anything yet'**
   String get noBookingsYetMessage;
+
+  /// No description provided for @reservedByYouLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved by you'**
+  String get reservedByYouLabel;
 
   /// No description provided for @cancelBookingRequestTitle.
   ///
