@@ -291,6 +291,15 @@ class AppLocalizationsKa extends AppLocalizations {
   String get requestThisSeatButton => 'ამ ადგილის მოთხოვნა';
 
   @override
+  String get aiSeatSuggestionLabel => 'შემოთავაზებული მაგიდა';
+
+  @override
+  String get aiSeatSuggestionButton => 'გადახედვა და დაჯავშნა';
+
+  @override
+  String get browseAllSeatsButton => 'ან თავად აირჩიეთ სხვა ადგილი';
+
+  @override
   String bookingConfirmedMessage(String seat) {
     return 'დადასტურდა! $seat დაჯავშნილია.';
   }

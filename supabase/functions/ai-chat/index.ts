@@ -66,6 +66,68 @@ async function generateConversationTitle(
   return title && title.length > 0 ? title : message.slice(0, 60);
 }
 
+const VALID_SEAT_TYPES = [
+  "outdoor",
+  "window",
+  "tv",
+  "private_room",
+  "bar_counter",
+  "standard",
+];
+
+async function extractBookingIntent(
+  message: string,
+  openaiKey: string,
+): Promise<{
+  wantsToBook: boolean;
+  venueName: string | null;
+  partySize: number | null;
+  seatPreference: string | null;
+}> {
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${openaiKey}`,
+    },
+    body: JSON.stringify({
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "system",
+          content: `Extract table-booking intent from a diner's chat message. Respond ONLY with valid JSON, no other text, in this exact shape:
+{"wantsToBook": <true or false>, "venueName": "<venue name explicitly mentioned in THIS message, or null>", "partySize": <number of people mentioned, or null>, "seatPreference": "<one of outdoor, window, tv, private_room, bar_counter, standard, or null>"}
+
+wantsToBook is true only when the diner is clearly asking to book/reserve a table right now (e.g. "book it", "reserve a table for 4", "yes book the outdoor one for me", "can you book Big Boar for tonight", "book me a table"). It is false for general browsing, questions about a venue, or just discussing options without asking to book.
+venueName: only set if a specific venue is named in this exact message — do not guess or carry over a venue from earlier context.
+seatPreference: only set if the diner asks for a specific seating feature (outdoor/terrace seating, a window seat, a TV/sports screen, a private room, bar counter seating). Otherwise null.`,
+        },
+        { role: "user", content: message },
+      ],
+      temperature: 0,
+      response_format: { type: "json_object" },
+    }),
+  });
+  const data = await res.json();
+  try {
+    const parsed = JSON.parse(data.choices?.[0]?.message?.content ?? "{}");
+    const seatPreference = VALID_SEAT_TYPES.includes(parsed.seatPreference)
+      ? parsed.seatPreference
+      : null;
+    const partySize = Number.isInteger(parsed.partySize) && parsed.partySize > 0
+      ? parsed.partySize
+      : null;
+    return {
+      wantsToBook: parsed.wantsToBook === true,
+      venueName: typeof parsed.venueName === "string" ? parsed.venueName : null,
+      partySize,
+      seatPreference,
+    };
+  } catch {
+    return { wantsToBook: false, venueName: null, partySize: null, seatPreference: null };
+  }
+}
+
 async function extractFilters(
   message: string,
   openaiKey: string,
@@ -187,66 +249,47 @@ serve(async (req) => {
       .order("created_at", { ascending: true })
       .limit(20);
 
-    // 4. Translate the message to English (venue documents are stored
-    // in English) and extract explicit filters like cuisine — this
-    // keeps semantic search consistent across languages while cuisine
-    // matching stays a hard filter rather than a soft vibe match
+    // 4. Translate the message to English (venue documents are stored in
+    // English) — keeps semantic search and venue-name matching below
+    // consistent across languages.
     const searchQuery = await translateToEnglish(message, openaiKey);
-    const filters = await extractFilters(searchQuery, openaiKey);
 
-    const embeddingRes = await fetch("https://api.openai.com/v1/embeddings", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${openaiKey}`,
-      },
-      body: JSON.stringify({
-        model: "text-embedding-3-small",
-        input: searchQuery,
-      }),
-    });
-    const embeddingData = await embeddingRes.json();
-    const queryEmbedding = embeddingData.data[0].embedding;
-
-    // 5. Hybrid search — semantic match against venue documents, with
-    // cuisine enforced as a hard filter when explicitly requested. Pull a
-    // wider candidate pool than we'll actually show (8, not 3) so step 5b
-    // below has room to re-rank using verified post-dining feedback before
-    // we commit to the final 3 — the RPC's own ranking is semantic-only.
-    const CANDIDATE_COUNT = 8;
-    const FINAL_COUNT = 3;
-    const { data: matches } = await adminClient.rpc("search_venues_semantic", {
-      query_embedding: queryEmbedding,
-      p_cuisine: filters.cuisine,
-      match_count: CANDIDATE_COUNT,
-    });
-
-    const candidates: { venue_id: string; similarity: number }[] = matches ?? [];
+    // 4b. Booking intent, extracted early (not just for step 6b below):
+    // knowing up front whether the diner named one specific venue lets us
+    // skip the broad multi-venue search entirely and answer about just
+    // that venue — otherwise every request, even "book me a table at Big
+    // Boar", would pad the reply out to 3 recommendations regardless of
+    // how narrow the ask actually was.
+    const bookingIntent = await extractBookingIntent(searchQuery, openaiKey);
+    let explicitVenueId: string | null = null;
+    let explicitVenueTitle: string | null = null;
+    if (bookingIntent.venueName) {
+      const { data: byName } = await adminClient
+        .from("venues")
+        .select("id, title")
+        .eq("is_active", true)
+        .ilike("title", `%${bookingIntent.venueName}%`)
+        .limit(1)
+        .maybeSingle();
+      if (byName) {
+        explicitVenueId = byName.id;
+        explicitVenueTitle = byName.title;
+      }
+    }
 
     // Hoisted so step 6 (below) can also use it when describing the final
-    // venues to GPT — populated in step 5b regardless of which candidates
-    // end up making the final cut.
+    // venues to GPT — populated either by the re-rank below or, for the
+    // single-explicit-venue path, right after matchedVenueIds is settled.
     const feedbackByVenue = new Map<
       string,
       { ratingSum: number; ratingCount: number; aiSum: number; aiCount: number }
     >();
-
-    // 5b. Verified-diner re-rank. "Verified" because, unlike the public
-    // ratings anyone can leave, these rows only exist because someone
-    // actually completed a booking there (see submit_booking_feedback) —
-    // a stronger signal of real fit, including how good the AI's own pick
-    // turned out to be. Blended lightly, and only once a venue has enough
-    // hidden feedback (>=2) that one outlier visit can't swing its rank.
-    let matchedVenueIds: string[];
-    if (candidates.length > 0) {
-      const candidateIds = candidates.map((c) => c.venue_id);
-      const { data: hiddenFeedback } = await adminClient
-        .from("ratings")
-        .select("venue_id, rating, ai_suggestion_rating")
-        .in("venue_id", candidateIds)
-        .eq("is_hidden", true);
-
-      for (const row of hiddenFeedback ?? []) {
+    function collectFeedback(rows: {
+      venue_id: string;
+      rating: number;
+      ai_suggestion_rating: number | null;
+    }[]) {
+      for (const row of rows) {
         const entry = feedbackByVenue.get(row.venue_id) ??
           { ratingSum: 0, ratingCount: 0, aiSum: 0, aiCount: 0 };
         entry.ratingSum += row.rating;
@@ -257,24 +300,93 @@ serve(async (req) => {
         }
         feedbackByVenue.set(row.venue_id, entry);
       }
+    }
 
-      const ranked = candidates.map((c) => {
-        const fb = feedbackByVenue.get(c.venue_id);
-        let finalScore = c.similarity;
-        if (fb && fb.ratingCount >= 2) {
-          const avgRating = fb.ratingSum / fb.ratingCount; // 1-5
-          const avgAi = fb.aiCount > 0 ? fb.aiSum / fb.aiCount : null; // 1-10
-          const verifiedScore = avgAi != null
-            ? (avgRating / 5) * 0.6 + (avgAi / 10) * 0.4
-            : avgRating / 5;
-          finalScore = c.similarity * 0.85 + verifiedScore * 0.15;
-        }
-        return { venueId: c.venue_id, finalScore };
-      });
-      ranked.sort((a, b) => b.finalScore - a.finalScore);
-      matchedVenueIds = ranked.slice(0, FINAL_COUNT).map((r) => r.venueId);
+    let matchedVenueIds: string[];
+    if (explicitVenueId) {
+      // The diner named exactly one venue — answer about that venue only,
+      // no semantic search, no padded-out recommendation list.
+      matchedVenueIds = [explicitVenueId];
+      const { data: hiddenFeedback } = await adminClient
+        .from("ratings")
+        .select("venue_id, rating, ai_suggestion_rating")
+        .eq("venue_id", explicitVenueId)
+        .eq("is_hidden", true);
+      collectFeedback(hiddenFeedback ?? []);
     } else {
-      matchedVenueIds = [];
+      // 5. Hybrid search — semantic match against venue documents, with
+      // cuisine enforced as a hard filter when explicitly requested. Pull a
+      // wider candidate pool than we'll actually show (8, not 3) so step 5b
+      // below has room to re-rank using verified post-dining feedback
+      // before we commit to the final 3 — the RPC's own ranking is
+      // semantic-only.
+      const filters = await extractFilters(searchQuery, openaiKey);
+
+      const embeddingRes = await fetch(
+        "https://api.openai.com/v1/embeddings",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${openaiKey}`,
+          },
+          body: JSON.stringify({
+            model: "text-embedding-3-small",
+            input: searchQuery,
+          }),
+        },
+      );
+      const embeddingData = await embeddingRes.json();
+      const queryEmbedding = embeddingData.data[0].embedding;
+
+      const CANDIDATE_COUNT = 8;
+      const FINAL_COUNT = 3;
+      const { data: matches } = await adminClient.rpc(
+        "search_venues_semantic",
+        {
+          query_embedding: queryEmbedding,
+          p_cuisine: filters.cuisine,
+          match_count: CANDIDATE_COUNT,
+        },
+      );
+
+      const candidates: { venue_id: string; similarity: number }[] =
+        matches ?? [];
+
+      // 5b. Verified-diner re-rank. "Verified" because, unlike the public
+      // ratings anyone can leave, these rows only exist because someone
+      // actually completed a booking there (see submit_booking_feedback) —
+      // a stronger signal of real fit, including how good the AI's own
+      // pick turned out to be. Blended lightly, and only once a venue has
+      // enough hidden feedback (>=2) that one outlier visit can't swing
+      // its rank.
+      if (candidates.length > 0) {
+        const candidateIds = candidates.map((c) => c.venue_id);
+        const { data: hiddenFeedback } = await adminClient
+          .from("ratings")
+          .select("venue_id, rating, ai_suggestion_rating")
+          .in("venue_id", candidateIds)
+          .eq("is_hidden", true);
+        collectFeedback(hiddenFeedback ?? []);
+
+        const ranked = candidates.map((c) => {
+          const fb = feedbackByVenue.get(c.venue_id);
+          let finalScore = c.similarity;
+          if (fb && fb.ratingCount >= 2) {
+            const avgRating = fb.ratingSum / fb.ratingCount; // 1-5
+            const avgAi = fb.aiCount > 0 ? fb.aiSum / fb.aiCount : null; // 1-10
+            const verifiedScore = avgAi != null
+              ? (avgRating / 5) * 0.6 + (avgAi / 10) * 0.4
+              : avgRating / 5;
+            finalScore = c.similarity * 0.85 + verifiedScore * 0.15;
+          }
+          return { venueId: c.venue_id, finalScore };
+        });
+        ranked.sort((a, b) => b.finalScore - a.finalScore);
+        matchedVenueIds = ranked.slice(0, FINAL_COUNT).map((r) => r.venueId);
+      } else {
+        matchedVenueIds = [];
+      }
     }
 
     // 6. Pull full details for the matched venues to give GPT real
@@ -401,6 +513,125 @@ serve(async (req) => {
       });
     }
 
+    // 6b. Seat suggestion. If the diner is asking to book a table, resolve
+    // which venue they mean (explicitly named in this message, resolved
+    // already above > this turn's top match > the most recently
+    // recommended venue earlier in the conversation), then pick a real,
+    // currently-available seat — honoring a requested feature
+    // (outdoor/tv/private room/etc.) and party size when possible — so the
+    // client can render an editable, one-tap booking card instead of GPT
+    // just describing seats in prose.
+    let suggestedSeat: {
+      venueId: string;
+      venueTitle: string;
+      seatId: string;
+      seatName: string | null;
+      description: string | null;
+      seatType: string[];
+      capacityMin: number;
+      capacityMax: number;
+      floor: string | null;
+      suggestedPartySize: number;
+    } | null = null;
+    let bookingNote = "";
+
+    if (bookingIntent.wantsToBook) {
+      let targetVenueId: string | null = explicitVenueId;
+      let targetVenueTitle: string | null = explicitVenueTitle;
+
+      if (!targetVenueId && recommendedVenues.length > 0) {
+        targetVenueId = recommendedVenues[0].id;
+        targetVenueTitle = recommendedVenues[0].title;
+      }
+      if (!targetVenueId) {
+        const { data: priorMsgs } = await adminClient
+          .from("chat_messages")
+          .select("recommended_venue_ids")
+          .eq("conversation_id", activeConversationId)
+          .eq("role", "assistant")
+          .order("created_at", { ascending: false })
+          .limit(5);
+        for (const m of priorMsgs ?? []) {
+          const ids = (m as { recommended_venue_ids: string[] | null })
+            .recommended_venue_ids;
+          if (ids && ids.length > 0) {
+            const { data: v } = await adminClient
+              .from("venues")
+              .select("id, title")
+              .eq("id", ids[0])
+              .maybeSingle();
+            if (v) {
+              targetVenueId = v.id;
+              targetVenueTitle = v.title;
+            }
+            break;
+          }
+        }
+      }
+
+      if (targetVenueId && targetVenueTitle) {
+        const { data: candidateSeats } = await adminClient
+          .from("seats")
+          .select(
+            "id, name, description, seat_type, capacity_min, capacity_max, floor",
+          )
+          .eq("venue_id", targetVenueId)
+          .eq("is_bookable", true)
+          .eq("status", "available");
+
+        let pool = candidateSeats ?? [];
+        let matchedPreference = true;
+        if (bookingIntent.seatPreference) {
+          const preferred = pool.filter((s) =>
+            (s.seat_type ?? []).includes(bookingIntent.seatPreference)
+          );
+          matchedPreference = preferred.length > 0;
+          if (matchedPreference) pool = preferred;
+        }
+        if (bookingIntent.partySize) {
+          const fits = pool.filter(
+            (s) =>
+              bookingIntent.partySize! >= s.capacity_min &&
+              bookingIntent.partySize! <= s.capacity_max,
+          );
+          if (fits.length > 0) pool = fits;
+        }
+        pool = [...pool].sort((a, b) => a.capacity_max - b.capacity_max);
+        const seat = pool[0] ?? null;
+
+        if (seat) {
+          suggestedSeat = {
+            venueId: targetVenueId,
+            venueTitle: targetVenueTitle,
+            seatId: seat.id,
+            seatName: seat.name,
+            description: seat.description,
+            seatType: seat.seat_type ?? [],
+            capacityMin: seat.capacity_min,
+            capacityMax: seat.capacity_max,
+            floor: seat.floor,
+            suggestedPartySize: bookingIntent.partySize ?? seat.capacity_min,
+          };
+          const featureText = seat.seat_type?.length
+            ? `, features: ${seat.seat_type.join(", ").replace(/_/g, " ")}`
+            : "";
+          const fallbackNote =
+            bookingIntent.seatPreference && !matchedPreference
+              ? ` No ${bookingIntent.seatPreference.replace(/_/g, " ")} seats were free, so this is the closest available option.`
+              : "";
+          bookingNote =
+            `Found an available seat at ${targetVenueTitle}: ${seat.name ?? "a table"}, seats ${seat.capacity_min}-${seat.capacity_max}${featureText}.` +
+            fallbackNote +
+            " A booking card with this seat is shown to the diner below your reply, where they can edit party size/time and confirm — do not claim you've already booked it.";
+        } else {
+          bookingNote = `No available seats found at ${targetVenueTitle} right now — say so honestly, don't invent one.`;
+        }
+      } else {
+        bookingNote =
+          "Could not determine which venue the diner wants to book — ask them which one.";
+      }
+    }
+
     // 7. Call GPT with conversation history + venue context
     const systemPrompt = `You're Booki's go-to friend for finding great spots in Tbilisi — think of yourself as that one friend who always knows the perfect place, not a formal concierge. Warm, a little playful, genuinely enthusiastic about good food and good times.
 
@@ -412,14 +643,14 @@ How you talk:
 
 Rules you must follow:
 - Only recommend venues from the list below — never invent or guess at venues that aren't listed
-- The list below contains at most 3 venues, already ranked best-match first — mention all of them that are genuinely relevant, in that same order
+- The list below contains at most 3 venues, already ranked best-match first — mention all of them that are genuinely relevant, in that same order. Sometimes it's just one venue (e.g. the diner named a specific place) — that's expected, don't apologize for or comment on the list being short
 - If truly nothing in the list matches, say so plainly and warmly rather than forcing a bad recommendation
 - Keep venue names exactly as given, don't translate them
 - Do not use emojis excessively — at most one, only if it clearly fits naturally
 - Only mention seat availability, capacity, or features (outdoor, near TV, private room, etc.) using the "Seating" info given for that venue below — never guess or assume it if a venue has no Seating line
 - If a venue has "Verified diner feedback" listed, that's from people who actually dined there after booking through the app — a stronger signal than the general Rating. Weigh it accordingly, and feel free to mention it (e.g. "people who've actually eaten here rate it highly") when it supports the pick. Don't mention it if it's missing for a venue.
 - Budget math: if the user states a budget (per person or total, in GEL or any currency they name), use each venue's "Menu" line — real prices, not the general price_tier label — to actually calculate whether it fits, accounting for party size. Name specific dishes that work within budget when it's relevant. Never recommend a venue whose menu clearly runs over what they said they want to spend, and if a listed venue doesn't fit, say so plainly instead of glossing over it — recommend the closest affordable option from the list instead, or be honest if none fit.
-- You cannot make a booking yourself — if someone wants to book, tell them to tap the venue card and use the Book option there
+- You cannot finalize a booking yourself. When the diner asks to book a table, use the "Booking suggestion" note below (only present when they asked to book): if it describes a found seat, tell them which seat you found and its key features/capacity in one warm sentence, and that they can review it and confirm right there in the chat — a card with an editable party size/time and a Book button appears below your reply. Never claim you've already booked it. If the note says no seat was found or no venue could be resolved, say so plainly and ask a clarifying question instead of pretending to book something.
 
 Whenever you're recommending two or more venues, format the reply as a numbered plain-text list — one line per venue, no markdown symbols like ** or # since the app displays raw text:
 1. Venue Name — one short sentence on why it fits what they specifically asked for (their interest, mood, cuisine, occasion, seating need, etc.), pulling from that venue's info below.
@@ -429,7 +660,8 @@ A brief one-line intro before the list is fine (e.g. "Here's what I've got for y
 IMPORTANT: Always respond in ${responseLanguage}, no matter what language the user writes in. Write in natural, grammatically correct ${responseLanguage} — this matters more than being playful. Keep venue names as-is.
 
 Available matching venues (ranked best match first):
-${venueContext}`;
+${venueContext}
+${bookingNote ? `\nBooking suggestion: ${bookingNote}` : ""}`;
 
     const chatMessages = [
       { role: "system", content: systemPrompt },
@@ -477,6 +709,7 @@ ${venueContext}`;
         reply: assistantReply,
         recommendedVenueIds: matchedVenueIds,
         recommendedVenues,
+        suggestedSeat,
       }),
       {
         status: 200,

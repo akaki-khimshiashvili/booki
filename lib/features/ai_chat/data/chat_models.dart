@@ -1,5 +1,6 @@
 // lib/features/ai_chat/data/chat_models.dart
 import '../../../core/config/supabase_config.dart';
+import '../../booking/data/seat_model.dart';
 
 class ChatConversationSummary {
   final String id;
@@ -37,8 +38,7 @@ class StoredChatMessage {
       role: json['role'] as String,
       content: json['content'] as String,
       recommendedVenueIds:
-          (json['recommended_venue_ids'] as List<dynamic>?)
-              ?.cast<String>() ??
+          (json['recommended_venue_ids'] as List<dynamic>?)?.cast<String>() ??
           const [],
     );
   }
@@ -76,5 +76,73 @@ class RecommendedVenue {
     return SupabaseConfig.client.storage
         .from('venue-media')
         .getPublicUrl(coverImagePath!);
+  }
+}
+
+/// A real, currently-available seat the AI found for the diner after they
+/// asked to book a table (see ai-chat's step 6b) — ephemeral, computed
+/// fresh on every `sendMessage` call, never persisted or replayed from
+/// chat history (a seat suggested minutes ago may no longer be free).
+class SuggestedSeatInfo {
+  final String venueId;
+  final String venueTitle;
+  final String seatId;
+  final String? seatName;
+  final String? description;
+  final List<String> seatType;
+  final int capacityMin;
+  final int capacityMax;
+  final String? floor;
+  final int suggestedPartySize;
+
+  SuggestedSeatInfo({
+    required this.venueId,
+    required this.venueTitle,
+    required this.seatId,
+    this.seatName,
+    this.description,
+    required this.seatType,
+    required this.capacityMin,
+    required this.capacityMax,
+    this.floor,
+    required this.suggestedPartySize,
+  });
+
+  factory SuggestedSeatInfo.fromJson(Map<String, dynamic> json) {
+    return SuggestedSeatInfo(
+      venueId: json['venueId'] as String,
+      venueTitle: json['venueTitle'] as String? ?? '',
+      seatId: json['seatId'] as String,
+      seatName: json['seatName'] as String?,
+      description: json['description'] as String?,
+      seatType: (json['seatType'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList(),
+      capacityMin: (json['capacityMin'] as num?)?.toInt() ?? 1,
+      capacityMax: (json['capacityMax'] as num?)?.toInt() ?? 1,
+      floor: json['floor'] as String?,
+      suggestedPartySize: (json['suggestedPartySize'] as num?)?.toInt() ?? 1,
+    );
+  }
+
+  /// The AI chat surfaces just the seat fields needed to render the card
+  /// and open the booking sheet — this reshapes them into the same [Seat]
+  /// model [SeatDetailSheet] already knows how to work with, so booking
+  /// from a chat suggestion reuses that exact flow (party size/time
+  /// editing, overlap checking, RLS) rather than a separate code path.
+  /// `status` is hardcoded 'available' since the backend only ever
+  /// suggests a seat it just confirmed was free.
+  Seat toSeat() {
+    return Seat(
+      id: seatId,
+      venueId: venueId,
+      name: seatName,
+      description: description,
+      seatType: seatType,
+      capacityMin: capacityMin,
+      capacityMax: capacityMax,
+      status: 'available',
+      floor: floor,
+    );
   }
 }

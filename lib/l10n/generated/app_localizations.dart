@@ -614,6 +614,24 @@ abstract class AppLocalizations {
   /// **'Request this seat'**
   String get requestThisSeatButton;
 
+  /// No description provided for @aiSeatSuggestionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested table'**
+  String get aiSeatSuggestionLabel;
+
+  /// No description provided for @aiSeatSuggestionButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Review & book'**
+  String get aiSeatSuggestionButton;
+
+  /// No description provided for @browseAllSeatsButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Or pick a different seat yourself'**
+  String get browseAllSeatsButton;
+
   /// No description provided for @bookingConfirmedMessage.
   ///
   /// In en, this message translates to:

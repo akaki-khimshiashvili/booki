@@ -4,9 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/booking_model.dart';
 import '../../data/seat_model.dart';
 import '../providers/booking_provider.dart';
-import '../../../../core/error/failure.dart';
+import '../widgets/seat_detail_sheet.dart';
 import '../../../../core/services/haptics_service.dart';
-import '../../../../core/utils/text_formatting.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
 class BookingScreen extends ConsumerStatefulWidget {
@@ -57,23 +56,17 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         break;
       }
     }
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => _SeatDetailSheet(
-        seat: seat,
-        existingBooking: existing,
-        onBooked: (booking, seatName) {
-          setState(() {
-            _activeBookingId = booking.id;
-            _activeBookingSeatName = seatName;
-            _lastKnownStatus = booking.status;
-          });
-        },
-      ),
+    showSeatDetailSheet(
+      context,
+      seat: seat,
+      existingBooking: existing,
+      onBooked: (booking, seatName) {
+        setState(() {
+          _activeBookingId = booking.id;
+          _activeBookingSeatName = seatName;
+          _lastKnownStatus = booking.status;
+        });
+      },
     );
   }
 
@@ -103,13 +96,11 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.bookingScreenTitle(widget.venueTitle)),
-      ),
+      appBar: AppBar(title: Text(l10n.bookingScreenTitle(widget.venueTitle))),
       body: Column(
         children: [
           if (_activeBookingId != null)
-            _BookingStatusBanner(
+            BookingStatusBanner(
               bookingId: _activeBookingId!,
               seatName: _activeBookingSeatName,
             ),
@@ -148,9 +139,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                       ),
                     Expanded(
                       child: filteredSeats.isEmpty
-                          ? Center(
-                              child: Text(l10n.noSeatsMatchFilterMessage),
-                            )
+                          ? Center(child: Text(l10n.noSeatsMatchFilterMessage))
                           : _SeatGrid(
                               seats: filteredSeats,
                               onTap: _openSeatDetail,
@@ -203,7 +192,9 @@ class _SeatGrid extends StatelessWidget {
     final byFloor = <String, List<Seat>>{};
     for (final seat in seats) {
       final trimmed = seat.floor?.trim();
-      final key = (trimmed != null && trimmed.isNotEmpty) ? trimmed : 'unassigned';
+      final key = (trimmed != null && trimmed.isNotEmpty)
+          ? trimmed
+          : 'unassigned';
       byFloor.putIfAbsent(key, () => []).add(seat);
     }
     final floorKeys = byFloor.keys.where((k) => k != 'unassigned').toList()
@@ -333,7 +324,7 @@ class _SeatTypeFilterBar extends StatelessWidget {
                 const SizedBox(width: 8),
                 for (final type in availableTypes) ...[
                   FilterChip(
-                    label: Text(_seatTypeLabel(l10n, type)),
+                    label: Text(seatTypeLabel(l10n, type)),
                     selected: selectedTypes.contains(type),
                     onSelected: (_) => onToggle(type),
                   ),
@@ -412,11 +403,16 @@ class _SeatTiles extends StatelessWidget {
                         seat.name ?? '—',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        isMine ? l10n.reservedByYouLabel : _statusLabel(l10n, seat.status),
+                        isMine
+                            ? l10n.reservedByYouLabel
+                            : seatStatusLabel(l10n, seat.status),
                         textAlign: TextAlign.center,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -427,7 +423,10 @@ class _SeatTiles extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        l10n.seatCapacityRange(seat.capacityMin, seat.capacityMax),
+                        l10n.seatCapacityRange(
+                          seat.capacityMin,
+                          seat.capacityMax,
+                        ),
                         style: Theme.of(
                           context,
                         ).textTheme.bodySmall?.copyWith(fontSize: 10),
@@ -442,7 +441,10 @@ class _SeatTiles extends StatelessWidget {
                   right: 4,
                   child: Container(
                     padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
                     child: const Icon(
                       Icons.bookmark,
                       size: 10,
@@ -459,7 +461,7 @@ class _SeatTiles extends StatelessWidget {
 }
 
 /// Matches the pending=orange/confirmed=green convention already used by
-/// [_BookingStatusBanner] and [_YourBookingCard] below.
+/// [BookingStatusBanner] (see seat_detail_sheet.dart).
 Color _myBookingColor(String status) =>
     status == 'confirmed' ? Colors.green : Colors.orange;
 
@@ -475,476 +477,5 @@ Color _statusColor(String status) {
       return Colors.grey;
     default:
       return Colors.grey;
-  }
-}
-
-String _statusLabel(AppLocalizations l10n, String status) {
-  switch (status) {
-    case 'available':
-      return l10n.seatStatusFree;
-    case 'reserved':
-      return l10n.seatStatusBooked;
-    case 'occupied':
-      return l10n.seatStatusOccupied;
-    case 'out_of_service':
-      return l10n.seatStatusBlocked;
-    default:
-      return status;
-  }
-}
-
-/// Localizes a seats.seat_type value (see public.seat_type enum) — used by
-/// both the seating filter bar and the seat-detail sheet's type chips, so
-/// switching languages stays consistent everywhere a seat type is shown.
-/// Falls back to [formatEnumLabel] for any value not in the enum yet.
-String _seatTypeLabel(AppLocalizations l10n, String type) {
-  switch (type) {
-    case 'outdoor':
-      return l10n.outdoorLabel;
-    case 'standard':
-      return l10n.seatTypeIndoor;
-    case 'window':
-      return l10n.seatTypeWindow;
-    case 'tv':
-      return l10n.seatTypeTv;
-    case 'private_room':
-      return l10n.seatTypePrivateRoom;
-    case 'bar_counter':
-      return l10n.seatTypeBarCounter;
-    default:
-      return formatEnumLabel(type);
-  }
-}
-
-/// Same confirm dialog My Bookings' swipe-to-cancel uses — kept consistent
-/// so "cancel a pending request" reads the same everywhere it's offered.
-Future<bool> _confirmCancelRequest(BuildContext context) async {
-  final l10n = AppLocalizations.of(context)!;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(l10n.cancelBookingRequestTitle),
-      content: Text(l10n.cancelBookingRequestMessage),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.keepItButton),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(l10n.cancelRequestButton),
-        ),
-      ],
-    ),
-  );
-  return confirmed ?? false;
-}
-
-String _formatDateTime(AppLocalizations l10n, DateTime dt) {
-  final now = DateTime.now();
-  final isToday =
-      dt.year == now.year && dt.month == now.month && dt.day == now.day;
-  final hour = dt.hour.toString().padLeft(2, '0');
-  final minute = dt.minute.toString().padLeft(2, '0');
-  final time = '$hour:$minute';
-  return isToday ? l10n.todayAt(time) : '${dt.month}/${dt.day} $time';
-}
-
-class _SeatDetailSheet extends ConsumerStatefulWidget {
-  final Seat seat;
-  final BookingWithDetails? existingBooking;
-  final void Function(Booking booking, String seatName) onBooked;
-
-  const _SeatDetailSheet({
-    required this.seat,
-    this.existingBooking,
-    required this.onBooked,
-  });
-
-  @override
-  ConsumerState<_SeatDetailSheet> createState() => _SeatDetailSheetState();
-}
-
-class _SeatDetailSheetState extends ConsumerState<_SeatDetailSheet> {
-  late int _partySize;
-  DateTime? _pickedTime;
-  bool _submitting = false;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _partySize = widget.seat.capacityMin;
-  }
-
-  Future<void> _pickTime() async {
-    final now = DateTime.now();
-    final date = await showDatePicker(
-      context: context,
-      initialDate: now,
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 60)),
-    );
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(now),
-    );
-    if (time == null || !mounted) return;
-    setState(() {
-      _pickedTime = DateTime(
-        date.year,
-        date.month,
-        date.day,
-        time.hour,
-        time.minute,
-      );
-    });
-  }
-
-  Future<void> _confirm() async {
-    HapticsService.tap();
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
-    final l10n = AppLocalizations.of(context)!;
-    try {
-      final repo = ref.read(bookingRepositoryProvider);
-      final booking = await repo.createBooking(
-        venueId: widget.seat.venueId,
-        seatId: widget.seat.id,
-        partySize: _partySize,
-        startTime: _pickedTime ?? DateTime.now(),
-      );
-      if (!mounted) return;
-      widget.onBooked(booking, widget.seat.name ?? l10n.seatDefaultName);
-      Navigator.of(context).pop();
-    } on AppFailure catch (e) {
-      setState(() => _error = e.message);
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final seat = widget.seat;
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          MediaQuery.of(context).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              seat.name ?? l10n.seatDefaultName,
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              l10n.seatCapacityRange(seat.capacityMin, seat.capacityMax) +
-                  (seat.floor != null ? ' · ${l10n.floorLabel(seat.floor!)}' : ''),
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            if (seat.seatType.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: seat.seatType
-                    .map(
-                      (t) => Chip(
-                        label: Text(_seatTypeLabel(l10n, t)),
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                    )
-                    .toList(),
-              ),
-            ],
-            if (seat.description != null && seat.description!.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(
-                seat.description!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-            const SizedBox(height: 20),
-            if (widget.existingBooking != null)
-              _YourBookingCard(booking: widget.existingBooking!)
-            else if (!seat.isAvailable)
-              Text(
-                l10n.seatUnavailableMessage(_statusLabel(l10n, seat.status)),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.error,
-                ),
-              )
-            else ...[
-              Text(l10n.partySizeLabel, style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: _partySize > 1
-                        ? () => setState(() => _partySize--)
-                        : null,
-                    icon: const Icon(Icons.remove_circle_outline),
-                  ),
-                  Text('$_partySize', style: Theme.of(context).textTheme.titleMedium),
-                  IconButton(
-                    onPressed: () => setState(() => _partySize++),
-                    icon: const Icon(Icons.add_circle_outline),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(l10n.whenLabel, style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  ChoiceChip(
-                    label: Text(l10n.nowLabel),
-                    selected: _pickedTime == null,
-                    onSelected: (_) => setState(() => _pickedTime = null),
-                  ),
-                  ChoiceChip(
-                    label: Text(
-                      _pickedTime == null
-                          ? l10n.pickATimeLabel
-                          : _formatDateTime(l10n, _pickedTime!),
-                    ),
-                    selected: _pickedTime != null,
-                    onSelected: (_) => _pickTime(),
-                  ),
-                ],
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: _submitting ? null : _confirm,
-                child: _submitting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(l10n.requestThisSeatButton),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BookingStatusBanner extends ConsumerWidget {
-  final String bookingId;
-  final String? seatName;
-
-  const _BookingStatusBanner({required this.bookingId, this.seatName});
-
-  Future<void> _cancel(BuildContext context, WidgetRef ref) async {
-    final confirmed = await _confirmCancelRequest(context);
-    if (!confirmed) return;
-    HapticsService.tap();
-    await ref.read(bookingRepositoryProvider).deleteBooking(bookingId);
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-    final bookingAsync = ref.watch(bookingStatusProvider(bookingId));
-    return bookingAsync.when(
-      data: (booking) {
-        if (booking == null) return const SizedBox.shrink();
-        final seat = seatName ?? l10n.seatDefaultName;
-        final (String label, Color color, IconData icon) = switch (booking.status) {
-          'confirmed' => (
-            l10n.bookingConfirmedMessage(seat),
-            Colors.green,
-            Icons.check_circle_outline,
-          ),
-          'cancelled' => (
-            l10n.bookingDeclinedMessage,
-            Colors.red,
-            Icons.cancel_outlined,
-          ),
-          'completed' => (
-            l10n.bookingCompletedMessage(seat),
-            Colors.grey,
-            Icons.check_circle_outline,
-          ),
-          _ => (
-            l10n.bookingPendingMessage,
-            Colors.orange,
-            Icons.hourglass_top_outlined,
-          ),
-        };
-        return Container(
-          width: double.infinity,
-          margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: color.withValues(alpha: 0.4)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(icon, color: color),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: TextStyle(color: color, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-              // Only while the venue hasn't responded yet — once confirmed
-              // it's a locked-in reservation (matches My Bookings' swipe
-              // rule, isDeletable = !isActive).
-              if (booking.isPending) ...[
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => _cancel(context, ref),
-                    style: TextButton.styleFrom(foregroundColor: color),
-                    child: Text(l10n.cancelRequestButton),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
-      loading: () => const SizedBox.shrink(),
-      error: (_, __) => const SizedBox.shrink(),
-    );
-  }
-}
-
-/// Shown inside the seat-detail sheet instead of the booking form when the
-/// current user already has a pending/confirmed booking on this seat —
-/// otherwise a seat they booked just looks permanently "unavailable" with
-/// no indication it's their own request.
-class _YourBookingCard extends ConsumerWidget {
-  final BookingWithDetails booking;
-
-  const _YourBookingCard({required this.booking});
-
-  Future<void> _cancel(BuildContext context, WidgetRef ref) async {
-    final confirmed = await _confirmCancelRequest(context);
-    if (!confirmed) return;
-    HapticsService.tap();
-    await ref
-        .read(bookingRepositoryProvider)
-        .deleteBooking(booking.booking.id);
-    if (context.mounted) Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-    final liveAsync = ref.watch(bookingStatusProvider(booking.booking.id));
-    final status = liveAsync.valueOrNull?.status ?? booking.booking.status;
-    final (String label, Color color, IconData icon) = switch (status) {
-      'confirmed' => (
-        l10n.bookingStatusConfirmed,
-        Colors.green,
-        Icons.check_circle_outline,
-      ),
-      'cancelled' => (
-        l10n.bookingStatusDeclined,
-        Colors.red,
-        Icons.cancel_outlined,
-      ),
-      'completed' => (
-        l10n.bookingStatusCompleted,
-        Colors.grey,
-        Icons.check_circle_outline,
-      ),
-      _ => (
-        l10n.bookingStatusPending,
-        Colors.orange,
-        Icons.hourglass_top_outlined,
-      ),
-    };
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: color),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.yourBookingTitle,
-                      style: TextStyle(color: color, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.yourBookingSubtitle(
-                        booking.booking.partySize,
-                        _formatDateTime(l10n, booking.booking.startTime),
-                        label,
-                      ),
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: color),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (status == 'pending') ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => _cancel(context, ref),
-                style: TextButton.styleFrom(foregroundColor: color),
-                child: Text(l10n.cancelRequestButton),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
   }
 }

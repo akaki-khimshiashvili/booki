@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/chat_provider.dart';
 import '../widgets/chat_history_drawer.dart';
 import '../widgets/chat_venue_card.dart';
+import '../widgets/suggested_seat_card.dart';
 import '../widgets/typing_indicator.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -13,11 +14,13 @@ class ChatMessage {
   final String text;
   final bool isUser;
   final List<RecommendedVenue> venues;
+  final SuggestedSeatInfo? suggestedSeat;
 
   ChatMessage({
     required this.text,
     required this.isUser,
     this.venues = const [],
+    this.suggestedSeat,
   });
 }
 
@@ -89,7 +92,12 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       setState(() {
         _conversationId = result.conversationId;
         _messages.add(
-          ChatMessage(text: result.reply, isUser: false, venues: result.venues),
+          ChatMessage(
+            text: result.reply,
+            isUser: false,
+            venues: result.venues,
+            suggestedSeat: result.suggestedSeat,
+          ),
         );
         _sending = false;
       });
@@ -399,6 +407,11 @@ class _ChatBubble extends StatelessWidget {
                 },
               ),
             ),
+          ),
+        if (!isUser && message.suggestedSeat != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SuggestedSeatCard(info: message.suggestedSeat!),
           ),
       ],
     );

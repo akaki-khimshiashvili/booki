@@ -122,6 +122,9 @@
     }
   },
   "requestThisSeatButton": "Request this seat",
+  "aiSeatSuggestionLabel": "Suggested table",
+  "aiSeatSuggestionButton": "Review & book",
+  "browseAllSeatsButton": "Or pick a different seat yourself",
   "bookingConfirmedMessage": "Confirmed! {seat} is booked.",
   "@bookingConfirmedMessage": {
     "placeholders": {

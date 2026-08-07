@@ -102,7 +102,14 @@ class ChatRepository {
     }
   }
 
-  Future<({String conversationId, String reply, List<RecommendedVenue> venues})>
+  Future<
+    ({
+      String conversationId,
+      String reply,
+      List<RecommendedVenue> venues,
+      SuggestedSeatInfo? suggestedSeat,
+    })
+  >
   sendMessage({
     required String message,
     String? conversationId,
@@ -124,6 +131,7 @@ class ChatRepository {
 
       final data = response.data as Map<String, dynamic>;
       final venuesJson = data['recommendedVenues'] as List<dynamic>? ?? [];
+      final suggestedSeatJson = data['suggestedSeat'] as Map<String, dynamic>?;
 
       return (
         conversationId: data['conversationId'] as String,
@@ -131,6 +139,9 @@ class ChatRepository {
         venues: venuesJson
             .map((v) => RecommendedVenue.fromJson(v as Map<String, dynamic>))
             .toList(),
+        suggestedSeat: suggestedSeatJson != null
+            ? SuggestedSeatInfo.fromJson(suggestedSeatJson)
+            : null,
       );
     } catch (e) {
       throw AppFailure('Failed to reach Booki AI. Please try again.');

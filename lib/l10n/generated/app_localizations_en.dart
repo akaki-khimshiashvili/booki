@@ -287,6 +287,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get requestThisSeatButton => 'Request this seat';
 
   @override
+  String get aiSeatSuggestionLabel => 'Suggested table';
+
+  @override
+  String get aiSeatSuggestionButton => 'Review & book';
+
+  @override
+  String get browseAllSeatsButton => 'Or pick a different seat yourself';
+
+  @override
   String bookingConfirmedMessage(String seat) {
     return 'Confirmed! $seat is booked.';
   }
