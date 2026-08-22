@@ -38,7 +38,7 @@ class VenueLocationSection extends ConsumerWidget {
             Text(
               'Location',
               style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w500,
               ),
             ),
             userPositionAsync.when(

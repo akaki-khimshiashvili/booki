@@ -300,6 +300,14 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
               padding: EdgeInsets.symmetric(horizontal: 16),
               child: TypingIndicator(),
             ),
+          // AiChatScreen is always pushed as its own standalone route now
+          // (BookiAI isn't a bottom-nav tab anymore) — there's no floating
+          // nav bar behind it to clear, so a plain SafeArea is what
+          // actually pins this to the real bottom of the screen. The old
+          // AppBottomNav.reservedHeight() padding here was a leftover from
+          // when this screen used to live inside AppShell's tab stack —
+          // it added a large empty gap below the composer with no nav bar
+          // in it, which is why the input looked like it was floating.
           SafeArea(
             top: false,
             child: Padding(
@@ -310,10 +318,13 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                   Expanded(
                     child: Container(
                       constraints: const BoxConstraints(maxHeight: 120),
+                      // Filled, borderless — a soft surface instead of a
+                      // hard outline, in keeping with the lighter, less
+                      // linear feel used elsewhere now.
                       decoration: BoxDecoration(
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(24),
                       ),
                       child: SingleChildScrollView(
@@ -324,13 +335,16 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                           maxLines: null,
                           keyboardType: TextInputType.multiline,
                           textInputAction: TextInputAction.newline,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
                           decoration: InputDecoration(
                             hintText: l10n.aiInputHint,
                             filled: false,
                             border: InputBorder.none,
                             contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
+                              horizontal: 18,
+                              vertical: 12,
                             ),
                           ),
                         ),
@@ -339,6 +353,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                   ),
                   const SizedBox(width: 8),
                   IconButton.filled(
+                    style: IconButton.styleFrom(
+                      visualDensity: VisualDensity.comfortable,
+                    ),
                     onPressed: _sending ? null : _sendMessage,
                     icon: const Icon(Icons.arrow_upward),
                   ),

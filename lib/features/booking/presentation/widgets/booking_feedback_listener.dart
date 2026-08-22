@@ -7,11 +7,11 @@ import 'booking_feedback_sheet.dart';
 
 /// Invisible widget, mounted once on the permanent post-login root (see
 /// CategoryHomeScreen), that watches the user's bookings live (the same
-/// realtime stream `MyBookingsSection` already uses) and automatically
-/// pops up [BookingFeedbackSheet] the moment a booking's seat gets
-/// released — i.e. `Booking.needsFeedback` flips true. In-app only: if the
-/// app was closed when the venue completed the booking, the prompt
-/// appears next time this screen is built instead.
+/// realtime stream the Bookings tab's BookingsOverviewScreen also uses)
+/// and automatically pops up [BookingFeedbackSheet] the moment a booking's
+/// seat gets released — i.e. `Booking.needsFeedback` flips true. In-app
+/// only: if the app was closed when the venue completed the booking, the
+/// prompt appears next time this screen is built instead.
 class BookingFeedbackListener extends ConsumerStatefulWidget {
   const BookingFeedbackListener({super.key});
 
@@ -32,8 +32,8 @@ class _BookingFeedbackListenerState
   void initState() {
     super.initState();
     // ref.listen only fires on *changes*, so explicitly check whatever the
-    // provider already has cached (likely, since MyBookingsSection on the
-    // same screen watches it too) once this widget is actually mounted.
+    // provider already has cached (likely, since the Bookings tab watches
+    // it too) once this widget is actually mounted.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(myBookingsProvider).whenData(_maybeShow);
     });

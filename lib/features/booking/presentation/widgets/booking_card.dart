@@ -1,4 +1,4 @@
-// lib/features/booking/presentation/widgets/my_bookings_section.dart
+// lib/features/booking/presentation/widgets/booking_card.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/booking_model.dart';
@@ -7,46 +7,42 @@ import '../screens/booking_screen.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
-/// Shown on the home screen below the category list — the user's own
-/// bookings, live. Always renders the section (title + either the list or
-/// an empty-state message) so the home screen never silently drops it.
-/// Expired/declined bookings stay visible as a dismissible "draft" until
-/// the user swipes them away; active ones can't be swiped.
-class MyBookingsSection extends ConsumerWidget {
-  const MyBookingsSection({super.key});
+/// One booking row — venue, seat, party size, and a status chip. Swipeable
+/// to remove for anything that isn't a currently-active reservation (see
+/// [Booking.isDeletable]); active ones can't be dismissed since the venue
+/// is actively honoring them. Shared between the home screen and the
+/// dedicated Bookings tab so a booking looks identical wherever it shows.
+class BookingCard extends ConsumerWidget {
+  final BookingWithDetails booking;
+
+  const BookingCard({super.key, required this.booking});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-    final bookingsAsync = ref.watch(myBookingsProvider);
+    final card = _CardContent(booking: booking);
 
-    return bookingsAsync.when(
-      data: (bookings) {
-        return Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.yourBookingsSectionTitle,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 10),
-              if (bookings.isEmpty)
-                _NoBookingsEmptyState(l10n: l10n)
-              else
-                for (final booking in bookings) ...[
-                  _BookingCard(booking: booking),
-                  const SizedBox(height: 10),
-                ],
-            ],
-          ),
-        );
+    if (!booking.booking.isDeletable) {
+      return card;
+    }
+
+    return Dismissible(
+      key: ValueKey(booking.booking.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.error,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Icon(Icons.delete_outline, color: Colors.white),
+      ),
+      confirmDismiss: (_) => _confirmRemove(context, booking.booking),
+      onDismissed: (_) {
+        HapticsService.tap();
+        ref.read(bookingRepositoryProvider).deleteBooking(booking.booking.id);
       },
-      loading: () => const SizedBox.shrink(),
-      error: (_, __) => const SizedBox.shrink(),
+      child: card,
     );
   }
 }
@@ -78,43 +74,6 @@ Future<bool> _confirmRemove(BuildContext context, Booking booking) async {
     ),
   );
   return confirmed ?? false;
-}
-
-class _BookingCard extends ConsumerWidget {
-  final BookingWithDetails booking;
-
-  const _BookingCard({required this.booking});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final card = _CardContent(booking: booking);
-
-    if (!booking.booking.isDeletable) {
-      // Active or still-open — no swipe gesture at all.
-      return card;
-    }
-
-    return Dismissible(
-      key: ValueKey(booking.booking.id),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        margin: const EdgeInsets.only(bottom: 0),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.error,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: const Icon(Icons.delete_outline, color: Colors.white),
-      ),
-      confirmDismiss: (_) => _confirmRemove(context, booking.booking),
-      onDismissed: (_) {
-        HapticsService.tap();
-        ref.read(bookingRepositoryProvider).deleteBooking(booking.booking.id);
-      },
-      child: card,
-    );
-  }
 }
 
 class _CardContent extends StatelessWidget {
@@ -170,9 +129,9 @@ class _CardContent extends StatelessWidget {
                       booking.venueTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -191,7 +150,10 @@ class _CardContent extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: statusColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
@@ -201,49 +163,13 @@ class _CardContent extends StatelessWidget {
                   style: TextStyle(
                     color: statusColor,
                     fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _NoBookingsEmptyState extends StatelessWidget {
-  final AppLocalizations l10n;
-
-  const _NoBookingsEmptyState({required this.l10n});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          Icon(
-            Icons.event_seat_outlined,
-            size: 28,
-            color: colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            l10n.noBookingsYetMessage,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
       ),
     );
   }

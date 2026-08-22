@@ -219,7 +219,7 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
               seat.name ?? l10n.seatDefaultName,
               style: Theme.of(
                 context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 4),
             Text(
@@ -406,7 +406,7 @@ class _YourBookingCard extends ConsumerWidget {
                       l10n.yourBookingTitle,
                       style: TextStyle(
                         color: color,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                     const SizedBox(height: 2),

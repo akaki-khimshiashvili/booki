@@ -18,6 +18,95 @@ class AppLocalizationsKa extends AppLocalizations {
   String get signUpTitle => 'შექმენი ანგარიში';
 
   @override
+  String get loginSubtitle =>
+      'დაჯავშენით მაგიდები საუკეთესო რესტორნებში — BookiAI ზრუნავს ყველა დეტალზე.';
+
+  @override
+  String get signUpSubtitle =>
+      'მხოლოდ ელფოსტა და პაროლი — მეტი არაფერია საჭირო.';
+
+  @override
+  String get orContinueWith => 'ან გააგრძელეთ';
+
+  @override
+  String get continueWithGoogle => 'გაგრძელება Google-ით';
+
+  @override
+  String get continueWithFacebook => 'გაგრძელება Facebook-ით';
+
+  @override
+  String get interestsTitle => 'რისი ჭამა გიყვართ?';
+
+  @override
+  String get interestsSubtitle =>
+      'აირჩიეთ რამდენიმე და მოგირგებთ მთავარ გვერდსა და BookiAI-ის რჩევებს. ეს ყოველთვის შეგიძლიათ შეცვალოთ.';
+
+  @override
+  String get interestsSkip => 'ახლა არა';
+
+  @override
+  String get interestsContinue => 'გაგრძელება';
+
+  @override
+  String get interestsSave => 'შენახვა';
+
+  @override
+  String interestsSelectedCount(int count) {
+    return 'არჩეულია $count';
+  }
+
+  @override
+  String get changeInterests => 'გემოვნების შეცვლა';
+
+  @override
+  String get homeForYouTitle => 'თქვენთვის';
+
+  @override
+  String get homeTryNewTitle => 'სცადეთ რაღაც ახალი';
+
+  @override
+  String get homeTryNewSubtitle =>
+      'ცოტა განსხვავებული თქვენი ჩვეული არჩევანისგან — ღირს სცადოთ.';
+
+  @override
+  String get homePickInterestsPrompt => 'გვითხარით რა გიყვართ';
+
+  @override
+  String get homePickInterestsSubtitle =>
+      'აირჩიეთ რამდენიმე სამზარეულო, რომ მოგარგოთ აქაური შემოთავაზებები.';
+
+  @override
+  String get addToFavorites => 'შენახვა';
+
+  @override
+  String get removeFromFavorites => 'საყვარლებიდან წაშლა';
+
+  @override
+  String get favoritesTitle => 'საყვარლები';
+
+  @override
+  String get favoritesEmptyTitle => 'ჯერ არაფერია შენახული';
+
+  @override
+  String get favoritesEmptyMessage =>
+      'შეინახეთ თქვენთვის სასურველი ადგილები და აქ გამოჩნდება.';
+
+  @override
+  String get bookingsPageTitle => 'ჯავშნები';
+
+  @override
+  String get currentBookingsSectionTitle => 'ამჟამად დაჯავშნილი';
+
+  @override
+  String get noCurrentBookingMessage => 'ამჟამად აქტიური ჯავშანი არ გაქვთ.';
+
+  @override
+  String get pastBookingsSectionTitle => 'წინა ჯავშნები';
+
+  @override
+  String get noPastBookingsMessage => 'თქვენი წინა ჯავშნები აქ გამოჩნდება.';
+
+  @override
   String get email => 'ელფოსტა';
 
   @override

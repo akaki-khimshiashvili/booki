@@ -13,20 +13,18 @@ class AppTheme {
   static const _darkSurfaceContainerHigh = Color(0xFF2C2C31);
   static const _darkOutline = Color(0xFF3A3A40);
 
+  // Calistoga only ships one weight (400) — don't request bold/600/700 on
+  // it; Inter carries all weight variation elsewhere in the type scale.
   static TextTheme _buildTextTheme(TextTheme base) {
     return GoogleFonts.interTextTheme(base).copyWith(
-      titleLarge: GoogleFonts.plusJakartaSans(
-        textStyle: base.titleLarge,
-        fontWeight: FontWeight.w600,
-      ),
-      titleMedium: GoogleFonts.plusJakartaSans(
-        textStyle: base.titleMedium,
-        fontWeight: FontWeight.w600,
-      ),
-      headlineSmall: GoogleFonts.plusJakartaSans(
-        textStyle: base.headlineSmall,
-        fontWeight: FontWeight.w700,
-      ),
+      displayLarge: GoogleFonts.calistoga(textStyle: base.displayLarge),
+      displayMedium: GoogleFonts.calistoga(textStyle: base.displayMedium),
+      displaySmall: GoogleFonts.calistoga(textStyle: base.displaySmall),
+      headlineLarge: GoogleFonts.calistoga(textStyle: base.headlineLarge),
+      headlineMedium: GoogleFonts.calistoga(textStyle: base.headlineMedium),
+      headlineSmall: GoogleFonts.calistoga(textStyle: base.headlineSmall),
+      titleLarge: GoogleFonts.calistoga(textStyle: base.titleLarge),
+      titleMedium: GoogleFonts.calistoga(textStyle: base.titleMedium),
     );
   }
 

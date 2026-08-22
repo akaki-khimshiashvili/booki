@@ -92,7 +92,7 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
               children: [
                 TextSpan(
                   text: '"$_confirmPhrase"',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontWeight: FontWeight.w500),
                 ),
                 const TextSpan(text: ' to confirm.'),
               ],

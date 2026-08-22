@@ -44,7 +44,7 @@ class AiSuggestionRatingInput extends StatelessWidget {
                   '$segmentValue',
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w500,
                     color: selected
                         ? colorScheme.onPrimary
                         : colorScheme.onSurfaceVariant,

@@ -166,6 +166,33 @@ Only set a value if the user's message clearly and specifically asks for it. If 
   }
 }
 
+// Fuzzy-matches a free-text district name (as GPT extracted it from the
+// diner's message, in whatever language they wrote) against the app's
+// district list (get_districts already returns names localized for
+// languageCode) and returns its id for use as search_venues_semantic's
+// p_district_id, or null if nothing matches closely enough.
+async function resolveDistrictId(
+  districtName: string,
+  languageCode: string,
+  // deno-lint-ignore no-explicit-any
+  adminClient: any,
+): Promise<string | null> {
+  const { data: districts } = await adminClient.rpc("get_districts", {
+    lang: languageCode,
+  });
+  const target = districtName.trim().toLowerCase();
+  if (!target) return null;
+  const rows: { id: string; name: string }[] = districts ?? [];
+  const exact = rows.find((d) => d.name.toLowerCase() === target);
+  if (exact) return exact.id;
+  const partial = rows.find(
+    (d) =>
+      d.name.toLowerCase().includes(target) ||
+      target.includes(d.name.toLowerCase()),
+  );
+  return partial?.id ?? null;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -216,6 +243,19 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
     const openaiKey = Deno.env.get("OPENAI_API_KEY")!;
+
+    // 0. The diner's standing cuisine interests (picked at onboarding, or
+    // later from Settings/Home) — used below to bias venue search and to
+    // let GPT reference them conversationally when the diner doesn't name
+    // a specific cuisine (e.g. "something based on what I like"). Stored as
+    // plain cuisine names (public.cuisines.name), same convention the rest
+    // of the app uses for cuisine filtering — no id lookup needed.
+    const { data: profileRow } = await adminClient
+      .from("profiles")
+      .select("cuisine_interests")
+      .eq("id", user.id)
+      .maybeSingle();
+    const interestCuisineNames: string[] = profileRow?.cuisine_interests ?? [];
 
     // 1. Resolve or create the conversation
     let activeConversationId = conversationId;
@@ -322,6 +362,17 @@ serve(async (req) => {
       // semantic-only.
       const filters = await extractFilters(searchQuery, openaiKey);
 
+      // No cuisine explicitly named? Lean on the diner's standing
+      // interests instead — biases the embedding toward their usual taste
+      // without overriding an explicit request for something else (a
+      // stated cuisine in `filters.cuisine` always wins over this).
+      const embeddingInput =
+        !filters.cuisine && interestCuisineNames.length > 0
+          ? `${searchQuery} (this diner's usual favorite cuisines: ${
+            interestCuisineNames.join(", ")
+          })`
+          : searchQuery;
+
       const embeddingRes = await fetch(
         "https://api.openai.com/v1/embeddings",
         {
@@ -332,12 +383,16 @@ serve(async (req) => {
           },
           body: JSON.stringify({
             model: "text-embedding-3-small",
-            input: searchQuery,
+            input: embeddingInput,
           }),
         },
       );
       const embeddingData = await embeddingRes.json();
       const queryEmbedding = embeddingData.data[0].embedding;
+
+      const districtId = filters.district
+        ? await resolveDistrictId(filters.district, languageCode, adminClient)
+        : null;
 
       const CANDIDATE_COUNT = 8;
       const FINAL_COUNT = 3;
@@ -346,6 +401,7 @@ serve(async (req) => {
         {
           query_embedding: queryEmbedding,
           p_cuisine: filters.cuisine,
+          p_district_id: districtId,
           match_count: CANDIDATE_COUNT,
         },
       );
@@ -658,6 +714,13 @@ Whenever you're recommending two or more venues, format the reply as a numbered 
 A brief one-line intro before the list is fine (e.g. "Here's what I've got for you:"), and a short closing line after is fine too, but keep the list itself tight — no extra paragraphs per venue. If you're only recommending a single clearly-best venue, a normal short sentence is fine instead of a list.
 
 IMPORTANT: Always respond in ${responseLanguage}, no matter what language the user writes in. Write in natural, grammatically correct ${responseLanguage} — this matters more than being playful. Keep venue names as-is.
+${
+      interestCuisineNames.length > 0
+        ? `\nThis diner's saved cuisine interests (from their profile): ${
+          interestCuisineNames.join(", ")
+        }. The venue list below is already biased toward these when they didn't ask for a specific cuisine — feel free to mention that naturally (e.g. "since you're into Georgian and Italian food, ...") when it fits, but don't force it into every reply.`
+        : ""
+    }
 
 Available matching venues (ranked best match first):
 ${venueContext}

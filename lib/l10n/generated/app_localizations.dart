@@ -116,6 +116,168 @@ abstract class AppLocalizations {
   /// **'Create account'**
   String get signUpTitle;
 
+  /// No description provided for @loginSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserve tables at the city\'s best restaurants — BookiAI takes care of the details.'**
+  String get loginSubtitle;
+
+  /// No description provided for @signUpSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Just an email and a password — that\'s all it takes.'**
+  String get signUpSubtitle;
+
+  /// No description provided for @orContinueWith.
+  ///
+  /// In en, this message translates to:
+  /// **'or continue with'**
+  String get orContinueWith;
+
+  /// No description provided for @continueWithGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google'**
+  String get continueWithGoogle;
+
+  /// No description provided for @continueWithFacebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Facebook'**
+  String get continueWithFacebook;
+
+  /// No description provided for @interestsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What do you love to eat?'**
+  String get interestsTitle;
+
+  /// No description provided for @interestsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a few and we\'ll tailor your home feed and BookiAI\'s picks. You can always change this later.'**
+  String get interestsSubtitle;
+
+  /// No description provided for @interestsSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip for now'**
+  String get interestsSkip;
+
+  /// No description provided for @interestsContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get interestsContinue;
+
+  /// No description provided for @interestsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get interestsSave;
+
+  /// No description provided for @interestsSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String interestsSelectedCount(int count);
+
+  /// No description provided for @changeInterests.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit your taste'**
+  String get changeInterests;
+
+  /// No description provided for @homeForYouTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'For you'**
+  String get homeForYouTitle;
+
+  /// No description provided for @homeTryNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try something new'**
+  String get homeTryNewTitle;
+
+  /// No description provided for @homeTryNewSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A little outside your usual picks — worth a shot.'**
+  String get homeTryNewSubtitle;
+
+  /// No description provided for @homePickInterestsPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us what you like'**
+  String get homePickInterestsPrompt;
+
+  /// No description provided for @homePickInterestsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a few cuisines so we can tailor what shows up here.'**
+  String get homePickInterestsSubtitle;
+
+  /// No description provided for @addToFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get addToFavorites;
+
+  /// No description provided for @removeFromFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favorites'**
+  String get removeFromFavorites;
+
+  /// No description provided for @favoritesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get favoritesTitle;
+
+  /// No description provided for @favoritesEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No favorites yet'**
+  String get favoritesEmptyTitle;
+
+  /// No description provided for @favoritesEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Save venues you love and they\'ll show up here.'**
+  String get favoritesEmptyMessage;
+
+  /// No description provided for @bookingsPageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookings'**
+  String get bookingsPageTitle;
+
+  /// No description provided for @currentBookingsSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Currently booked'**
+  String get currentBookingsSectionTitle;
+
+  /// No description provided for @noCurrentBookingMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No active reservation right now.'**
+  String get noCurrentBookingMessage;
+
+  /// No description provided for @pastBookingsSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous bookings'**
+  String get pastBookingsSectionTitle;
+
+  /// No description provided for @noPastBookingsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your past reservations will show up here.'**
+  String get noPastBookingsMessage;
+
   /// No description provided for @email.
   ///
   /// In en, this message translates to:

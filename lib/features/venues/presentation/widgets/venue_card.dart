@@ -114,7 +114,7 @@ class VenueCard extends StatelessWidget {
                                 'Closed',
                                 style: TextStyle(
                                   color: Color(0xFFE0A94A),
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w500,
                                   fontSize: 18,
                                 ),
                               ),
@@ -150,7 +150,7 @@ class VenueCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: Colors.white,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                       if (venue.cuisines.isNotEmpty ||

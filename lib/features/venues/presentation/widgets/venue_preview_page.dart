@@ -10,6 +10,7 @@ import 'venue_photo_sections.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../../../booking/presentation/screens/booking_screen.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../favorites/presentation/widgets/favorite_button.dart';
 
 /// Pushes [VenuePreviewPage] with a custom transition: the venue's cover
 /// photo (tagged [heroTag] on both ends) flies from wherever it was tapped
@@ -124,6 +125,11 @@ class VenuePreviewPage extends ConsumerWidget {
                     ),
                   ),
                 ),
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: FavoriteButton(venueId: venueId),
+                ),
               ],
             ),
           ),
@@ -163,7 +169,7 @@ class _PreviewContent extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
               const SizedBox(height: 6),
@@ -240,7 +246,7 @@ class _PreviewContent extends StatelessWidget {
             'Menu',
             style: Theme.of(
               context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),
           ),
         ),
         MenuPhotosSection(mediaAsync: mediaAsync),

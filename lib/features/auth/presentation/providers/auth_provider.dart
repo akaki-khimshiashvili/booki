@@ -45,6 +45,30 @@ class AuthController extends StateNotifier<AsyncValue<void>> {
       return false;
     }
   }
+
+  Future<bool> signInWithGoogle() async {
+    state = const AsyncLoading();
+    try {
+      await _repository.signInWithGoogle();
+      state = const AsyncData(null);
+      return true;
+    } on AppFailure catch (e, st) {
+      state = AsyncError(e, st);
+      return false;
+    }
+  }
+
+  Future<bool> signInWithFacebook() async {
+    state = const AsyncLoading();
+    try {
+      await _repository.signInWithFacebook();
+      state = const AsyncData(null);
+      return true;
+    } on AppFailure catch (e, st) {
+      state = AsyncError(e, st);
+      return false;
+    }
+  }
 }
 
 /// Tracks the state of an in-flight password reset request (request code /

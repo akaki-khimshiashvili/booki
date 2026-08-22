@@ -88,7 +88,7 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard> {
             child: Text(
               l10n.aiSeatSuggestionLabel.toUpperCase(),
               style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w500,
                 letterSpacing: 0.6,
                 color: colorScheme.primary,
               ),
@@ -124,7 +124,7 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                           Text(

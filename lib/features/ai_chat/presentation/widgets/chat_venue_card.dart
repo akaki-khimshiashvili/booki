@@ -7,6 +7,7 @@ import '../../../venues/presentation/widgets/venue_preview_page.dart';
 import '../../../../core/providers/user_location_provider.dart';
 import '../../../../core/services/distance_service.dart';
 import '../../../../core/services/haptics_service.dart';
+import '../../../favorites/presentation/widgets/favorite_button.dart';
 
 class ChatVenueCard extends ConsumerWidget {
   final RecommendedVenue venue;
@@ -66,6 +67,16 @@ class ChatVenueCard extends ConsumerWidget {
                   ),
                 ),
 
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: FavoriteButton(
+                    venueId: venue.id,
+                    diameter: 30,
+                    iconSize: 16,
+                  ),
+                ),
+
                 // Title + directions button, overlaid at the bottom
                 Positioned(
                   left: 10,
@@ -81,7 +92,7 @@ class ChatVenueCard extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w500,
                           fontSize: 13,
                         ),
                       ),

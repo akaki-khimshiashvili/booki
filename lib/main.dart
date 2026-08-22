@@ -16,6 +16,8 @@ import 'core/navigation/app_shell.dart';
 import 'core/theme/app_theme.dart';
 import 'core/providers/theme_provider.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'features/onboarding/presentation/screens/cuisine_interest_screen.dart';
+import 'features/settings/presentation/providers/profile_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,7 +74,7 @@ class AuthGate extends ConsumerWidget {
       data: (state) {
         final session = state.session;
         if (session != null) {
-          return const AppShell();
+          return const _PostLoginGate();
         }
         return const LoginScreen();
       },
@@ -80,6 +82,29 @@ class AuthGate extends ConsumerWidget {
           const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (err, _) =>
           Scaffold(body: Center(child: Text('Something went wrong: $err'))),
+    );
+  }
+}
+
+/// Once there's a session, decide between the first-login cuisine-interest
+/// picker and the normal app shell based on the profile's
+/// `interests_onboarded` flag. A profile-fetch error falls through to
+/// AppShell rather than blocking the whole app on a transient hiccup —
+/// worst case the onboarding screen just doesn't show that one time.
+class _PostLoginGate extends ConsumerWidget {
+  const _PostLoginGate();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profileAsync = ref.watch(userProfileProvider);
+
+    return profileAsync.when(
+      data: (profile) => profile.interestsOnboarded
+          ? const AppShell()
+          : const CuisineInterestScreen(isOnboarding: true),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
+      error: (_, _) => const AppShell(),
     );
   }
 }

@@ -46,7 +46,7 @@ class DishesSection extends StatelessWidget {
                 'Dishes',
                 style: Theme.of(
                   context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),
               ),
             ),
             limited
@@ -286,7 +286,7 @@ class _ViewMoreTile extends StatelessWidget {
                     '+$count',
                     style: TextStyle(
                       color: colorScheme.primary,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
@@ -518,7 +518,7 @@ class _ViewMoreGridTile extends StatelessWidget {
               '+$count',
               style: TextStyle(
                 color: colorScheme.primary,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],

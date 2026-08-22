@@ -1,11 +1,16 @@
 // lib/features/venues/presentation/screens/category_home_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_bottom_nav.dart';
+import '../../data/venue_model.dart';
+import '../providers/venue_provider.dart';
 import 'category_venues_screen.dart';
+import 'venue_detail_screen.dart';
 import '../../../ai_chat/presentation/screens/ai_chat_screen.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../booking/presentation/widgets/my_bookings_section.dart';
 import '../../../booking/presentation/widgets/booking_feedback_listener.dart';
+import '../../../settings/presentation/providers/profile_provider.dart';
+import '../../../onboarding/presentation/screens/cuisine_interest_screen.dart';
 
 class CategoryDefinition {
   final String title;
@@ -35,198 +40,649 @@ const categories = <CategoryDefinition>[
   ),
 ];
 
+/// Home screen, redesigned as a bento grid: a large photo-forward featured
+/// venue leads (discovery is the primary job of this screen), with smaller
+/// tiles for BookiAI, category browsing, and a couple more venues alongside
+/// it. "Your bookings" stays a full-width section below the grid.
 class CategoryHomeScreen extends ConsumerWidget {
-  /// Called when the inline AI prompt entry is tapped. When the screen is
-  /// hosted inside [AppShell] this switches to the BookiAi tab; falls back
-  /// to pushing [AiChatScreen] when no callback is supplied.
+  /// Called when the BookiAI tile is tapped. When the screen is hosted
+  /// inside [AppShell] this switches to the BookiAi tab; falls back to
+  /// pushing [AiChatScreen] when no callback is supplied.
   final VoidCallback? onOpenAiChat;
 
   const CategoryHomeScreen({super.key, this.onOpenAiChat});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final venuesAsync = ref.watch(venuesProvider);
+    final profileAsync = ref.watch(userProfileProvider);
+    final l10n = AppLocalizations.of(context)!;
+
+    void openAiChat() {
+      final callback = onOpenAiChat;
+      if (callback != null) {
+        callback();
+      } else {
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const AiChatScreen()));
+      }
+    }
+
+    void openVenue(String venueId) {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => VenueDetailScreen(venueId: venueId)),
+      );
+    }
+
+    void openCategory(CategoryDefinition category) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => CategoryVenuesScreen(category: category),
+        ),
+      );
+    }
+
+    void openInterestPicker(List<String> current) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => CuisineInterestScreen(
+            isOnboarding: false,
+            initialSelection: current,
+          ),
+        ),
+      );
+    }
+
+    // Profile load failing shouldn't block the whole home screen — treat
+    // it the same as "no interests picked yet" and keep the rest working.
+    final interests = profileAsync.valueOrNull?.cuisineInterests ?? const [];
+
     return Scaffold(
       appBar: AppBar(title: const Text('Booki')),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Material(
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(28),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onOpenAiChat ??
-                    () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const AiChatScreen(),
-                        ),
-                      );
-                    },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.auto_awesome,
-                        size: 20,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          AppLocalizations.of(context)!.aiHomeInputPlaceholder,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                              ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      Icon(
-                        Icons.arrow_upward,
-                        size: 18,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ],
-                  ),
-                ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(venuesProvider);
+          ref.invalidate(userProfileProvider);
+        },
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + AppBottomNav.reservedHeight(context),
+          ),
+          children: [
+            venuesAsync.when(
+              data: (venues) => _DiscoveryBento(
+                venues: venues,
+                interests: interests,
+                onOpenAiChat: openAiChat,
+                onOpenVenue: openVenue,
+                onOpenCategory: openCategory,
+                onEditInterests: () => openInterestPicker(interests),
+                aiPlaceholder: l10n.aiHomeInputPlaceholder,
+              ),
+              loading: () => _DiscoveryBentoSkeleton(
+                onOpenAiChat: openAiChat,
+                onOpenCategory: openCategory,
+                aiPlaceholder: l10n.aiHomeInputPlaceholder,
+              ),
+              error: (_, _) => _DiscoveryBento(
+                venues: const [],
+                interests: interests,
+                onOpenAiChat: openAiChat,
+                onOpenVenue: openVenue,
+                onOpenCategory: openCategory,
+                onEditInterests: () => openInterestPicker(interests),
+                aiPlaceholder: l10n.aiHomeInputPlaceholder,
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-            child: Text(
-              AppLocalizations.of(context)!.aiHomeDescription,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                height: 1.4,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppLocalizations.of(context)!.aiTryAsking,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                _SamplePromptChip(
-                  text: AppLocalizations.of(context)!.aiSamplePrompt1,
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                for (final category in categories)
-                  _CategoryRow(
-                    category: category,
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              CategoryVenuesScreen(category: category),
-                        ),
-                      );
-                    },
-                  ),
-                const MyBookingsSection(),
-                const BookingFeedbackListener(),
-              ],
-            ),
-          ),
-        ],
+            const BookingFeedbackListener(),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _CategoryRow extends StatelessWidget {
-  final CategoryDefinition category;
+/// The bento grid itself: one large featured venue, then a row mixing the
+/// BookiAI entry point, category browse, and (space permitting) more
+/// venues — all built from plain Rows/Columns so no new grid package is
+/// needed for a handful of tiles.
+///
+/// When the diner has cuisine interests set, the grid splits into a "For
+/// you" section (interest-matching venues lead) and a "Try something new"
+/// section (one venue that doesn't match, with an explanatory line above
+/// it — the point is contrast, not just another recommendation). With no
+/// interests set, it falls back to a plain discovery grid plus a prompt
+/// card nudging the diner to pick some.
+class _DiscoveryBento extends StatelessWidget {
+  final List<Venue> venues;
+  final List<String> interests;
+  final VoidCallback onOpenAiChat;
+  final ValueChanged<String> onOpenVenue;
+  final ValueChanged<CategoryDefinition> onOpenCategory;
+  final VoidCallback onEditInterests;
+  final String aiPlaceholder;
+
+  const _DiscoveryBento({
+    required this.venues,
+    required this.interests,
+    required this.onOpenAiChat,
+    required this.onOpenVenue,
+    required this.onOpenCategory,
+    required this.onEditInterests,
+    required this.aiPlaceholder,
+  });
+
+  bool _matches(Venue v) => v.cuisines.any(interests.contains);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+
+    if (interests.isEmpty) {
+      final featured = venues.isNotEmpty ? venues.first : null;
+      final rest = venues.length > 1
+          ? venues.sublist(1, venues.length)
+          : const <Venue>[];
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _InterestPromptCard(onTap: onEditInterests),
+          const SizedBox(height: 16),
+          if (featured != null)
+            _FeaturedVenueTile(
+              venue: featured,
+              onTap: () => onOpenVenue(featured.id),
+            )
+          else
+            _EmptyFeaturedTile(),
+          const SizedBox(height: 12),
+          _AiAndCategoryRow(
+            aiPlaceholder: aiPlaceholder,
+            onOpenAiChat: onOpenAiChat,
+            onOpenCategory: onOpenCategory,
+          ),
+          if (rest.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _VenueRow(venues: rest.take(2).toList(), onOpenVenue: onOpenVenue),
+          ],
+        ],
+      );
+    }
+
+    // Interests set: lead with matches, keep AI/category, close with one
+    // deliberately-different pick.
+    final matching = venues.where(_matches).toList();
+    final nonMatching = venues.where((v) => !_matches(v)).toList();
+
+    final featured = matching.isNotEmpty
+        ? matching.first
+        : (venues.isNotEmpty ? venues.first : null);
+    final moreMatching = matching.length > 1
+        ? matching.sublist(1).take(2).toList()
+        : const <Venue>[];
+    final tryNew = nonMatching.isNotEmpty ? nonMatching.first : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SectionHeader(
+          title: l10n.homeForYouTitle,
+          trailing: TextButton(
+            onPressed: onEditInterests,
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 0),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(l10n.changeInterests),
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (featured != null)
+          _FeaturedVenueTile(
+            venue: featured,
+            onTap: () => onOpenVenue(featured.id),
+          )
+        else
+          _EmptyFeaturedTile(),
+        const SizedBox(height: 12),
+        _AiAndCategoryRow(
+          aiPlaceholder: aiPlaceholder,
+          onOpenAiChat: onOpenAiChat,
+          onOpenCategory: onOpenCategory,
+        ),
+        if (moreMatching.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _VenueRow(venues: moreMatching, onOpenVenue: onOpenVenue),
+        ],
+        if (tryNew != null) ...[
+          const SizedBox(height: 24),
+          Text(l10n.homeTryNewTitle, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(
+            l10n.homeTryNewSubtitle,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _FeaturedVenueTile(
+            venue: tryNew,
+            onTap: () => onOpenVenue(tryNew.id),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final Widget? trailing;
+
+  const _SectionHeader({required this.title, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        ?trailing,
+      ],
+    );
+  }
+}
+
+class _AiAndCategoryRow extends StatelessWidget {
+  final String aiPlaceholder;
+  final VoidCallback onOpenAiChat;
+  final ValueChanged<CategoryDefinition> onOpenCategory;
+
+  const _AiAndCategoryRow({
+    required this.aiPlaceholder,
+    required this.onOpenAiChat,
+    required this.onOpenCategory,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: _AiPromptTile(placeholder: aiPlaceholder, onTap: onOpenAiChat),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _CategoryTile(
+            category: categories.first,
+            onTap: () => onOpenCategory(categories.first),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _VenueRow extends StatelessWidget {
+  final List<Venue> venues;
+  final ValueChanged<String> onOpenVenue;
+
+  const _VenueRow({required this.venues, required this.onOpenVenue});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final entry in venues.indexed) ...[
+          if (entry.$1 > 0) const SizedBox(width: 12),
+          Expanded(
+            child: _SmallVenueTile(
+              venue: entry.$2,
+              onTap: () => onOpenVenue(entry.$2.id),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Nudges diners who skipped onboarding (or haven't picked yet) to set
+/// their taste, without blocking anything — home still works fine without
+/// it, this is just an invitation.
+class _InterestPromptCard extends StatelessWidget {
   final VoidCallback onTap;
 
-  const _CategoryRow({required this.category, required this.onTap});
+  const _InterestPromptCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+
+    return Material(
+      color: colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: colorScheme.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  Icons.restaurant_menu,
+                  color: colorScheme.primary,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.homePickInterestsPrompt,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.homePickInterestsSubtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.chevron_right,
+                color: colorScheme.onSurfaceVariant,
+                size: 20,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Same grid shape as [_DiscoveryBento], but with shimmer-free flat
+/// placeholders for the featured/venue tiles while venues are loading —
+/// the AI and category tiles don't depend on the venues fetch, so they
+/// render live immediately instead of also skeletonizing.
+class _DiscoveryBentoSkeleton extends StatelessWidget {
+  final VoidCallback onOpenAiChat;
+  final ValueChanged<CategoryDefinition> onOpenCategory;
+  final String aiPlaceholder;
+
+  const _DiscoveryBentoSkeleton({
+    required this.onOpenAiChat,
+    required this.onOpenCategory,
+    required this.aiPlaceholder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AspectRatio(
+          aspectRatio: 16 / 9,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(20),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _AiAndCategoryRow(
+          aiPlaceholder: aiPlaceholder,
+          onOpenAiChat: onOpenAiChat,
+          onOpenCategory: onOpenCategory,
+        ),
+      ],
+    );
+  }
+}
+
+/// Large lead tile — a real photo, the whole point of leading with
+/// discovery per the chosen home-page direction.
+class _FeaturedVenueTile extends StatelessWidget {
+  final Venue venue;
+  final VoidCallback onTap;
+
+  const _FeaturedVenueTile({required this.venue, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: category.accentColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    category.icon,
-                    color: category.accentColor,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        category.title,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              venue.coverImageUrl != null
+                  ? Image.network(
+                      venue.coverImageUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          Container(color: colorScheme.surfaceContainerHigh),
+                    )
+                  : Container(
+                      color: colorScheme.surfaceContainerHigh,
+                      child: Icon(
+                        Icons.storefront_outlined,
+                        size: 40,
+                        color: colorScheme.onSurfaceVariant,
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        category.subtitle,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.35, 1.0],
+                    colors: [
+                      Colors.black.withValues(alpha: 0),
+                      Colors.black.withValues(alpha: 0.75),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  width: 1,
-                  height: 32,
-                  color: colorScheme.outline.withValues(alpha: 0.3),
+              ),
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 14,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      venue.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: Colors.white,
+                      ),
+                    ),
+                    if (venue.districtName != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        venue.districtName!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Icon(
-                  Icons.chevron_right,
-                  color: colorScheme.onSurfaceVariant,
-                  size: 20,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyFeaturedTile extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return AspectRatio(
+      aspectRatio: 16 / 9,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Center(
+          child: Icon(
+            Icons.storefront_outlined,
+            size: 32,
+            color: colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Smaller companion venue tile used in the row under the featured one.
+class _SmallVenueTile extends StatelessWidget {
+  final Venue venue;
+  final VoidCallback onTap;
+
+  const _SmallVenueTile({required this.venue, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              venue.coverImageUrl != null
+                  ? Image.network(
+                      venue.coverImageUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          Container(color: colorScheme.surfaceContainerHigh),
+                    )
+                  : Container(color: colorScheme.surfaceContainerHigh),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.4, 1.0],
+                    colors: [
+                      Colors.black.withValues(alpha: 0),
+                      Colors.black.withValues(alpha: 0.7),
+                    ],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 10,
+                right: 10,
+                bottom: 10,
+                child: Text(
+                  venue.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// BookiAI entry tile — square-ish, icon-led, tap opens the BookiAi tab.
+class _AiPromptTile extends StatelessWidget {
+  final String placeholder;
+  final VoidCallback onTap;
+
+  const _AiPromptTile({required this.placeholder, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Material(
+      color: colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Icon(Icons.auto_awesome, color: colorScheme.primary, size: 26),
+                Text(
+                  placeholder,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -237,25 +693,46 @@ class _CategoryRow extends StatelessWidget {
   }
 }
 
-class _SamplePromptChip extends StatelessWidget {
-  final String text;
+/// Category browse tile — same footprint as the AI tile so the two sit
+/// evenly side by side.
+class _CategoryTile extends StatelessWidget {
+  final CategoryDefinition category;
+  final VoidCallback onTap;
 
-  const _SamplePromptChip({required this.text});
+  const _CategoryTile({required this.category, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        border: Border.all(
-          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
-        ),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Material(
+      color: category.accentColor.withValues(alpha: 0.15),
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Icon(category.icon, color: category.accentColor, size: 26),
+                Text(
+                  category.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

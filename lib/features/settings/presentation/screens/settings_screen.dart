@@ -1,12 +1,14 @@
 // lib/features/settings/presentation/screens/settings_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_bottom_nav.dart';
 import '../../../../core/providers/theme_provider.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/haptics_provider.dart';
 import '../../../../core/widgets/editable_text_tile.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../onboarding/presentation/screens/cuisine_interest_screen.dart';
 import '../providers/profile_provider.dart';
 import '../widgets/delete_account_dialog.dart';
 
@@ -27,6 +29,7 @@ class SettingsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settings)),
       body: ListView(
+        padding: EdgeInsets.only(bottom: AppBottomNav.reservedHeight(context)),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -71,6 +74,26 @@ class SettingsScreen extends ConsumerWidget {
                       .read(profileUpdateProvider.notifier)
                       .updateFullName(newValue),
                 ),
+                ListTile(
+                  leading: const Icon(Icons.restaurant_menu),
+                  title: Text(l10n.changeInterests),
+                  subtitle: profile.cuisineInterests.isNotEmpty
+                      ? Text(
+                          l10n.interestsSelectedCount(
+                            profile.cuisineInterests.length,
+                          ),
+                        )
+                      : null,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => CuisineInterestScreen(
+                        isOnboarding: false,
+                        initialSelection: profile.cuisineInterests,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
             loading: () => const Padding(
@@ -83,7 +106,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          const Divider(height: 32),
+          const SizedBox(height: 32),
 
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -119,7 +142,7 @@ class SettingsScreen extends ConsumerWidget {
                 .setThemeMode(ThemeMode.system),
           ),
 
-          const Divider(height: 32),
+          const SizedBox(height: 32),
 
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -146,7 +169,7 @@ class SettingsScreen extends ConsumerWidget {
             );
           }),
 
-          const Divider(height: 32),
+          const SizedBox(height: 32),
 
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -165,7 +188,7 @@ class SettingsScreen extends ConsumerWidget {
                 ref.read(hapticsControllerProvider.notifier).setEnabled(value),
           ),
 
-          const Divider(height: 32),
+          const SizedBox(height: 32),
 
           ListTile(
             leading: Icon(

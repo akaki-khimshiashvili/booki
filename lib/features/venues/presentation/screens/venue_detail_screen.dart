@@ -16,6 +16,7 @@ import '../../../../core/widgets/open_status_badge.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../booking/presentation/screens/booking_screen.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../favorites/presentation/widgets/favorite_button.dart';
 
 const double _kHeaderHeight = 335;
 
@@ -107,14 +108,14 @@ class VenueDetailScreen extends ConsumerWidget {
 // Fixed height (_kHeaderHeight) so it matches expandedHeight exactly —
 // no runtime measurement, no async-font timing issues.
 // ---------------------------------------------------------------------
-class _VenueHeader extends StatelessWidget {
+class _VenueHeader extends ConsumerWidget {
   final VenueDetail venue;
   final AsyncValue<List<VenueMediaItem>> mediaAsync;
 
   const _VenueHeader({required this.venue, required this.mediaAsync});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     // Cap how many cuisine chips render, so the header's height stays
     // predictable even for venues tagged with many cuisines
     const maxCuisinesShown = 3;
@@ -166,6 +167,14 @@ class _VenueHeader extends StatelessWidget {
                   ),
                 ),
               ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: SafeArea(
+                  bottom: false,
+                  child: FavoriteButton(venueId: venue.id),
+                ),
+              ),
             ],
           ),
         ),
@@ -180,7 +189,7 @@ class _VenueHeader extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
               const SizedBox(height: 6),
@@ -366,7 +375,7 @@ class _OverviewTab extends StatelessWidget {
           'Socials',
           style: Theme.of(
             context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),
         ),
         const SizedBox(height: 10),
       ],
@@ -388,7 +397,7 @@ class _OverviewTab extends StatelessWidget {
                 Text(
                   'Highlights',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -573,7 +582,7 @@ class _MenuTab extends StatelessWidget {
                         Text(
                           'Menu',
                           style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
+                              ?.copyWith(fontWeight: FontWeight.w500),
                         ),
                         const SizedBox(height: 4),
                         _PhotoGrid(items: menuItems),

@@ -78,7 +78,7 @@ class ChatHistoryDrawer extends StatelessWidget {
                   Text(
                     'Chats',
                     style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                   const Spacer(),

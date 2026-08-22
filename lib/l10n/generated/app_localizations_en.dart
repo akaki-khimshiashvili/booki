@@ -18,6 +18,96 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signUpTitle => 'Create account';
 
   @override
+  String get loginSubtitle =>
+      'Reserve tables at the city\'s best restaurants — BookiAI takes care of the details.';
+
+  @override
+  String get signUpSubtitle =>
+      'Just an email and a password — that\'s all it takes.';
+
+  @override
+  String get orContinueWith => 'or continue with';
+
+  @override
+  String get continueWithGoogle => 'Continue with Google';
+
+  @override
+  String get continueWithFacebook => 'Continue with Facebook';
+
+  @override
+  String get interestsTitle => 'What do you love to eat?';
+
+  @override
+  String get interestsSubtitle =>
+      'Pick a few and we\'ll tailor your home feed and BookiAI\'s picks. You can always change this later.';
+
+  @override
+  String get interestsSkip => 'Skip for now';
+
+  @override
+  String get interestsContinue => 'Continue';
+
+  @override
+  String get interestsSave => 'Save';
+
+  @override
+  String interestsSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get changeInterests => 'Edit your taste';
+
+  @override
+  String get homeForYouTitle => 'For you';
+
+  @override
+  String get homeTryNewTitle => 'Try something new';
+
+  @override
+  String get homeTryNewSubtitle =>
+      'A little outside your usual picks — worth a shot.';
+
+  @override
+  String get homePickInterestsPrompt => 'Tell us what you like';
+
+  @override
+  String get homePickInterestsSubtitle =>
+      'Pick a few cuisines so we can tailor what shows up here.';
+
+  @override
+  String get addToFavorites => 'Save';
+
+  @override
+  String get removeFromFavorites => 'Remove from favorites';
+
+  @override
+  String get favoritesTitle => 'Favorites';
+
+  @override
+  String get favoritesEmptyTitle => 'No favorites yet';
+
+  @override
+  String get favoritesEmptyMessage =>
+      'Save venues you love and they\'ll show up here.';
+
+  @override
+  String get bookingsPageTitle => 'Bookings';
+
+  @override
+  String get currentBookingsSectionTitle => 'Currently booked';
+
+  @override
+  String get noCurrentBookingMessage => 'No active reservation right now.';
+
+  @override
+  String get pastBookingsSectionTitle => 'Previous bookings';
+
+  @override
+  String get noPastBookingsMessage =>
+      'Your past reservations will show up here.';
+
+  @override
   String get email => 'Email';
 
   @override

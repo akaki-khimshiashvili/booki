@@ -1,0 +1,118 @@
+// lib/features/booking/presentation/screens/bookings_overview_screen.dart
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/app_bottom_nav.dart';
+import '../../../../l10n/generated/app_localizations.dart';
+import '../providers/booking_provider.dart';
+import '../widgets/booking_card.dart';
+
+/// The dedicated Bookings tab: whatever reservation is active right now
+/// leads (seat + venue — "where it's booked"), with everything resolved
+/// (declined/completed/expired) below as a plain history list. Anything
+/// still pending (not yet confirmed, not yet resolved) counts as
+/// "currently booked" too, so a booking is never just missing from both
+/// sections while it's in that in-between state.
+class BookingsOverviewScreen extends ConsumerWidget {
+  const BookingsOverviewScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final bookingsAsync = ref.watch(myBookingsProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.bookingsPageTitle)),
+      body: bookingsAsync.when(
+        data: (bookings) {
+          final current = bookings.where((b) => !b.booking.isResolved).toList();
+          // Most recent first for history — the live query orders
+          // ascending by start_time, which is the right order for
+          // "what's coming up" but backwards for "what did I do last".
+          final past = bookings
+              .where((b) => b.booking.isResolved)
+              .toList()
+              .reversed
+              .toList();
+
+          return RefreshIndicator(
+            onRefresh: () async => ref.invalidate(myBookingsProvider),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                16 + AppBottomNav.reservedHeight(context),
+              ),
+              children: [
+                Text(
+                  l10n.currentBookingsSectionTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 10),
+                if (current.isEmpty)
+                  _EmptySection(message: l10n.noCurrentBookingMessage)
+                else
+                  for (final booking in current) ...[
+                    BookingCard(booking: booking),
+                    const SizedBox(height: 10),
+                  ],
+                const SizedBox(height: 28),
+                Text(
+                  l10n.pastBookingsSectionTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 10),
+                if (past.isEmpty)
+                  _EmptySection(message: l10n.noPastBookingsMessage)
+                else
+                  for (final booking in past) ...[
+                    BookingCard(booking: booking),
+                    const SizedBox(height: 10),
+                  ],
+              ],
+            ),
+          );
+        },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, _) => Center(child: Text('Failed to load bookings: $err')),
+      ),
+    );
+  }
+}
+
+class _EmptySection extends StatelessWidget {
+  final String message;
+
+  const _EmptySection({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            Icons.event_seat_outlined,
+            size: 28,
+            color: colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

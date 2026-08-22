@@ -73,7 +73,7 @@ class ReviewSection extends ConsumerWidget {
               'Reviews',
               style: Theme.of(
                 context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),
             ),
             OutlinedButton.icon(
               onPressed: () => showReviewComposer(

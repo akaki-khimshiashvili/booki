@@ -248,7 +248,7 @@ class _SeatGrid extends StatelessWidget {
                     : l10n.otherFloorLabel,
                 style: Theme.of(
                   context,
-                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w500),
               ),
             ),
           if (group.indoor.isNotEmpty)
@@ -404,7 +404,7 @@ class _SeatTiles extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w500,
                           fontSize: 13,
                         ),
                       ),
