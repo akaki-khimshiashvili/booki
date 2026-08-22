@@ -96,7 +96,7 @@ class VenueCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(
                               color: const Color(
-                                0xFFE0A94A,
+                                0xFF34D399,
                               ).withValues(alpha: 0.6),
                               width: 1.5,
                             ),
@@ -107,13 +107,13 @@ class VenueCard extends StatelessWidget {
                               const Icon(
                                 Icons.schedule_outlined,
                                 size: 20,
-                                color: Color(0xFFE0A94A),
+                                color: Color(0xFF34D399),
                               ),
                               const SizedBox(width: 8),
                               const Text(
                                 'Closed',
                                 style: TextStyle(
-                                  color: Color(0xFFE0A94A),
+                                  color: Color(0xFF34D399),
                                   fontWeight: FontWeight.w500,
                                   fontSize: 18,
                                 ),
@@ -201,7 +201,7 @@ class _RatingBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.star_rounded, size: 15, color: Color(0xFFE0A94A)),
+          const Icon(Icons.star_rounded, size: 15, color: Color(0xFF34D399)),
           const SizedBox(width: 4),
           Text(
             rating > 0 ? rating.toStringAsFixed(1) : 'New',

@@ -36,7 +36,7 @@ const categories = <CategoryDefinition>[
     subtitle: 'Georgian cuisine, coffee, brunch & more',
     icon: Icons.restaurant_outlined,
     categoryKeys: ['restaurant', 'cafe'],
-    accentColor: Color(0xFFE0A94A),
+    accentColor: Color(0xFF34D399),
   ),
 ];
 

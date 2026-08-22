@@ -6,7 +6,15 @@ import 'haptic_splash_factory.dart';
 class AppTheme {
   AppTheme._();
 
-  static const _accent = Color(0xFFE0A94A);
+  // Green accent in both modes now — deeper (#059669) on light surfaces,
+  // brighter (#34D399) on dark ones, so it doesn't read muddy against the
+  // near-black base. (This also fixed dark mode's onSurface/onSurfaceVariant
+  // reading cream/beige — those are derived from the seed's hue even when
+  // surface/container/outline are hex-overridden, so a warm gold seed was
+  // quietly warming the text colors despite the background never being
+  // gold-tinted.)
+  static const _accentLight = Color(0xFF059669);
+  static const _accentDark = Color(0xFF34D399);
 
   static const _darkBase = Color(0xFF1D1D20);
   static const _darkSurfaceContainer = Color(0xFF26262A);
@@ -30,7 +38,7 @@ class AppTheme {
 
   static ThemeData get light {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: _accent,
+      seedColor: _accentLight,
       brightness: Brightness.light,
     );
     return ThemeData(
@@ -55,7 +63,7 @@ class AppTheme {
   static ThemeData get dark {
     final colorScheme =
         ColorScheme.fromSeed(
-          seedColor: _accent,
+          seedColor: _accentDark,
           brightness: Brightness.dark,
         ).copyWith(
           surface: _darkBase,
