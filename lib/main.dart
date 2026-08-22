@@ -12,7 +12,7 @@ import 'core/widgets/language_switcher.dart';
 import 'features/venues/presentation/providers/venue_provider.dart';
 import 'features/venues/presentation/widgets/venue_card.dart';
 import 'features/venues/presentation/screens/venue_detail_screen.dart';
-import 'features/venues/presentation/screens/category_home_screen.dart';
+import 'core/navigation/app_shell.dart';
 import 'core/theme/app_theme.dart';
 import 'core/providers/theme_provider.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -72,7 +72,7 @@ class AuthGate extends ConsumerWidget {
       data: (state) {
         final session = state.session;
         if (session != null) {
-          return const CategoryHomeScreen();
+          return const AppShell();
         }
         return const LoginScreen();
       },

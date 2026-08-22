@@ -1,7 +1,6 @@
 // lib/features/venues/presentation/screens/category_home_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../settings/presentation/screens/settings_screen.dart';
 import 'category_venues_screen.dart';
 import '../../../ai_chat/presentation/screens/ai_chat_screen.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -37,24 +36,17 @@ const categories = <CategoryDefinition>[
 ];
 
 class CategoryHomeScreen extends ConsumerWidget {
-  const CategoryHomeScreen({super.key});
+  /// Called when the inline AI prompt entry is tapped. When the screen is
+  /// hosted inside [AppShell] this switches to the BookiAi tab; falls back
+  /// to pushing [AiChatScreen] when no callback is supplied.
+  final VoidCallback? onOpenAiChat;
+
+  const CategoryHomeScreen({super.key, this.onOpenAiChat});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Booki'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
-            },
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Booki')),
       body: Column(
         children: [
           Padding(
@@ -64,11 +56,14 @@ class CategoryHomeScreen extends ConsumerWidget {
               borderRadius: BorderRadius.circular(28),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const AiChatScreen()),
-                  );
-                },
+                onTap: onOpenAiChat ??
+                    () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const AiChatScreen(),
+                        ),
+                      );
+                    },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
