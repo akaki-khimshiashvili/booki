@@ -377,6 +377,24 @@ class AppLocalizationsKa extends AppLocalizations {
   }
 
   @override
+  String bookingWindowCaption(String time) {
+    return 'მხოლოდ დღეს — ჯავშანი შესაძლებელია $time-მდე';
+  }
+
+  @override
+  String get bookingClosedTodayTitle => 'დღეს ჯავშანი დახურულია';
+
+  @override
+  String bookingClosedAllDaySubtitle(String venueTitle) {
+    return '$venueTitle დღეს ჯავშნებს არ იღებს.';
+  }
+
+  @override
+  String bookingClosedTooCloseSubtitle(String venueTitle, String closeTime) {
+    return '$venueTitle დღეს იხურება $closeTime-ზე — ჯავშანი წყდება დახურვამდე 1 საათით ადრე.';
+  }
+
+  @override
   String get requestThisSeatButton => 'ამ ადგილის მოთხოვნა';
 
   @override

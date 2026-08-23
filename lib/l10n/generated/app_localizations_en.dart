@@ -374,6 +374,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String bookingWindowCaption(String time) {
+    return 'Today only — bookable until $time';
+  }
+
+  @override
+  String get bookingClosedTodayTitle => 'Booking closed for today';
+
+  @override
+  String bookingClosedAllDaySubtitle(String venueTitle) {
+    return '$venueTitle isn\'t taking bookings today.';
+  }
+
+  @override
+  String bookingClosedTooCloseSubtitle(String venueTitle, String closeTime) {
+    return '$venueTitle closes at $closeTime today — bookings close 1 hour before closing.';
+  }
+
+  @override
   String get requestThisSeatButton => 'Request this seat';
 
   @override

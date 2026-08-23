@@ -22,6 +22,14 @@ class VenueDetail {
   final int? nextOpenDay;
   final String? nextOpenTime;
 
+  /// Today's hours (Asia/Tbilisi, from venue_hours via
+  /// get_venue_open_status) — used to gate same-day booking. Both times
+  /// are "HH:MM:SS" strings; null/todayIsClosed=true means no session at
+  /// all today.
+  final String? todayOpenTime;
+  final String? todayCloseTime;
+  final bool todayIsClosed;
+
   VenueDetail({
     required this.id,
     required this.title,
@@ -42,6 +50,9 @@ class VenueDetail {
     required this.isOpen,
     this.nextOpenDay,
     this.nextOpenTime,
+    this.todayOpenTime,
+    this.todayCloseTime,
+    this.todayIsClosed = false,
   });
 
   factory VenueDetail.fromJson(Map<String, dynamic> json) {
@@ -67,6 +78,9 @@ class VenueDetail {
       isOpen: json['is_open'] as bool? ?? false,
       nextOpenDay: (json['next_open_day'] as num?)?.toInt(),
       nextOpenTime: json['next_open_time'] as String?,
+      todayOpenTime: json['today_open_time'] as String?,
+      todayCloseTime: json['today_close_time'] as String?,
+      todayIsClosed: json['today_is_closed'] as bool? ?? false,
     );
   }
 }

@@ -770,6 +770,30 @@ abstract class AppLocalizations {
   /// **'Today {time}'**
   String todayAt(String time);
 
+  /// No description provided for @bookingWindowCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Today only — bookable until {time}'**
+  String bookingWindowCaption(String time);
+
+  /// No description provided for @bookingClosedTodayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking closed for today'**
+  String get bookingClosedTodayTitle;
+
+  /// No description provided for @bookingClosedAllDaySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{venueTitle} isn\'t taking bookings today.'**
+  String bookingClosedAllDaySubtitle(String venueTitle);
+
+  /// No description provided for @bookingClosedTooCloseSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{venueTitle} closes at {closeTime} today — bookings close 1 hour before closing.'**
+  String bookingClosedTooCloseSubtitle(String venueTitle, String closeTime);
+
   /// No description provided for @requestThisSeatButton.
   ///
   /// In en, this message translates to:

@@ -7,13 +7,16 @@
 // card (see suggested_seat_card.dart) — same booking flow either way, just
 // a different entry point into it.
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPicker;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/booking_model.dart';
 import '../../data/seat_model.dart';
 import '../providers/booking_provider.dart';
+import '../../../venues/presentation/providers/venue_detail_provider.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/utils/booking_window.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
 /// Localizes a seats.seat_type value (see public.seat_type enum) — used by
@@ -149,29 +152,9 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
         : widget.seat.capacityMin;
   }
 
-  Future<void> _pickTime() async {
-    final now = DateTime.now();
-    final date = await showDatePicker(
-      context: context,
-      initialDate: now,
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 60)),
-    );
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(now),
-    );
-    if (time == null || !mounted) return;
-    setState(() {
-      _pickedTime = DateTime(
-        date.year,
-        date.month,
-        date.day,
-        time.hour,
-        time.minute,
-      );
-    });
+  void _selectTime(DateTime? time) {
+    HapticsService.tap();
+    setState(() => _pickedTime = time);
   }
 
   Future<void> _confirm() async {
@@ -264,76 +247,323 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
                   color: Theme.of(context).colorScheme.error,
                 ),
               )
-            else ...[
-              Text(
-                l10n.partySizeLabel,
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: _partySize > 1
-                        ? () => setState(() => _partySize--)
-                        : null,
-                    icon: const Icon(Icons.remove_circle_outline),
-                  ),
-                  Text(
-                    '$_partySize',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  IconButton(
-                    onPressed: () => setState(() => _partySize++),
-                    icon: const Icon(Icons.add_circle_outline),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                l10n.whenLabel,
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  ChoiceChip(
-                    label: Text(l10n.nowLabel),
-                    selected: _pickedTime == null,
-                    onSelected: (_) => setState(() => _pickedTime = null),
-                  ),
-                  ChoiceChip(
-                    label: Text(
-                      _pickedTime == null
-                          ? l10n.pickATimeLabel
-                          : formatBookingDateTime(l10n, _pickedTime!),
-                    ),
-                    selected: _pickedTime != null,
-                    onSelected: (_) => _pickTime(),
-                  ),
-                ],
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: _submitting ? null : _confirm,
-                child: _submitting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(l10n.requestThisSeatButton),
-              ),
-            ],
+            else
+              _buildBookingSection(context, l10n, seat),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Booking is same-day only, and closes off entirely a fixed window
+  /// before the venue's actual closing time (see booking_window.dart) —
+  /// this reads today's hours off the venue and decides between the
+  /// normal booking form and a "closed for today" notice. A transient
+  /// hours-fetch failure falls back to allowing an immediate ("Now")
+  /// booking rather than blocking outright, since the overlap check in
+  /// createBooking is still the real backstop either way.
+  Widget _buildBookingSection(
+    BuildContext context,
+    AppLocalizations l10n,
+    Seat seat,
+  ) {
+    final venueDetailAsync = ref.watch(venueDetailProvider(seat.venueId));
+    return venueDetailAsync.when(
+      data: (venueDetail) => _buildBookingForm(
+        context,
+        l10n,
+        window: computeBookingWindow(
+          now: DateTime.now(),
+          todayIsClosed: venueDetail.todayIsClosed,
+          todayOpenTime: venueDetail.todayOpenTime,
+          todayCloseTime: venueDetail.todayCloseTime,
+        ),
+        venueTitle: venueDetail.title,
+      ),
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 32),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (_, _) => _buildBookingForm(
+        context,
+        l10n,
+        window: const BookingWindow(canBookNow: true),
+        venueTitle: null,
+      ),
+    );
+  }
+
+  Widget _buildBookingForm(
+    BuildContext context,
+    AppLocalizations l10n, {
+    required BookingWindow window,
+    required String? venueTitle,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    if (!window.canBookNow) {
+      final closing = window.closingTime;
+      final subtitle = venueTitle == null
+          ? null
+          : (closing == null
+                ? l10n.bookingClosedAllDaySubtitle(venueTitle)
+                : l10n.bookingClosedTooCloseSubtitle(
+                    venueTitle,
+                    _formatClock(closing),
+                  ));
+      return _BookingClosedNotice(
+        title: l10n.bookingClosedTodayTitle,
+        subtitle: subtitle,
+      );
+    }
+
+    final slots = bookableTimeSlots(window, now: DateTime.now());
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l10n.partySizeLabel, style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            IconButton(
+              onPressed: _partySize > 1
+                  ? () => setState(() => _partySize--)
+                  : null,
+              icon: const Icon(Icons.remove_circle_outline),
+            ),
+            Text('$_partySize', style: theme.textTheme.titleMedium),
+            IconButton(
+              onPressed: () => setState(() => _partySize++),
+              icon: const Icon(Icons.add_circle_outline),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(l10n.whenLabel, style: theme.textTheme.titleSmall),
+        // Stacked under the label (not alongside it) — the caption alone
+        // can run long, especially in Georgian, and this is the one place
+        // in the sheet with no room to spare for a Row to overflow into.
+        if (window.latestStartTime != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            l10n.bookingWindowCaption(_formatClock(window.latestStartTime!)),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        _TimeSlotPicker(
+          slots: slots,
+          selected: _pickedTime,
+          onSelect: _selectTime,
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(_error!, style: TextStyle(color: colorScheme.error)),
+        ],
+        const SizedBox(height: 20),
+        FilledButton(
+          onPressed: _submitting ? null : _confirm,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(double.infinity, 48),
+          ),
+          child: _submitting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : Text(l10n.requestThisSeatButton),
+        ),
+      ],
+    );
+  }
+}
+
+String _formatClock(DateTime dt) =>
+    '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+
+/// A spinning wheel of bookable times — "Now" plus every clean
+/// clock-time slot (30-minute steps) up to the venue's cutoff (see
+/// booking_window.dart). Every option here is valid by construction, so
+/// there's no way to land on a time that's a future date, past closing,
+/// or inside the pre-close buffer — same idea as an iOS time wheel, just
+/// pre-filtered to only the slots this booking is allowed to use.
+class _TimeSlotPicker extends StatefulWidget {
+  final List<DateTime> slots;
+  final DateTime? selected;
+  final ValueChanged<DateTime?> onSelect;
+
+  const _TimeSlotPicker({
+    required this.slots,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  @override
+  State<_TimeSlotPicker> createState() => _TimeSlotPickerState();
+}
+
+class _TimeSlotPickerState extends State<_TimeSlotPicker> {
+  static const _itemExtent = 40.0;
+
+  late FixedExtentScrollController _controller;
+  late int _selectedIndex;
+
+  /// Index 0 is always "Now"; index i+1 is widget.slots[i].
+  int _indexOf(DateTime? time) {
+    if (time == null) return 0;
+    final i = widget.slots.indexWhere((s) => s.isAtSameMomentAs(time));
+    return i == -1 ? 0 : i + 1;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedIndex = _indexOf(widget.selected);
+    _controller = FixedExtentScrollController(initialItem: _selectedIndex);
+  }
+
+  @override
+  void didUpdateWidget(covariant _TimeSlotPicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The slot list shifts as real time passes (e.g. the sheet stays open
+    // across a 30-minute boundary) — keep the wheel lined up with
+    // whatever's actually selected rather than silently drifting.
+    final target = _indexOf(widget.selected);
+    if (target != _selectedIndex) {
+      _selectedIndex = target;
+      if (_controller.hasClients) _controller.jumpToItem(target);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final labels = [l10n.nowLabel, ...widget.slots.map(_formatClock)];
+
+    return Container(
+      height: 160,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // The highlighted center band, drawn first so the wheel's own
+          // fade gradient still shows through above/below it.
+          IgnorePointer(
+            child: Container(
+              height: _itemExtent,
+              margin: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: colorScheme.primary.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+          CupertinoPicker(
+            scrollController: _controller,
+            itemExtent: _itemExtent,
+            diameterRatio: 1.5,
+            backgroundColor: Colors.transparent,
+            selectionOverlay: const SizedBox.shrink(),
+            onSelectedItemChanged: (index) {
+              HapticsService.tap();
+              setState(() => _selectedIndex = index);
+              widget.onSelect(index == 0 ? null : widget.slots[index - 1]);
+            },
+            children: [
+              for (final (i, label) in labels.indexed)
+                Center(
+                  child: Text(
+                    label,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: i == _selectedIndex
+                          ? colorScheme.primary
+                          : colorScheme.onSurfaceVariant,
+                      fontWeight: i == _selectedIndex
+                          ? FontWeight.w700
+                          : FontWeight.w400,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shown instead of the booking form once the venue is past its
+/// same-day booking cutoff (closed all day, or too close to/after
+/// closing) — same visual language as the app's other "nothing here,
+/// here's why" notices.
+class _BookingClosedNotice extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+
+  const _BookingClosedNotice({required this.title, this.subtitle});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.schedule_outlined,
+                color: colorScheme.error,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              subtitle!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

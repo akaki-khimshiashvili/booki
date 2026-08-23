@@ -153,6 +153,26 @@
       "time": {"type": "String"}
     }
   },
+  "bookingWindowCaption": "Today only — bookable until {time}",
+  "@bookingWindowCaption": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "bookingClosedTodayTitle": "Booking closed for today",
+  "bookingClosedAllDaySubtitle": "{venueTitle} isn't taking bookings today.",
+  "@bookingClosedAllDaySubtitle": {
+    "placeholders": {
+      "venueTitle": {"type": "String"}
+    }
+  },
+  "bookingClosedTooCloseSubtitle": "{venueTitle} closes at {closeTime} today — bookings close 1 hour before closing.",
+  "@bookingClosedTooCloseSubtitle": {
+    "placeholders": {
+      "venueTitle": {"type": "String"},
+      "closeTime": {"type": "String"}
+    }
+  },
   "requestThisSeatButton": "Request this seat",
   "aiSeatSuggestionLabel": "Suggested table",
   "aiSeatSuggestionButton": "Review & book",
