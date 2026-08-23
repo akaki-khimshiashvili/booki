@@ -224,13 +224,26 @@ serve(async (req) => {
       });
     }
 
-    const { message, conversationId, languageCode } = await req.json();
+    const { message, conversationId, languageCode, maxResults } = await req
+      .json();
     if (!message || typeof message !== "string") {
       return new Response(JSON.stringify({ error: "Missing message" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    // Clients (the randomizer, in particular) can ask for fewer than the
+    // usual 3 recommendations — a random pick should read as one
+    // confident answer, not a padded-out list. Clamped to [1, 3]: 3 stays
+    // the max the semantic search path ever returns, and 1 is the floor
+    // that still makes sense as "a recommendation".
+    const requestedMaxResults = Number(maxResults);
+    const maxRecommendedVenues =
+      Number.isInteger(requestedMaxResults) && requestedMaxResults >= 1 &&
+        requestedMaxResults <= 3
+        ? requestedMaxResults
+        : 3;
 
     const langNames: Record<string, string> = {
       en: "English",
@@ -395,7 +408,7 @@ serve(async (req) => {
         : null;
 
       const CANDIDATE_COUNT = 8;
-      const FINAL_COUNT = 3;
+      const FINAL_COUNT = maxRecommendedVenues;
       const { data: matches } = await adminClient.rpc(
         "search_venues_semantic",
         {
@@ -699,7 +712,9 @@ How you talk:
 
 Rules you must follow:
 - Only recommend venues from the list below — never invent or guess at venues that aren't listed
-- The list below contains at most 3 venues, already ranked best-match first — mention all of them that are genuinely relevant, in that same order. Sometimes it's just one venue (e.g. the diner named a specific place) — that's expected, don't apologize for or comment on the list being short
+- The list below contains at most ${maxRecommendedVenues} venue${
+      maxRecommendedVenues === 1 ? "" : "s"
+    }, already ranked best-match first — mention all of them that are genuinely relevant, in that same order. Sometimes it's just one venue (e.g. the diner named a specific place, or asked for a single random pick) — that's expected, don't apologize for or comment on the list being short
 - If truly nothing in the list matches, say so plainly and warmly rather than forcing a bad recommendation
 - Keep venue names exactly as given, don't translate them
 - Do not use emojis excessively — at most one, only if it clearly fits naturally

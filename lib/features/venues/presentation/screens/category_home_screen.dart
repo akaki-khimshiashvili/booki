@@ -11,6 +11,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../booking/presentation/widgets/booking_feedback_listener.dart';
 import '../../../settings/presentation/providers/profile_provider.dart';
 import '../../../onboarding/presentation/screens/cuisine_interest_screen.dart';
+import '../widgets/randomizer_sheet.dart';
 
 class CategoryDefinition {
   final String title;
@@ -75,6 +76,26 @@ class CategoryHomeScreen extends ConsumerWidget {
       );
     }
 
+    // The randomizer never picks anything itself — it hands the composed
+    // request off to BookiAI, which does the actual reasoning (venue and,
+    // for Venue mode, what to eat there). Pushing a fresh AiChatScreen
+    // with that as its initialMessage both opens the chat and auto-sends
+    // it, so this always lands in a brand-new conversation.
+    Future<void> openRandomizer() async {
+      final prompt = await showRandomizerSheet(context);
+      if (prompt == null || !context.mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AiChatScreen(
+            initialMessage: prompt,
+            // A random pick should read as one confident answer, not a
+            // padded-out recommendation list.
+            initialMessageMaxResults: 1,
+          ),
+        ),
+      );
+    }
+
     void openCategory(CategoryDefinition category) {
       Navigator.of(context).push(
         MaterialPageRoute(
@@ -121,11 +142,13 @@ class CategoryHomeScreen extends ConsumerWidget {
                 onOpenVenue: openVenue,
                 onOpenCategory: openCategory,
                 onEditInterests: () => openInterestPicker(interests),
+                onOpenRandomizer: openRandomizer,
                 aiPlaceholder: l10n.aiHomeInputPlaceholder,
               ),
               loading: () => _DiscoveryBentoSkeleton(
                 onOpenAiChat: openAiChat,
                 onOpenCategory: openCategory,
+                onOpenRandomizer: openRandomizer,
                 aiPlaceholder: l10n.aiHomeInputPlaceholder,
               ),
               error: (_, _) => _DiscoveryBento(
@@ -135,6 +158,7 @@ class CategoryHomeScreen extends ConsumerWidget {
                 onOpenVenue: openVenue,
                 onOpenCategory: openCategory,
                 onEditInterests: () => openInterestPicker(interests),
+                onOpenRandomizer: openRandomizer,
                 aiPlaceholder: l10n.aiHomeInputPlaceholder,
               ),
             ),
@@ -164,6 +188,7 @@ class _DiscoveryBento extends StatelessWidget {
   final ValueChanged<String> onOpenVenue;
   final ValueChanged<CategoryDefinition> onOpenCategory;
   final VoidCallback onEditInterests;
+  final VoidCallback onOpenRandomizer;
   final String aiPlaceholder;
 
   const _DiscoveryBento({
@@ -173,6 +198,7 @@ class _DiscoveryBento extends StatelessWidget {
     required this.onOpenVenue,
     required this.onOpenCategory,
     required this.onEditInterests,
+    required this.onOpenRandomizer,
     required this.aiPlaceholder,
   });
 
@@ -208,6 +234,8 @@ class _DiscoveryBento extends StatelessWidget {
             onOpenAiChat: onOpenAiChat,
             onOpenCategory: onOpenCategory,
           ),
+          const SizedBox(height: 12),
+          _RandomizerWidgetCard(onTap: onOpenRandomizer),
           if (rest.isNotEmpty) ...[
             const SizedBox(height: 12),
             _VenueRow(venues: rest.take(2).toList(), onOpenVenue: onOpenVenue),
@@ -258,6 +286,8 @@ class _DiscoveryBento extends StatelessWidget {
           onOpenAiChat: onOpenAiChat,
           onOpenCategory: onOpenCategory,
         ),
+        const SizedBox(height: 12),
+        _RandomizerWidgetCard(onTap: onOpenRandomizer),
         if (moreMatching.isNotEmpty) ...[
           const SizedBox(height: 12),
           _VenueRow(venues: moreMatching, onOpenVenue: onOpenVenue),
@@ -429,6 +459,76 @@ class _InterestPromptCard extends StatelessWidget {
   }
 }
 
+/// "Feeling lucky?" entry point — opens the randomizer popup, which can
+/// either roll the dice for a random venue (optionally scoped to a cuisine
+/// or neighborhood) or fall back to a plain name search.
+class _RandomizerWidgetCard extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _RandomizerWidgetCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+
+    return Material(
+      color: colorScheme.primary.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: colorScheme.primary.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                alignment: Alignment.center,
+                child: Icon(Icons.casino_outlined, color: colorScheme.primary),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.randomizerHomeTitle,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.randomizerHomeSubtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.chevron_right,
+                color: colorScheme.onSurfaceVariant,
+                size: 20,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Same grid shape as [_DiscoveryBento], but with shimmer-free flat
 /// placeholders for the featured/venue tiles while venues are loading —
 /// the AI and category tiles don't depend on the venues fetch, so they
@@ -436,11 +536,13 @@ class _InterestPromptCard extends StatelessWidget {
 class _DiscoveryBentoSkeleton extends StatelessWidget {
   final VoidCallback onOpenAiChat;
   final ValueChanged<CategoryDefinition> onOpenCategory;
+  final VoidCallback onOpenRandomizer;
   final String aiPlaceholder;
 
   const _DiscoveryBentoSkeleton({
     required this.onOpenAiChat,
     required this.onOpenCategory,
+    required this.onOpenRandomizer,
     required this.aiPlaceholder,
   });
 
@@ -466,6 +568,8 @@ class _DiscoveryBentoSkeleton extends StatelessWidget {
           onOpenAiChat: onOpenAiChat,
           onOpenCategory: onOpenCategory,
         ),
+        const SizedBox(height: 12),
+        _RandomizerWidgetCard(onTap: onOpenRandomizer),
       ],
     );
   }

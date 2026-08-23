@@ -9,6 +9,7 @@ import '../widgets/typing_indicator.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/chat_models.dart';
+import '../../../venues/presentation/widgets/randomizer_sheet.dart';
 
 class ChatMessage {
   final String text;
@@ -27,7 +28,17 @@ class ChatMessage {
 class AiChatScreen extends ConsumerStatefulWidget {
   final String? initialMessage;
 
-  const AiChatScreen({super.key, this.initialMessage});
+  /// Caps how many venues BookiAI hands back for [initialMessage] only
+  /// (the randomizer passes 1 — a random pick should read as one
+  /// confident answer, not a padded-out list). Later messages the diner
+  /// types themselves are unaffected.
+  final int? initialMessageMaxResults;
+
+  const AiChatScreen({
+    super.key,
+    this.initialMessage,
+    this.initialMessageMaxResults,
+  });
 
   @override
   ConsumerState<AiChatScreen> createState() => _AiChatScreenState();
@@ -63,11 +74,11 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     _initialMessageSent = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _controller.text = widget.initialMessage!;
-      _sendMessage();
+      _sendMessage(maxResults: widget.initialMessageMaxResults);
     });
   }
 
-  Future<void> _sendMessage() async {
+  Future<void> _sendMessage({int? maxResults}) async {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
 
@@ -86,6 +97,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
         message: text,
         conversationId: _conversationId,
         languageCode: locale.languageCode,
+        maxResults: maxResults,
       );
 
       if (!mounted) return;
@@ -144,6 +156,20 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
         ],
       ),
     );
+  }
+
+  /// The randomizer popup only composes a request — BookiAI does the
+  /// actual picking (venue and, for Venue mode, what to eat there), using
+  /// its normal recommendation pipeline. So rolling the dice here just
+  /// stages that request into the input and sends it exactly like a
+  /// diner-typed message, landing in this same conversation.
+  Future<void> _openRandomizer() async {
+    final prompt = await showRandomizerSheet(context);
+    if (prompt == null || !mounted) return;
+    _controller.text = prompt;
+    // A random pick should read as one confident answer, not a padded-out
+    // recommendation list.
+    await _sendMessage(maxResults: 1);
   }
 
   void _startNewChat() {
@@ -270,6 +296,11 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.casino_outlined),
+            tooltip: l10n.randomizerTooltip,
+            onPressed: _openRandomizer,
+          ),
           IconButton(
             icon: const Icon(Icons.tips_and_updates_outlined),
             tooltip: l10n.chatHelpTitle,

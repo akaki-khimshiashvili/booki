@@ -114,6 +114,11 @@ class ChatRepository {
     required String message,
     String? conversationId,
     required String languageCode,
+    // Caps how many venues the backend's broad semantic search hands
+    // back (it defaults to 3). The randomizer passes 1 here — a random
+    // pick should read as one confident answer, not a padded-out
+    // recommendation list. Left null for normal typed messages.
+    int? maxResults,
   }) async {
     try {
       final response = await _client.functions.invoke(
@@ -122,6 +127,7 @@ class ChatRepository {
           'message': message,
           'languageCode': languageCode,
           if (conversationId != null) 'conversationId': conversationId,
+          if (maxResults != null) 'maxResults': maxResults,
         },
       );
 

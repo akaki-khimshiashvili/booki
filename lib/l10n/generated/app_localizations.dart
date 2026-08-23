@@ -985,6 +985,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t submit your feedback — please try again'**
   String get feedbackSubmitFailedMessage;
+
+  /// No description provided for @randomizerHomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Feeling lucky?'**
+  String get randomizerHomeTitle;
+
+  /// No description provided for @randomizerHomeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask BookiAI to surprise you'**
+  String get randomizerHomeSubtitle;
+
+  /// No description provided for @randomizerTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Surprise me'**
+  String get randomizerTooltip;
+
+  /// No description provided for @randomizerSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Randomizer'**
+  String get randomizerSheetTitle;
+
+  /// No description provided for @randomizerSheetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'BookiAI picks — tell it what you\'re in the mood for'**
+  String get randomizerSheetSubtitle;
+
+  /// No description provided for @randomizerVenueModeInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave everything below untouched and BookiAI will surprise you with both the venue and what to eat there — completely at random. Already know where you\'re headed? Switch to the Food tab to randomize just the menu.'**
+  String get randomizerVenueModeInfo;
+
+  /// No description provided for @randomizerModeVenue.
+  ///
+  /// In en, this message translates to:
+  /// **'Venue'**
+  String get randomizerModeVenue;
+
+  /// No description provided for @randomizerModeFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Food'**
+  String get randomizerModeFood;
+
+  /// No description provided for @randomizerCuisineSectionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cuisine'**
+  String get randomizerCuisineSectionLabel;
+
+  /// No description provided for @randomizerCuisineMyInterests.
+  ///
+  /// In en, this message translates to:
+  /// **'My interests'**
+  String get randomizerCuisineMyInterests;
+
+  /// No description provided for @randomizerCuisineOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Something different'**
+  String get randomizerCuisineOther;
+
+  /// No description provided for @randomizerCuisineSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose cuisines'**
+  String get randomizerCuisineSelect;
+
+  /// No description provided for @randomizerNoInterestsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You haven\'t picked any cuisine interests yet, so this matches any cuisine.'**
+  String get randomizerNoInterestsHint;
+
+  /// No description provided for @randomizerDistrictLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get randomizerDistrictLabel;
+
+  /// No description provided for @randomizerAnyDistrict.
+  ///
+  /// In en, this message translates to:
+  /// **'Anywhere'**
+  String get randomizerAnyDistrict;
+
+  /// No description provided for @randomizerSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search venues by name...'**
+  String get randomizerSearchHint;
+
+  /// No description provided for @randomizerSearchEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No venues found'**
+  String get randomizerSearchEmptyMessage;
+
+  /// No description provided for @randomizerChangeVenueButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get randomizerChangeVenueButton;
+
+  /// No description provided for @randomizerFoodPickVenueHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search for the venue you\'re heading to'**
+  String get randomizerFoodPickVenueHint;
+
+  /// No description provided for @randomizerRandomizeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Randomize'**
+  String get randomizerRandomizeButton;
+
+  /// No description provided for @randomizerPromptVenueBase.
+  ///
+  /// In en, this message translates to:
+  /// **'Surprise me with a great restaurant'**
+  String get randomizerPromptVenueBase;
+
+  /// No description provided for @randomizerPromptCuisineInterests.
+  ///
+  /// In en, this message translates to:
+  /// **'that matches my usual taste'**
+  String get randomizerPromptCuisineInterests;
+
+  /// No description provided for @randomizerPromptCuisineOther.
+  ///
+  /// In en, this message translates to:
+  /// **'that\'s totally different from what I\'d usually pick'**
+  String get randomizerPromptCuisineOther;
+
+  /// No description provided for @randomizerPromptCuisineSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'serving {cuisines}'**
+  String randomizerPromptCuisineSelected(String cuisines);
+
+  /// No description provided for @randomizerPromptDistricts.
+  ///
+  /// In en, this message translates to:
+  /// **'in {districts}'**
+  String randomizerPromptDistricts(String districts);
+
+  /// No description provided for @randomizerPromptJoinOr.
+  ///
+  /// In en, this message translates to:
+  /// **'or'**
+  String get randomizerPromptJoinOr;
+
+  /// No description provided for @randomizerPromptVenueFoodSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'Also tell me what I should eat there!'**
+  String get randomizerPromptVenueFoodSuffix;
+
+  /// No description provided for @randomizerPromptFoodAtVenue.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m heading to {venueTitle} — surprise me with something good to eat there!'**
+  String randomizerPromptFoodAtVenue(String venueTitle);
 }
 
 class _AppLocalizationsDelegate

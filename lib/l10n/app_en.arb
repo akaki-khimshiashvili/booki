@@ -216,5 +216,48 @@
   "feedbackSubmitButton": "Submit",
   "feedbackThankYouMessage": "Thanks for the feedback!",
   "feedbackRatingRequiredMessage": "Please rate the venue first",
-  "feedbackSubmitFailedMessage": "Couldn't submit your feedback — please try again"
+  "feedbackSubmitFailedMessage": "Couldn't submit your feedback — please try again",
+  "randomizerHomeTitle": "Feeling lucky?",
+  "randomizerHomeSubtitle": "Ask BookiAI to surprise you",
+  "randomizerTooltip": "Surprise me",
+  "randomizerSheetTitle": "Randomizer",
+  "randomizerSheetSubtitle": "BookiAI picks — tell it what you're in the mood for",
+  "randomizerVenueModeInfo": "Leave everything below untouched and BookiAI will surprise you with both the venue and what to eat there — completely at random. Already know where you're headed? Switch to the Food tab to randomize just the menu.",
+  "randomizerModeVenue": "Venue",
+  "randomizerModeFood": "Food",
+  "randomizerCuisineSectionLabel": "Cuisine",
+  "randomizerCuisineMyInterests": "My interests",
+  "randomizerCuisineOther": "Something different",
+  "randomizerCuisineSelect": "Choose cuisines",
+  "randomizerNoInterestsHint": "You haven't picked any cuisine interests yet, so this matches any cuisine.",
+  "randomizerDistrictLabel": "Location",
+  "randomizerAnyDistrict": "Anywhere",
+  "randomizerSearchHint": "Search venues by name...",
+  "randomizerSearchEmptyMessage": "No venues found",
+  "randomizerChangeVenueButton": "Change",
+  "randomizerFoodPickVenueHint": "Search for the venue you're heading to",
+  "randomizerRandomizeButton": "Randomize",
+  "randomizerPromptVenueBase": "Surprise me with a great restaurant",
+  "randomizerPromptCuisineInterests": "that matches my usual taste",
+  "randomizerPromptCuisineOther": "that's totally different from what I'd usually pick",
+  "randomizerPromptCuisineSelected": "serving {cuisines}",
+  "@randomizerPromptCuisineSelected": {
+    "placeholders": {
+      "cuisines": {"type": "String"}
+    }
+  },
+  "randomizerPromptDistricts": "in {districts}",
+  "@randomizerPromptDistricts": {
+    "placeholders": {
+      "districts": {"type": "String"}
+    }
+  },
+  "randomizerPromptJoinOr": "or",
+  "randomizerPromptVenueFoodSuffix": "Also tell me what I should eat there!",
+  "randomizerPromptFoodAtVenue": "I'm heading to {venueTitle} — surprise me with something good to eat there!",
+  "@randomizerPromptFoodAtVenue": {
+    "placeholders": {
+      "venueTitle": {"type": "String"}
+    }
+  }
 }

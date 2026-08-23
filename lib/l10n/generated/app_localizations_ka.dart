@@ -499,4 +499,101 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get feedbackSubmitFailedMessage =>
       'შეფასების გაგზავნა ვერ მოხერხდა — სცადეთ თავიდან';
+
+  @override
+  String get randomizerHomeTitle => 'სცადე იღბალი';
+
+  @override
+  String get randomizerHomeSubtitle => 'სთხოვე Booki AI-ს გაგაკვირვოს';
+
+  @override
+  String get randomizerTooltip => 'გამაკვირვე';
+
+  @override
+  String get randomizerSheetTitle => 'რანდომაიზერი';
+
+  @override
+  String get randomizerSheetSubtitle =>
+      'Booki AI ირჩევს — უთხარი რა გუნებაზე ხარ';
+
+  @override
+  String get randomizerVenueModeInfo =>
+      'დატოვეთ ქვემოთ მოცემული ყველაფერი უცვლელად და Booki AI სრულიად შემთხვევით შემოგთავაზებთ როგორც ობიექტს, ისე იქ საჭმელს. უკვე იცით, სად მიდიხართ? გადადით ჩანართზე „საკვები“ და შემთხვევით აირჩიეთ მხოლოდ მენიუდან რამე.';
+
+  @override
+  String get randomizerModeVenue => 'ობიექტი';
+
+  @override
+  String get randomizerModeFood => 'საკვები';
+
+  @override
+  String get randomizerCuisineSectionLabel => 'სამზარეულო';
+
+  @override
+  String get randomizerCuisineMyInterests => 'ჩემი ინტერესები';
+
+  @override
+  String get randomizerCuisineOther => 'რაღაც განსხვავებული';
+
+  @override
+  String get randomizerCuisineSelect => 'სამზარეულოს არჩევა';
+
+  @override
+  String get randomizerNoInterestsHint =>
+      'ჯერ არცერთი სამზარეულოს ინტერესი არ გაქვთ არჩეული, ამიტომ შეირჩევა ნებისმიერი.';
+
+  @override
+  String get randomizerDistrictLabel => 'ლოკაცია';
+
+  @override
+  String get randomizerAnyDistrict => 'ნებისმიერი';
+
+  @override
+  String get randomizerSearchHint => 'მოძებნეთ ობიექტის სახელით...';
+
+  @override
+  String get randomizerSearchEmptyMessage => 'ობიექტი ვერ მოიძებნა';
+
+  @override
+  String get randomizerChangeVenueButton => 'შეცვლა';
+
+  @override
+  String get randomizerFoodPickVenueHint =>
+      'მოძებნეთ ის ობიექტი, სადაც მიდიხართ';
+
+  @override
+  String get randomizerRandomizeButton => 'გამაკვირვე';
+
+  @override
+  String get randomizerPromptVenueBase => 'გამაკვირვე კარგი რესტორნით';
+
+  @override
+  String get randomizerPromptCuisineInterests =>
+      'რომელიც ჩემს ჩვეულ გემოვნებას ემთხვევა';
+
+  @override
+  String get randomizerPromptCuisineOther =>
+      'რაც სრულიად განსხვავებულია ჩემი ჩვეული არჩევანისგან';
+
+  @override
+  String randomizerPromptCuisineSelected(String cuisines) {
+    return '$cuisines სამზარეულოთი';
+  }
+
+  @override
+  String randomizerPromptDistricts(String districts) {
+    return '$districts-ში';
+  }
+
+  @override
+  String get randomizerPromptJoinOr => 'ან';
+
+  @override
+  String get randomizerPromptVenueFoodSuffix =>
+      'და მითხარი რა შემიძლია იქ ვჭამო!';
+
+  @override
+  String randomizerPromptFoodAtVenue(String venueTitle) {
+    return 'მივდივარ $venueTitle-ში — გამაკვირვე რამე კარგი საჭმლით იქ!';
+  }
 }

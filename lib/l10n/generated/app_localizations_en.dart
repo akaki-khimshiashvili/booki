@@ -495,4 +495,100 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get feedbackSubmitFailedMessage =>
       'Couldn\'t submit your feedback — please try again';
+
+  @override
+  String get randomizerHomeTitle => 'Feeling lucky?';
+
+  @override
+  String get randomizerHomeSubtitle => 'Ask BookiAI to surprise you';
+
+  @override
+  String get randomizerTooltip => 'Surprise me';
+
+  @override
+  String get randomizerSheetTitle => 'Randomizer';
+
+  @override
+  String get randomizerSheetSubtitle =>
+      'BookiAI picks — tell it what you\'re in the mood for';
+
+  @override
+  String get randomizerVenueModeInfo =>
+      'Leave everything below untouched and BookiAI will surprise you with both the venue and what to eat there — completely at random. Already know where you\'re headed? Switch to the Food tab to randomize just the menu.';
+
+  @override
+  String get randomizerModeVenue => 'Venue';
+
+  @override
+  String get randomizerModeFood => 'Food';
+
+  @override
+  String get randomizerCuisineSectionLabel => 'Cuisine';
+
+  @override
+  String get randomizerCuisineMyInterests => 'My interests';
+
+  @override
+  String get randomizerCuisineOther => 'Something different';
+
+  @override
+  String get randomizerCuisineSelect => 'Choose cuisines';
+
+  @override
+  String get randomizerNoInterestsHint =>
+      'You haven\'t picked any cuisine interests yet, so this matches any cuisine.';
+
+  @override
+  String get randomizerDistrictLabel => 'Location';
+
+  @override
+  String get randomizerAnyDistrict => 'Anywhere';
+
+  @override
+  String get randomizerSearchHint => 'Search venues by name...';
+
+  @override
+  String get randomizerSearchEmptyMessage => 'No venues found';
+
+  @override
+  String get randomizerChangeVenueButton => 'Change';
+
+  @override
+  String get randomizerFoodPickVenueHint =>
+      'Search for the venue you\'re heading to';
+
+  @override
+  String get randomizerRandomizeButton => 'Randomize';
+
+  @override
+  String get randomizerPromptVenueBase => 'Surprise me with a great restaurant';
+
+  @override
+  String get randomizerPromptCuisineInterests => 'that matches my usual taste';
+
+  @override
+  String get randomizerPromptCuisineOther =>
+      'that\'s totally different from what I\'d usually pick';
+
+  @override
+  String randomizerPromptCuisineSelected(String cuisines) {
+    return 'serving $cuisines';
+  }
+
+  @override
+  String randomizerPromptDistricts(String districts) {
+    return 'in $districts';
+  }
+
+  @override
+  String get randomizerPromptJoinOr => 'or';
+
+  @override
+  String get randomizerPromptVenueFoodSuffix =>
+      'Also tell me what I should eat there!';
+
+  @override
+  String randomizerPromptFoodAtVenue(String venueTitle) {
+    return 'I\'m heading to $venueTitle — surprise me with something good to eat there!';
+  }
 }
