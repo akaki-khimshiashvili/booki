@@ -55,6 +55,16 @@ class BookingRepository {
       throw const AppFailure('You must be logged in to book a table');
     }
     final endTime = startTime.add(duration);
+    // startTime is built from wall-clock picks (see booking_window.dart's
+    // bookableTimeSlots / DateTime.now()), i.e. a *local* DateTime.
+    // toIso8601String() on a local DateTime has no 'Z'/offset at all, so
+    // Postgres was reading e.g. "14:30" local as if it were already
+    // "14:30 UTC" -- 4 hours off for anyone not on UTC. .toUtc() first makes
+    // the instant explicit and correct regardless of device timezone; keep
+    // this paired with the .toLocal() in seat_detail_sheet.dart's
+    // formatBookingDateTime, which un-does exactly this on the way back out.
+    final startTimeUtc = startTime.toUtc();
+    final endTimeUtc = endTime.toUtc();
 
     try {
       final overlapping = await _client
@@ -62,8 +72,8 @@ class BookingRepository {
           .select('id')
           .eq('seat_id', seatId)
           .inFilter('status', ['pending', 'confirmed'])
-          .lt('start_time', endTime.toIso8601String())
-          .gt('end_time', startTime.toIso8601String());
+          .lt('start_time', endTimeUtc.toIso8601String())
+          .gt('end_time', startTimeUtc.toIso8601String());
       if ((overlapping as List).isNotEmpty) {
         throw const AppFailure('That seat is already booked around this time');
       }
@@ -75,8 +85,8 @@ class BookingRepository {
             'seat_id': seatId,
             'user_id': userId,
             'party_size': partySize,
-            'start_time': startTime.toIso8601String(),
-            'end_time': endTime.toIso8601String(),
+            'start_time': startTimeUtc.toIso8601String(),
+            'end_time': endTimeUtc.toIso8601String(),
           })
           .select()
           .single();
@@ -110,7 +120,7 @@ class BookingRepository {
             'id, seat_id, venue_id, party_size, start_time, end_time, status, feedback_prompted_at, seats(name), venues(title)',
           )
           .eq('user_id', userId)
-          .gte('start_time', since.toIso8601String())
+          .gte('start_time', since.toUtc().toIso8601String())
           .order('start_time');
       return (data as List)
           .map(

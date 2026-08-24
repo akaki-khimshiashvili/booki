@@ -58,13 +58,20 @@ String seatStatusLabel(AppLocalizations l10n, String status) {
 }
 
 String formatBookingDateTime(AppLocalizations l10n, DateTime dt) {
+  // dt comes straight from Booking.fromJson's DateTime.parse of a
+  // timestamptz column -- a UTC instant. Convert to the device's local time
+  // before reading any field off it (booking_repository.dart's createBooking
+  // is what makes that instant correct in the first place).
+  final local = dt.toLocal();
   final now = DateTime.now();
   final isToday =
-      dt.year == now.year && dt.month == now.month && dt.day == now.day;
-  final hour = dt.hour.toString().padLeft(2, '0');
-  final minute = dt.minute.toString().padLeft(2, '0');
+      local.year == now.year &&
+      local.month == now.month &&
+      local.day == now.day;
+  final hour = local.hour.toString().padLeft(2, '0');
+  final minute = local.minute.toString().padLeft(2, '0');
   final time = '$hour:$minute';
-  return isToday ? l10n.todayAt(time) : '${dt.month}/${dt.day} $time';
+  return isToday ? l10n.todayAt(time) : '${local.month}/${local.day} $time';
 }
 
 /// Same confirm dialog used everywhere a pending request can be withdrawn
