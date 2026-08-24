@@ -477,6 +477,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removeButton => 'Remove';
 
   @override
+  String get clearAllButton => 'Clear all';
+
+  @override
+  String get clearAllBookingsTitle => 'Clear all previous bookings?';
+
+  @override
+  String get clearAllBookingsMessage =>
+      'This removes every previous booking from your list. This can\'t be undone.';
+
+  @override
   String bookingCardSubtitle(String seatName, int partySize) {
     return '$seatName · Party of $partySize';
   }

@@ -215,6 +215,9 @@
   "keepItButton": "Keep it",
   "cancelRequestButton": "Cancel request",
   "removeButton": "Remove",
+  "clearAllButton": "Clear all",
+  "clearAllBookingsTitle": "Clear all previous bookings?",
+  "clearAllBookingsMessage": "This removes every previous booking from your list. This can't be undone.",
   "bookingCardSubtitle": "{seatName} · Party of {partySize}",
   "@bookingCardSubtitle": {
     "placeholders": {

@@ -944,6 +944,24 @@ abstract class AppLocalizations {
   /// **'Remove'**
   String get removeButton;
 
+  /// No description provided for @clearAllButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get clearAllButton;
+
+  /// No description provided for @clearAllBookingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all previous bookings?'**
+  String get clearAllBookingsTitle;
+
+  /// No description provided for @clearAllBookingsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes every previous booking from your list. This can\'t be undone.'**
+  String get clearAllBookingsMessage;
+
   /// No description provided for @bookingCardSubtitle.
   ///
   /// In en, this message translates to:

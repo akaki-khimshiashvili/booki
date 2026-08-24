@@ -480,6 +480,16 @@ class AppLocalizationsKa extends AppLocalizations {
   String get removeButton => 'წაშლა';
 
   @override
+  String get clearAllButton => 'ყველას წაშლა';
+
+  @override
+  String get clearAllBookingsTitle => 'წავშალო ყველა წინა ჯავშანი?';
+
+  @override
+  String get clearAllBookingsMessage =>
+      'ეს წაშლის ყველა წინა ჯავშანს თქვენი სიიდან — ეს ქმედება შეუქცევადია.';
+
+  @override
   String bookingCardSubtitle(String seatName, int partySize) {
     return '$seatName · $partySize კაცი';
   }

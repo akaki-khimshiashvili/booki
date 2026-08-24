@@ -109,6 +109,12 @@ class BookingRepository {
   /// last 30 days so that list can't grow unbounded), with venue/seat names
   /// joined in for display. `.stream()` can't express that join, so this is
   /// a plain fetch — see [watchMyBookings] for the live version.
+  ///
+  /// The venue's cover photo isn't a column on `venues` itself — it lives
+  /// in `media` (one row per photo, flagged `is_cover`) — so it can't be
+  /// embedded in the same PostgREST select and is fetched as a second
+  /// batched query instead, same pattern as
+  /// ChatRepository.fetchVenuesByIds.
   Future<List<BookingWithDetails>> fetchMyBookings() async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return [];
@@ -122,11 +128,29 @@ class BookingRepository {
           .eq('user_id', userId)
           .gte('start_time', since.toUtc().toIso8601String())
           .order('start_time');
-      return (data as List)
-          .map(
-            (row) => BookingWithDetails.fromJson(row as Map<String, dynamic>),
-          )
-          .toList();
+      final rows = (data as List).cast<Map<String, dynamic>>();
+
+      final venueIds = rows.map((r) => r['venue_id'] as String).toSet().toList();
+      final coverPathByVenueId = <String, String?>{};
+      if (venueIds.isNotEmpty) {
+        final mediaData = await _client
+            .from('media')
+            .select('venue_id, storage_path')
+            .inFilter('venue_id', venueIds)
+            .eq('is_cover', true);
+        for (final m in (mediaData as List).cast<Map<String, dynamic>>()) {
+          coverPathByVenueId[m['venue_id'] as String] =
+              m['storage_path'] as String?;
+        }
+      }
+
+      return rows.map((row) {
+        final venue = row['venues'] as Map<String, dynamic>?;
+        if (venue != null) {
+          venue['cover_image_path'] = coverPathByVenueId[row['venue_id']];
+        }
+        return BookingWithDetails.fromJson(row);
+      }).toList();
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }
@@ -179,6 +203,20 @@ class BookingRepository {
   Future<void> deleteBooking(String bookingId) async {
     try {
       await _client.from('bookings').delete().eq('id', bookingId);
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  /// Bulk version of [deleteBooking] for "clear all" on the past-bookings
+  /// list — one round trip instead of one delete per row. Same RLS
+  /// constraint applies per-row, so anything not eligible (e.g. a still
+  /// -active booking that slipped in) is silently skipped rather than
+  /// failing the whole batch.
+  Future<void> deleteBookings(List<String> bookingIds) async {
+    if (bookingIds.isEmpty) return;
+    try {
+      await _client.from('bookings').delete().inFilter('id', bookingIds);
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }

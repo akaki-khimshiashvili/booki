@@ -1,4 +1,6 @@
 // lib/features/booking/data/booking_model.dart
+import '../../../core/config/supabase_config.dart';
+
 class Booking {
   final String id;
   final String seatId;
@@ -74,11 +76,13 @@ class BookingWithDetails {
   final Booking booking;
   final String venueTitle;
   final String seatName;
+  final String? venueCoverImagePath;
 
   const BookingWithDetails({
     required this.booking,
     required this.venueTitle,
     required this.seatName,
+    this.venueCoverImagePath,
   });
 
   factory BookingWithDetails.fromJson(Map<String, dynamic> json) {
@@ -88,6 +92,18 @@ class BookingWithDetails {
       booking: Booking.fromJson(json),
       venueTitle: venue?['title'] as String? ?? 'Venue',
       seatName: seat?['name'] as String? ?? 'Seat',
+      venueCoverImagePath: venue?['cover_image_path'] as String?,
     );
+  }
+
+  /// Same public-URL derivation as [Venue.coverImageUrl] — the venue's
+  /// photo, so a booking reads as "who/where it's with" rather than a
+  /// generic seat icon.
+  String? get venueCoverImageUrl {
+    final path = venueCoverImagePath;
+    if (path == null) return null;
+    return SupabaseConfig.client.storage
+        .from('venue-media')
+        .getPublicUrl(path);
   }
 }

@@ -108,19 +108,14 @@ class _CardContent extends StatelessWidget {
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(Icons.event_seat_outlined, color: statusColor),
+              _VenueThumbnail(
+                imageUrl: booking.venueCoverImageUrl,
+                statusColor: statusColor,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,11 +124,9 @@ class _CardContent extends StatelessWidget {
                       booking.venueTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
                       l10n.bookingCardSubtitle(
                         booking.seatName,
@@ -171,6 +164,41 @@ class _CardContent extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Leading visual for a booking row — the venue's own cover photo where
+/// there is one, so a booking reads as "which restaurant" at a glance;
+/// falls back to the plain seat icon in the status color when the venue
+/// has no photo on file.
+class _VenueThumbnail extends StatelessWidget {
+  final String? imageUrl;
+  final Color statusColor;
+
+  const _VenueThumbnail({required this.imageUrl, required this.statusColor});
+
+  static const double size = 68;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = imageUrl;
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: statusColor.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: url != null
+          ? Image.network(
+              url,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) =>
+                  Icon(Icons.event_seat_outlined, color: statusColor, size: 28),
+            )
+          : Icon(Icons.event_seat_outlined, color: statusColor, size: 28),
     );
   }
 }

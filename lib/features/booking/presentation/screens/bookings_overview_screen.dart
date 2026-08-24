@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/app_bottom_nav.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../data/booking_model.dart';
 import '../providers/booking_provider.dart';
 import '../widgets/booking_card.dart';
 
@@ -12,11 +13,51 @@ import '../widgets/booking_card.dart';
 /// still pending (not yet confirmed, not yet resolved) counts as
 /// "currently booked" too, so a booking is never just missing from both
 /// sections while it's in that in-between state.
-class BookingsOverviewScreen extends ConsumerWidget {
+class BookingsOverviewScreen extends ConsumerStatefulWidget {
   const BookingsOverviewScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BookingsOverviewScreen> createState() =>
+      _BookingsOverviewScreenState();
+}
+
+class _BookingsOverviewScreenState
+    extends ConsumerState<BookingsOverviewScreen> {
+  bool _clearing = false;
+
+  Future<void> _clearAll(List<BookingWithDetails> past) async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.clearAllBookingsTitle),
+        content: Text(l10n.clearAllBookingsMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.keepItButton),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.clearAllButton),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _clearing = true);
+    try {
+      await ref
+          .read(bookingRepositoryProvider)
+          .deleteBookings(past.map((b) => b.booking.id).toList());
+    } finally {
+      if (mounted) setState(() => _clearing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final bookingsAsync = ref.watch(myBookingsProvider);
 
@@ -58,9 +99,24 @@ class BookingsOverviewScreen extends ConsumerWidget {
                     const SizedBox(height: 10),
                   ],
                 const SizedBox(height: 28),
-                Text(
-                  l10n.pastBookingsSectionTitle,
-                  style: Theme.of(context).textTheme.titleMedium,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      l10n.pastBookingsSectionTitle,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    if (past.isNotEmpty)
+                      TextButton(
+                        onPressed: _clearing ? null : () => _clearAll(past),
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 0),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text(l10n.clearAllButton),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 10),
                 if (past.isEmpty)

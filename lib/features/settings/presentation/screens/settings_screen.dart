@@ -32,7 +32,7 @@ class SettingsScreen extends ConsumerWidget {
         padding: EdgeInsets.only(bottom: AppBottomNav.reservedHeight(context)),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Text(
               'Account',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -44,10 +44,7 @@ class SettingsScreen extends ConsumerWidget {
             data: (profile) => Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

@@ -120,50 +120,52 @@ class CategoryHomeScreen extends ConsumerWidget {
     final interests = profileAsync.valueOrNull?.cuisineInterests ?? const [];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Booki')),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(venuesProvider);
-          ref.invalidate(userProfileProvider);
-        },
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            16 + AppBottomNav.reservedHeight(context),
-          ),
-          children: [
-            venuesAsync.when(
-              data: (venues) => _DiscoveryBento(
-                venues: venues,
-                interests: interests,
-                onOpenAiChat: openAiChat,
-                onOpenVenue: openVenue,
-                onOpenCategory: openCategory,
-                onEditInterests: () => openInterestPicker(interests),
-                onOpenRandomizer: openRandomizer,
-                aiPlaceholder: l10n.aiHomeInputPlaceholder,
-              ),
-              loading: () => _DiscoveryBentoSkeleton(
-                onOpenAiChat: openAiChat,
-                onOpenCategory: openCategory,
-                onOpenRandomizer: openRandomizer,
-                aiPlaceholder: l10n.aiHomeInputPlaceholder,
-              ),
-              error: (_, _) => _DiscoveryBento(
-                venues: const [],
-                interests: interests,
-                onOpenAiChat: openAiChat,
-                onOpenVenue: openVenue,
-                onOpenCategory: openCategory,
-                onEditInterests: () => openInterestPicker(interests),
-                onOpenRandomizer: openRandomizer,
-                aiPlaceholder: l10n.aiHomeInputPlaceholder,
-              ),
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(venuesProvider);
+            ref.invalidate(userProfileProvider);
+          },
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + AppBottomNav.reservedHeight(context),
             ),
-            const BookingFeedbackListener(),
-          ],
+            children: [
+              venuesAsync.when(
+                data: (venues) => _DiscoveryBento(
+                  venues: venues,
+                  interests: interests,
+                  onOpenAiChat: openAiChat,
+                  onOpenVenue: openVenue,
+                  onOpenCategory: openCategory,
+                  onEditInterests: () => openInterestPicker(interests),
+                  onOpenRandomizer: openRandomizer,
+                  aiPlaceholder: l10n.aiHomeInputPlaceholder,
+                ),
+                loading: () => _DiscoveryBentoSkeleton(
+                  onOpenAiChat: openAiChat,
+                  onOpenCategory: openCategory,
+                  onOpenRandomizer: openRandomizer,
+                  aiPlaceholder: l10n.aiHomeInputPlaceholder,
+                ),
+                error: (_, _) => _DiscoveryBento(
+                  venues: const [],
+                  interests: interests,
+                  onOpenAiChat: openAiChat,
+                  onOpenVenue: openVenue,
+                  onOpenCategory: openCategory,
+                  onEditInterests: () => openInterestPicker(interests),
+                  onOpenRandomizer: openRandomizer,
+                  aiPlaceholder: l10n.aiHomeInputPlaceholder,
+                ),
+              ),
+              const BookingFeedbackListener(),
+            ],
+          ),
         ),
       ),
     );
@@ -235,7 +237,7 @@ class _DiscoveryBento extends StatelessWidget {
             onOpenCategory: onOpenCategory,
           ),
           const SizedBox(height: 12),
-          _RandomizerWidgetCard(onTap: onOpenRandomizer),
+          _RandomizerCard(onTap: onOpenRandomizer),
           if (rest.isNotEmpty) ...[
             const SizedBox(height: 12),
             _VenueRow(venues: rest.take(2).toList(), onOpenVenue: onOpenVenue),
@@ -287,7 +289,7 @@ class _DiscoveryBento extends StatelessWidget {
           onOpenCategory: onOpenCategory,
         ),
         const SizedBox(height: 12),
-        _RandomizerWidgetCard(onTap: onOpenRandomizer),
+        _RandomizerCard(onTap: onOpenRandomizer),
         if (moreMatching.isNotEmpty) ...[
           const SizedBox(height: 12),
           _VenueRow(venues: moreMatching, onOpenVenue: onOpenVenue),
@@ -387,6 +389,131 @@ class _VenueRow extends StatelessWidget {
   }
 }
 
+/// Flat, single-tone fill shared by every icon-led (no-photo) tile on
+/// Home — one quiet accent tint blended into the card surface, plus a
+/// hairline neutral border for edge definition. No gradient, no shadow:
+/// the surface stays flat like every other card in the app
+/// ([ThemeData.cardTheme] uses elevation 0 too) and the accent only ever
+/// shows up once, on the icon.
+BoxDecoration _tileDecoration(
+  ColorScheme colorScheme,
+  Color accent, {
+  double radius = 18,
+}) {
+  return BoxDecoration(
+    color: Color.alphaBlend(
+      accent.withValues(alpha: 0.06),
+      colorScheme.surfaceContainerHigh,
+    ),
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(color: colorScheme.outline.withValues(alpha: 0.12)),
+  );
+}
+
+/// Icon container shared by every tile in this file — a flat single-tone
+/// fill, nothing else competing with the icon itself.
+class _IconBadge extends StatelessWidget {
+  final IconData icon;
+  final Color accent;
+
+  static const double size = 44;
+  static const double iconSize = 22;
+
+  const _IconBadge({required this.icon, required this.accent});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Icon(icon, color: accent, size: iconSize),
+    );
+  }
+}
+
+/// Full-width action row shared by [_InterestPromptCard] and
+/// [_RandomizerCard]: icon, a title that says exactly what the card does,
+/// a one-line description, trailing chevron. Title carries the hierarchy
+/// on its own — no eyebrow label, no badge, nothing else fighting for the
+/// eye — set in the app's own display serif ([AppTheme]'s Calistoga) so it
+/// reads as considered typography rather than a bolded system-font label.
+class _ActionCard extends StatelessWidget {
+  final IconData icon;
+  final Color accent;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _ActionCard({
+    required this.icon,
+    required this.accent,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Container(
+      decoration: _tileDecoration(colorScheme, accent),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                _IconBadge(icon: icon, accent: accent),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right,
+                  color: colorScheme.onSurfaceVariant,
+                  size: 20,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Nudges diners who skipped onboarding (or haven't picked yet) to set
 /// their taste, without blocking anything — home still works fine without
 /// it, this is just an invitation.
@@ -397,64 +524,15 @@ class _InterestPromptCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
 
-    return Material(
-      color: colorScheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: colorScheme.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  Icons.restaurant_menu,
-                  color: colorScheme.primary,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.homePickInterestsPrompt,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.homePickInterestsSubtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                Icons.chevron_right,
-                color: colorScheme.onSurfaceVariant,
-                size: 20,
-              ),
-            ],
-          ),
-        ),
-      ),
+    return _ActionCard(
+      icon: Icons.restaurant_menu,
+      accent: colorScheme.primary,
+      title: l10n.homePickInterestsPrompt,
+      subtitle: l10n.homePickInterestsSubtitle,
+      onTap: onTap,
     );
   }
 }
@@ -462,69 +540,22 @@ class _InterestPromptCard extends StatelessWidget {
 /// "Feeling lucky?" entry point — opens the randomizer popup, which can
 /// either roll the dice for a random venue (optionally scoped to a cuisine
 /// or neighborhood) or fall back to a plain name search.
-class _RandomizerWidgetCard extends StatelessWidget {
+class _RandomizerCard extends StatelessWidget {
   final VoidCallback onTap;
 
-  const _RandomizerWidgetCard({required this.onTap});
+  const _RandomizerCard({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
 
-    return Material(
-      color: colorScheme.primary.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: colorScheme.primary.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                alignment: Alignment.center,
-                child: Icon(Icons.casino_outlined, color: colorScheme.primary),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.randomizerHomeTitle,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurface,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.randomizerHomeSubtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                Icons.chevron_right,
-                color: colorScheme.onSurfaceVariant,
-                size: 20,
-              ),
-            ],
-          ),
-        ),
-      ),
+    return _ActionCard(
+      icon: Icons.question_mark_rounded,
+      accent: colorScheme.primary,
+      title: l10n.randomizerHomeTitle,
+      subtitle: l10n.randomizerHomeSubtitle,
+      onTap: onTap,
     );
   }
 }
@@ -569,7 +600,7 @@ class _DiscoveryBentoSkeleton extends StatelessWidget {
           onOpenCategory: onOpenCategory,
         ),
         const SizedBox(height: 12),
-        _RandomizerWidgetCard(onTap: onOpenRandomizer),
+        _RandomizerCard(onTap: onOpenRandomizer),
       ],
     );
   }
@@ -752,43 +783,70 @@ class _SmallVenueTile extends StatelessWidget {
   }
 }
 
-/// BookiAI entry tile — square-ish, icon-led, tap opens the BookiAi tab.
-class _AiPromptTile extends StatelessWidget {
-  final String placeholder;
+/// Half-width square tile shared by [_AiPromptTile] and [_CategoryTile] —
+/// icon up top, title + one-line description anchored to the bottom. The
+/// title is set as-is, no all-caps label above it: what the card is called
+/// *is* the headline, nothing stands between the eye and it.
+class _SquareActionTile extends StatelessWidget {
+  final IconData icon;
+  final Color accent;
+  final String title;
+  final String caption;
   final VoidCallback onTap;
 
-  const _AiPromptTile({required this.placeholder, required this.onTap});
+  const _SquareActionTile({
+    required this.icon,
+    required this.accent,
+    required this.title,
+    required this.caption,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Material(
-      color: colorScheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(18),
+    return Container(
+      decoration: _tileDecoration(colorScheme, accent),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Icon(Icons.auto_awesome, color: colorScheme.primary, size: 26),
-                Text(
-                  placeholder,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurface,
-                    fontWeight: FontWeight.w600,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _IconBadge(icon: icon, accent: accent),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        caption,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -797,8 +855,32 @@ class _AiPromptTile extends StatelessWidget {
   }
 }
 
+/// BookiAI entry tile — square-ish, icon-led, tap opens the BookiAi tab.
+/// Titled plainly "BookiAI" so the card names itself instead of leaning on
+/// the dynamic placeholder text alone to carry that meaning.
+class _AiPromptTile extends StatelessWidget {
+  final String placeholder;
+  final VoidCallback onTap;
+
+  const _AiPromptTile({required this.placeholder, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return _SquareActionTile(
+      icon: Icons.auto_awesome,
+      accent: colorScheme.primary,
+      title: 'BookiAI',
+      caption: placeholder,
+      onTap: onTap,
+    );
+  }
+}
+
 /// Category browse tile — same footprint as the AI tile so the two sit
-/// evenly side by side.
+/// evenly side by side. Shows the category's own subtitle underneath —
+/// data the model already carries but the tile never surfaced before.
 class _CategoryTile extends StatelessWidget {
   final CategoryDefinition category;
   final VoidCallback onTap;
@@ -807,38 +889,12 @@ class _CategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Material(
-      color: category.accentColor.withValues(alpha: 0.15),
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Icon(category.icon, color: category.accentColor, size: 26),
-                Text(
-                  category.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return _SquareActionTile(
+      icon: category.icon,
+      accent: category.accentColor,
+      title: category.title,
+      caption: category.subtitle,
+      onTap: onTap,
     );
   }
 }
