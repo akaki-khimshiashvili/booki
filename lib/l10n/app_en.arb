@@ -30,6 +30,7 @@
   "favoritesTitle": "Favorites",
   "favoritesEmptyTitle": "No favorites yet",
   "favoritesEmptyMessage": "Save venues you love and they'll show up here.",
+  "favoritesCardClosedLabel": "Currently closed",
   "bookingsPageTitle": "Bookings",
   "currentBookingsSectionTitle": "Currently booked",
   "noCurrentBookingMessage": "No active reservation right now.",

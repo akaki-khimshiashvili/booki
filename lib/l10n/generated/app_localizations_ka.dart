@@ -92,6 +92,9 @@ class AppLocalizationsKa extends AppLocalizations {
       'შეინახეთ თქვენთვის სასურველი ადგილები და აქ გამოჩნდება.';
 
   @override
+  String get favoritesCardClosedLabel => 'ამჟამად დახურულია';
+
+  @override
   String get bookingsPageTitle => 'ჯავშნები';
 
   @override

@@ -248,6 +248,12 @@ abstract class AppLocalizations {
   /// **'Save venues you love and they\'ll show up here.'**
   String get favoritesEmptyMessage;
 
+  /// No description provided for @favoritesCardClosedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Currently closed'**
+  String get favoritesCardClosedLabel;
+
   /// No description provided for @bookingsPageTitle.
   ///
   /// In en, this message translates to:

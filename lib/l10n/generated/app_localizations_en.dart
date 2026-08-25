@@ -92,6 +92,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Save venues you love and they\'ll show up here.';
 
   @override
+  String get favoritesCardClosedLabel => 'Currently closed';
+
+  @override
   String get bookingsPageTitle => 'Bookings';
 
   @override

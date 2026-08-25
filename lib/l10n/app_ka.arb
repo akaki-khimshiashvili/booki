@@ -25,6 +25,7 @@
   "favoritesTitle": "საყვარლები",
   "favoritesEmptyTitle": "ჯერ არაფერია შენახული",
   "favoritesEmptyMessage": "შეინახეთ თქვენთვის სასურველი ადგილები და აქ გამოჩნდება.",
+  "favoritesCardClosedLabel": "ამჟამად დახურულია",
   "bookingsPageTitle": "ჯავშნები",
   "currentBookingsSectionTitle": "ამჟამად დაჯავშნილი",
   "noCurrentBookingMessage": "ამჟამად აქტიური ჯავშანი არ გაქვთ.",
