@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/venue_filter_provider.dart';
+import '../../../../core/widgets/filter_chips.dart';
 
 class GamingHubFilterSheet extends ConsumerWidget {
   final String categoryKey;
@@ -65,23 +66,24 @@ class GamingHubFilterSheet extends ConsumerWidget {
 
               const SizedBox(height: 16),
               Text('District', style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  ChoiceChip(
-                    label: const Text('All'),
-                    selected: filters.selectedDistrictId == null,
-                    onSelected: (_) => controller.setDistrict(null),
+                  FilterOptionChip(
+                    label: 'All',
+                    selected: filters.selectedDistrictIds.isEmpty,
+                    onTap: controller.clearDistricts,
                   ),
                   ...districts.map((d) {
-                    final selected = filters.selectedDistrictId == d.id;
-                    return ChoiceChip(
-                      label: Text(d.name),
+                    final selected = filters.selectedDistrictIds.contains(
+                      d.id,
+                    );
+                    return FilterOptionChip(
+                      label: d.name,
                       selected: selected,
-                      onSelected: (_) =>
-                          controller.setDistrict(selected ? null : d.id),
+                      onTap: () => controller.toggleDistrict(d.id),
                     );
                   }),
                 ],

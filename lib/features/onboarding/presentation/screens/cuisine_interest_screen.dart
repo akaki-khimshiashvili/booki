@@ -1,40 +1,11 @@
 // lib/features/onboarding/presentation/screens/cuisine_interest_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/utils/cuisine_visuals.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../settings/presentation/providers/profile_provider.dart';
 import '../../../venues/presentation/providers/filter_options_provider.dart';
-
-/// Maps a cuisine name (public.cuisines.name) to an icon and a soft badge
-/// tint — purely decorative, keeps the picker feeling playful without
-/// resorting to emoji-as-icons.
-class _CuisineVisual {
-  final IconData icon;
-  final Color tint;
-  const _CuisineVisual(this.icon, this.tint);
-}
-
-const _cuisineVisuals = <String, _CuisineVisual>{
-  'asian': _CuisineVisual(Icons.ramen_dining, Color(0xFFE07A5F)),
-  'bakery_desserts': _CuisineVisual(Icons.bakery_dining, Color(0xFFD88AA8)),
-  'bbq': _CuisineVisual(Icons.outdoor_grill, Color(0xFFB3541E)),
-  'burgers': _CuisineVisual(Icons.lunch_dining, Color(0xFFC97A3D)),
-  'fast_food': _CuisineVisual(Icons.fastfood, Color(0xFFD9A441)),
-  'fusion': _CuisineVisual(Icons.soup_kitchen, Color(0xFF7C9885)),
-  'georgian': _CuisineVisual(Icons.local_dining, Color(0xFFA9542F)),
-  'georgian_khachapuri': _CuisineVisual(Icons.egg_alt, Color(0xFFE0A94A)),
-  'italian': _CuisineVisual(Icons.dinner_dining, Color(0xFF7A9E7E)),
-  'mediterranean': _CuisineVisual(Icons.tapas, Color(0xFF5B8A9A)),
-  'pizza': _CuisineVisual(Icons.local_pizza, Color(0xFFCB5A45)),
-  'seafood': _CuisineVisual(Icons.set_meal, Color(0xFF4E8CA6)),
-  'sushi': _CuisineVisual(Icons.rice_bowl, Color(0xFF6B7FA3)),
-  'vegan': _CuisineVisual(Icons.eco, Color(0xFF6F9B57)),
-};
-
-_CuisineVisual _visualFor(String cuisine) =>
-    _cuisineVisuals[cuisine] ??
-    const _CuisineVisual(Icons.restaurant, Color(0xFF9A9A9A));
 
 /// First-login cuisine-interest picker, also reused as the "edit your
 /// taste" screen from Home/Settings.
@@ -329,7 +300,7 @@ class _CuisineTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final visual = _visualFor(cuisine);
+    final visual = cuisineVisualFor(cuisine);
 
     return GestureDetector(
       onTap: onTap,

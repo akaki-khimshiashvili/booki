@@ -21,7 +21,6 @@ const _cuisines = <String>[
   'fast_food',
   'fusion',
   'georgian',
-  'georgian_khachapuri',
   'italian',
   'mediterranean',
   'pizza',

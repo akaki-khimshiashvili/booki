@@ -4,13 +4,32 @@ import '../../data/venue_model.dart';
 import 'venue_provider.dart';
 import 'package:flutter/material.dart';
 
-enum VenueSortOption { recommended, ratingHighToLow, ratingLowToHigh }
+enum VenueSortOption {
+  recommended,
+  ratingHighToLow,
+  priceLowToHigh,
+  priceHighToLow,
+}
+
+// Ordinal used to sort by price tier — nulls (no tier set) always sort
+// last, in either direction, rather than clumping at the front on a
+// low-to-high sort.
+const _priceTierOrder = {'budget': 1, 'moderate': 2, 'upscale': 3, 'luxury': 4};
+
+int _comparePriceTier(String? a, String? b, {required bool ascending}) {
+  final orderA = _priceTierOrder[a];
+  final orderB = _priceTierOrder[b];
+  if (orderA == null && orderB == null) return 0;
+  if (orderA == null) return 1;
+  if (orderB == null) return -1;
+  return ascending ? orderA.compareTo(orderB) : orderB.compareTo(orderA);
+}
 
 class VenueFilters {
   final String searchQuery;
   final Set<String> selectedCuisines;
   final Set<String> selectedPriceTiers;
-  final String? selectedDistrictId;
+  final Set<String> selectedDistrictIds;
   final RangeValues? hourlyRateRange;
   final VenueSortOption sortOption;
 
@@ -18,7 +37,7 @@ class VenueFilters {
     this.searchQuery = '',
     this.selectedCuisines = const {},
     this.selectedPriceTiers = const {},
-    this.selectedDistrictId,
+    this.selectedDistrictIds = const {},
     this.hourlyRateRange,
     this.sortOption = VenueSortOption.recommended,
   });
@@ -27,8 +46,7 @@ class VenueFilters {
     String? searchQuery,
     Set<String>? selectedCuisines,
     Set<String>? selectedPriceTiers,
-    String? selectedDistrictId,
-    bool clearDistrict = false,
+    Set<String>? selectedDistrictIds,
     RangeValues? hourlyRateRange,
     bool clearHourlyRate = false,
     VenueSortOption? sortOption,
@@ -37,9 +55,7 @@ class VenueFilters {
       searchQuery: searchQuery ?? this.searchQuery,
       selectedCuisines: selectedCuisines ?? this.selectedCuisines,
       selectedPriceTiers: selectedPriceTiers ?? this.selectedPriceTiers,
-      selectedDistrictId: clearDistrict
-          ? null
-          : (selectedDistrictId ?? this.selectedDistrictId),
+      selectedDistrictIds: selectedDistrictIds ?? this.selectedDistrictIds,
       hourlyRateRange: clearHourlyRate
           ? null
           : (hourlyRateRange ?? this.hourlyRateRange),
@@ -51,7 +67,7 @@ class VenueFilters {
       searchQuery.isNotEmpty ||
       selectedCuisines.isNotEmpty ||
       selectedPriceTiers.isNotEmpty ||
-      selectedDistrictId != null ||
+      selectedDistrictIds.isNotEmpty ||
       hourlyRateRange != null ||
       sortOption != VenueSortOption.recommended;
 
@@ -59,7 +75,7 @@ class VenueFilters {
       (searchQuery.isNotEmpty ? 1 : 0) +
       (selectedCuisines.isNotEmpty ? 1 : 0) +
       (selectedPriceTiers.isNotEmpty ? 1 : 0) +
-      (selectedDistrictId != null ? 1 : 0) +
+      (selectedDistrictIds.isNotEmpty ? 1 : 0) +
       (hourlyRateRange != null ? 1 : 0) +
       (sortOption != VenueSortOption.recommended ? 1 : 0);
 }
@@ -92,11 +108,16 @@ class VenueFilterController extends StateNotifier<VenueFilters> {
     state = state.copyWith(selectedPriceTiers: updated);
   }
 
-  void setDistrict(String? districtId) {
-    state = districtId == null
-        ? state.copyWith(clearDistrict: true)
-        : state.copyWith(selectedDistrictId: districtId);
+  void toggleDistrict(String districtId) {
+    final updated = Set<String>.from(state.selectedDistrictIds);
+    updated.contains(districtId)
+        ? updated.remove(districtId)
+        : updated.add(districtId);
+    state = state.copyWith(selectedDistrictIds: updated);
   }
+
+  void clearDistricts() =>
+      state = state.copyWith(selectedDistrictIds: const {});
 
   void setHourlyRateRange(RangeValues? range) {
     state = range == null
@@ -172,9 +193,13 @@ final filteredVenuesProvider = Provider.family
               .toList();
         }
 
-        if (filters.selectedDistrictId != null) {
+        if (filters.selectedDistrictIds.isNotEmpty) {
           result = result
-              .where((v) => v.districtId == filters.selectedDistrictId)
+              .where(
+                (v) =>
+                    v.districtId != null &&
+                    filters.selectedDistrictIds.contains(v.districtId),
+              )
               .toList();
         }
 
@@ -186,20 +211,37 @@ final filteredVenuesProvider = Provider.family
           }).toList();
         }
 
-        switch (filters.sortOption) {
-          case VenueSortOption.ratingHighToLow:
-            result.sort((a, b) => b.ratingAvg.compareTo(a.ratingAvg));
-            break;
-          case VenueSortOption.ratingLowToHigh:
-            result.sort((a, b) => a.ratingAvg.compareTo(b.ratingAvg));
-            break;
-          case VenueSortOption.recommended:
-            break;
+        // One comparator, not two separate sort passes — List.sort() isn't
+        // guaranteed stable in Dart, so a second unconditional sort (open
+        // venues first) run after the rating/price sort would silently
+        // scramble whatever order that first sort had just produced
+        // within each open/closed group. Folding "open before closed"
+        // into the same comparator as a primary key, with the chosen sort
+        // option as the tiebreaker, keeps both intact at once.
+        int sortByOption(Venue a, Venue b) {
+          switch (filters.sortOption) {
+            case VenueSortOption.ratingHighToLow:
+              return b.ratingAvg.compareTo(a.ratingAvg);
+            case VenueSortOption.priceLowToHigh:
+              return _comparePriceTier(
+                a.priceTier,
+                b.priceTier,
+                ascending: true,
+              );
+            case VenueSortOption.priceHighToLow:
+              return _comparePriceTier(
+                a.priceTier,
+                b.priceTier,
+                ascending: false,
+              );
+            case VenueSortOption.recommended:
+              return 0;
+          }
         }
 
         result.sort((a, b) {
-          if (a.isOpen == b.isOpen) return 0;
-          return a.isOpen ? -1 : 1;
+          if (a.isOpen != b.isOpen) return a.isOpen ? -1 : 1;
+          return sortByOption(a, b);
         });
         return result;
       });

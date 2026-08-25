@@ -7,12 +7,24 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../booking/presentation/screens/booking_screen.dart';
 import '../../../venues/data/venue_model.dart';
 
-const _priceTierLabels = {
-  'budget': '\$',
-  'moderate': '\$\$',
-  'upscale': '\$\$\$',
-  'luxury': '\$\$\$\$',
-};
+// Price tier as an ordinal 1-4 (rather than a rendered "$$$" string) so it
+// can drive a level indicator instead of stacked glyphs.
+const _priceTierLevels = {'budget': 1, 'moderate': 2, 'upscale': 3, 'luxury': 4};
+
+// Desaturates the cover photo for closed venues — matches the treatment on
+// the main VenueCard so "closed" reads the same editorial way everywhere.
+const _identityMatrix = <double>[
+  1, 0, 0, 0, 0, //
+  0, 1, 0, 0, 0, //
+  0, 0, 1, 0, 0, //
+  0, 0, 0, 1, 0, //
+];
+const _greyscaleMatrix = <double>[
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0, 0, 0, 1, 0, //
+];
 
 /// Favorites-specific venue card: the cover photo sits in a single themed
 /// box with a "Book a table" action fused to the bottom of it, so saving a
@@ -53,34 +65,41 @@ class FavoriteVenueCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    // Cover photo
-                    venue.coverImageUrl != null
-                        ? Image.network(
-                            venue.coverImageUrl!,
-                            fit: BoxFit.cover,
-                            loadingBuilder: (context, child, progress) {
-                              if (progress == null) return child;
-                              return Container(
-                                color: colorScheme.surfaceContainerHigh,
-                              );
-                            },
-                            errorBuilder: (context, error, stackTrace) =>
-                                Container(
+                    // Cover photo — desaturated when the venue is closed
+                    ColorFiltered(
+                      colorFilter: ColorFilter.matrix(
+                        isOpen ? _identityMatrix : _greyscaleMatrix,
+                      ),
+                      child:
+                          venue.coverImageUrl != null
+                              ? Image.network(
+                                  venue.coverImageUrl!,
+                                  fit: BoxFit.cover,
+                                  loadingBuilder: (context, child, progress) {
+                                    if (progress == null) return child;
+                                    return Container(
+                                      color: colorScheme.surfaceContainerHigh,
+                                    );
+                                  },
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      Container(
+                                        color:
+                                            colorScheme.surfaceContainerHigh,
+                                        child: Icon(
+                                          Icons.image_not_supported_outlined,
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                )
+                              : Container(
                                   color: colorScheme.surfaceContainerHigh,
                                   child: Icon(
-                                    Icons.image_not_supported_outlined,
+                                    Icons.storefront_outlined,
+                                    size: 40,
                                     color: colorScheme.onSurfaceVariant,
                                   ),
                                 ),
-                          )
-                        : Container(
-                            color: colorScheme.surfaceContainerHigh,
-                            child: Icon(
-                              Icons.storefront_outlined,
-                              size: 40,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
+                    ),
 
                     // Gradient scrim for text legibility
                     DecoratedBox(
@@ -97,11 +116,12 @@ class FavoriteVenueCard extends StatelessWidget {
                       ),
                     ),
 
-                    // Dim closed venues so open ones read as primary
+                    // Light, even dim over the desaturated photo when closed
+                    // — reads as "unavailable", not a blackout.
                     if (!isOpen)
                       Positioned.fill(
                         child: Container(
-                          color: Colors.black.withValues(alpha: 0.45),
+                          color: Colors.black.withValues(alpha: 0.3),
                         ),
                       ),
 
@@ -110,8 +130,8 @@ class FavoriteVenueCard extends StatelessWidget {
                       Positioned(
                         top: 12,
                         right: 12,
-                        child: _Pill(
-                          label: _priceTierLabels[venue.priceTier] ?? '',
+                        child: _PriceBadge(
+                          level: _priceTierLevels[venue.priceTier] ?? 1,
                         ),
                       ),
 
@@ -270,26 +290,54 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
-  final String label;
+// Price tier as a single "$" glyph plus 4 equal-size dots (filled up to the
+// tier), in place of a repeated "$$$$" string. Ascending bars were tried
+// first and read as a wifi/signal-strength icon — uniform dots read as a
+// level scale instead, matching VenueCard's treatment so the same tier
+// reads identically everywhere it's shown.
+class _PriceBadge extends StatelessWidget {
+  final int level; // 1-4
 
-  const _Pill({required this.label});
+  const _PriceBadge({required this.level});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            '\$',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              height: 1,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Row(
+            children: List.generate(4, (i) {
+              final filled = i < level;
+              return Container(
+                margin: EdgeInsets.only(left: i == 0 ? 0 : 3),
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: filled
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.3),
+                  shape: BoxShape.circle,
+                ),
+              );
+            }),
+          ),
+        ],
       ),
     );
   }

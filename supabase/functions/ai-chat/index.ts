@@ -144,7 +144,7 @@ async function extractFilters(
         {
           role: "system",
           content: `Extract structured filters from the user's venue search request. Respond ONLY with valid JSON, no other text, in this exact shape:
-{"cuisine": "<one of: asian, bakery_desserts, bbq, burgers, fast_food, fusion, georgian, georgian_khachapuri, italian, mediterranean, pizza, seafood, sushi, vegan, or null>", "district": "<district name mentioned, or null>"}
+{"cuisine": "<one of: asian, bakery_desserts, bbq, burgers, fast_food, fusion, georgian, italian, mediterranean, pizza, seafood, sushi, vegan, or null>", "district": "<district name mentioned, or null>"}
 
 Only set a value if the user's message clearly and specifically asks for it. If the request is general or doesn't mention a specific cuisine, set cuisine to null. Do not guess or infer a cuisine that wasn't explicitly stated or strongly implied (e.g. "burgers" -> "burgers", "pizza" -> "pizza", "sushi" -> "sushi", but a vague request like "something good to eat" -> null).`,
         },

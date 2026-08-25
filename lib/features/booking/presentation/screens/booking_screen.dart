@@ -6,6 +6,7 @@ import '../../data/seat_model.dart';
 import '../providers/booking_provider.dart';
 import '../widgets/seat_detail_sheet.dart';
 import '../../../../core/services/haptics_service.dart';
+import '../../../../core/widgets/filter_chips.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
 class BookingScreen extends ConsumerStatefulWidget {
@@ -121,6 +122,13 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                           )
                           .toList();
                 return Column(
+                  // Explicit start — without it, an unbounded-looking
+                  // horizontal scroller inside this Column can still end
+                  // up cross-axis-centered as a block on some layouts,
+                  // pulling "Filter by seating" and its chip row away
+                  // from the screen's left edge instead of lining up with
+                  // it.
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (availableTypes.isNotEmpty)
                       _SeatTypeFilterBar(
@@ -312,26 +320,27 @@ class _SeatTypeFilterBar extends StatelessWidget {
             ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                ChoiceChip(
-                  label: Text(l10n.seatFilterAllOption),
-                  selected: selectedTypes.isEmpty,
-                  onSelected: (_) => onClear(),
+          // Wrap, not a horizontally-scrolling Row — matches every other
+          // filter chip row in the app (restaurant/gaming-hub filter
+          // sheets) and guarantees the chips stay pinned flush to the
+          // left edge under the label above, wrapping to a second line
+          // instead of scrolling off if there are more than fit.
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilterOptionChip(
+                label: l10n.seatFilterAllOption,
+                selected: selectedTypes.isEmpty,
+                onTap: onClear,
+              ),
+              for (final type in availableTypes)
+                FilterOptionChip(
+                  label: seatTypeLabel(l10n, type),
+                  selected: selectedTypes.contains(type),
+                  onTap: () => onToggle(type),
                 ),
-                const SizedBox(width: 8),
-                for (final type in availableTypes) ...[
-                  FilterChip(
-                    label: Text(seatTypeLabel(l10n, type)),
-                    selected: selectedTypes.contains(type),
-                    onSelected: (_) => onToggle(type),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              ],
-            ),
+            ],
           ),
         ],
       ),
