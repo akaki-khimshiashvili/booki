@@ -31,8 +31,13 @@ class FullMenuSection extends StatelessWidget {
     return dishesAsync.maybeWhen(
       data: (dishes) {
         if (dishes.isEmpty) return const SizedBox.shrink();
-        final sorted = [...dishes]
-          ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+        final groups = _groupDishesByCategory(dishes);
+        // Most venues haven't set up categories yet — in that case
+        // there's exactly one group and it's the uncategorized bucket, so
+        // fall back to the original flat list (no "Other" header) rather
+        // than showing every menu a category label it never opted into.
+        final isFlat = groups.length == 1 && groups.single.categoryName == null;
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -45,23 +50,106 @@ class FullMenuSection extends StatelessWidget {
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),
               ),
             ),
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              itemCount: sorted.length,
-              separatorBuilder: (context, _) => Divider(
-                height: 1,
-                color: Theme.of(
-                  context,
-                ).colorScheme.outlineVariant.withValues(alpha: 0.5),
-              ),
-              itemBuilder: (context, index) => _MenuRow(dish: sorted[index]),
-            ),
+            for (final group in groups)
+              _MenuCategoryGroup(group: group, showHeader: !isFlat),
           ],
         );
       },
       orElse: () => const SizedBox.shrink(),
+    );
+  }
+}
+
+/// One menu category's dishes, in display order. [categoryName] is null
+/// for the "no category picked" bucket.
+class _DishGroup {
+  final String? categoryName;
+  final List<VenueDish> dishes;
+
+  const _DishGroup({required this.categoryName, required this.dishes});
+}
+
+/// Buckets dishes by their venue-defined category (in the owner's chosen
+/// order), with dishes left uncategorized trailing in their own group —
+/// category first, then its foods, matching how owners set the menu up.
+List<_DishGroup> _groupDishesByCategory(List<VenueDish> dishes) {
+  final byCategoryId = <String, List<VenueDish>>{};
+  final categoryOrder = <String, int>{};
+  final categoryNames = <String, String>{};
+  final uncategorized = <VenueDish>[];
+
+  for (final dish in dishes) {
+    final categoryId = dish.categoryId;
+    final categoryName = dish.categoryName;
+    if (categoryId == null || categoryName == null) {
+      uncategorized.add(dish);
+      continue;
+    }
+    byCategoryId.putIfAbsent(categoryId, () => []).add(dish);
+    categoryOrder[categoryId] = dish.categorySortOrder;
+    categoryNames[categoryId] = categoryName;
+  }
+
+  final orderedCategoryIds = byCategoryId.keys.toList()
+    ..sort((a, b) => categoryOrder[a]!.compareTo(categoryOrder[b]!));
+
+  final groups = [
+    for (final categoryId in orderedCategoryIds)
+      _DishGroup(
+        categoryName: categoryNames[categoryId],
+        dishes: byCategoryId[categoryId]!
+          ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)),
+      ),
+  ];
+
+  if (uncategorized.isNotEmpty) {
+    groups.add(
+      _DishGroup(
+        categoryName: null,
+        dishes: uncategorized..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)),
+      ),
+    );
+  }
+
+  return groups;
+}
+
+class _MenuCategoryGroup extends StatelessWidget {
+  final _DishGroup group;
+  final bool showHeader;
+
+  const _MenuCategoryGroup({required this.group, required this.showHeader});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (showHeader)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+            child: Text(
+              group.categoryName ?? 'Other',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+        ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          itemCount: group.dishes.length,
+          separatorBuilder: (context, _) => Divider(
+            height: 1,
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+          ),
+          itemBuilder: (context, index) => _MenuRow(dish: group.dishes[index]),
+        ),
+      ],
     );
   }
 }

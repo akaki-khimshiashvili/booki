@@ -127,6 +127,12 @@ class VenueDish {
   final String? photoPath;
   final int sortOrder;
   final int? avgPrepMinutes;
+  final String? categoryId;
+  // Denormalized straight off the venue_dish_categories join at fetch
+  // time (see fetchVenueDishes) — the menu only ever needs the category's
+  // name and its own display order, not a separate category model/fetch.
+  final String? categoryName;
+  final int categorySortOrder;
 
   VenueDish({
     required this.id,
@@ -136,9 +142,13 @@ class VenueDish {
     this.photoPath,
     required this.sortOrder,
     this.avgPrepMinutes,
+    this.categoryId,
+    this.categoryName,
+    this.categorySortOrder = 0,
   });
 
   factory VenueDish.fromJson(Map<String, dynamic> json) {
+    final category = json['venue_dish_categories'] as Map<String, dynamic>?;
     return VenueDish(
       id: json['id'] as String,
       name: json['name'] as String? ?? '',
@@ -147,6 +157,9 @@ class VenueDish {
       photoPath: json['photo_path'] as String?,
       sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
       avgPrepMinutes: (json['avg_prep_minutes'] as num?)?.toInt(),
+      categoryId: json['category_id'] as String?,
+      categoryName: category?['name'] as String?,
+      categorySortOrder: (category?['sort_order'] as num?)?.toInt() ?? 0,
     );
   }
 

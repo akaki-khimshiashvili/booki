@@ -2,8 +2,10 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
 import '../services/haptics_service.dart';
+import '../utils/apple_spring.dart';
 
 class _NavDestination {
   final IconData icon;
@@ -28,7 +30,9 @@ const double _kMaxBarWidth = 480; // caps the pill's width on tablets/web
 /// content that scrolls underneath it (the screen extends behind the bar;
 /// see [reservedHeight]) stays visible through the pill's own shape,
 /// instead of being hidden by an opaque background. A glossy glass capsule
-/// still slides behind whichever item is selected.
+/// still slides behind whichever item is selected, and a soft shadow lifts
+/// the whole bar off the page so it reads as a floating material rather
+/// than a flat strip.
 class AppBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -96,76 +100,162 @@ class AppBottomNav extends StatelessWidget {
         heightFactor: 1.0,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _kMaxBarWidth),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(_kBarRadius),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-              child: Container(
-                height: _kBarHeight,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(_kBarRadius),
-                  // Dark mode: a faint tint of the theme's own dark surface —
-                  // enough to read as "a pill is here" without blocking the
-                  // blur. Light mode needs a different source color: the page
-                  // background and colorScheme.surface are the *same* warm
-                  // off-white, so a tint of it disappears entirely — use the
-                  // theme's slightly deeper cream surfaceContainerHigh instead,
-                  // at higher opacity, so the pill actually reads as its own
-                  // shape against the page.
-                  color: isDark
-                      ? colorScheme.surface.withValues(alpha: 0.32)
-                      : colorScheme.surfaceContainerHigh.withValues(
-                          alpha: 0.88,
-                        ),
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.14)
-                        : colorScheme.outline.withValues(alpha: 0.6),
-                    width: 1,
-                  ),
+          // Shadow lives on an undipped ancestor of the ClipRRect below —
+          // clipping the bar's own corners would clip the shadow too.
+          // Bigger floating surfaces should read as thicker (apple-design
+          // §12), so this pill gets a real lift instead of sitting flat.
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(_kBarRadius),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.14),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
                 ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final itemWidth =
-                        constraints.maxWidth / _destinations.length;
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(_kBarRadius),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                child: Container(
+                  height: _kBarHeight,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(_kBarRadius),
+                    // Dark mode: a faint tint of the theme's own dark surface —
+                    // enough to read as "a pill is here" without blocking the
+                    // blur. Light mode needs a different source color: the page
+                    // background and colorScheme.surface are the *same* warm
+                    // off-white, so a tint of it disappears entirely — use the
+                    // theme's slightly deeper cream surfaceContainerHigh instead,
+                    // at higher opacity, so the pill actually reads as its own
+                    // shape against the page.
+                    color: isDark
+                        ? colorScheme.surface.withValues(alpha: 0.32)
+                        : colorScheme.surfaceContainerHigh.withValues(
+                            alpha: 0.88,
+                          ),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.14)
+                          : colorScheme.outline.withValues(alpha: 0.6),
+                      width: 1,
+                    ),
+                  ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final itemWidth =
+                          constraints.maxWidth / _destinations.length;
 
-                    return Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // Glossy glass capsule that slides behind the selected
-                        // item. Sized purely from its Positioned insets (no
-                        // fixed height) so it can never poke past the track's
-                        // rounded edges.
-                        AnimatedPositioned(
-                          duration: const Duration(milliseconds: 320),
-                          curve: Curves.easeOutCubic,
-                          left: itemWidth * currentIndex + _kPillMargin,
-                          top: _kPillInset,
-                          bottom: _kPillInset,
-                          width: itemWidth - _kPillMargin * 2,
-                          child: const _GlossyPill(),
-                        ),
-                        Row(
-                          children: [
-                            for (final entry in _destinations.indexed)
-                              Expanded(
-                                child: _NavItem(
-                                  destination: entry.$2,
-                                  selected: currentIndex == entry.$1,
-                                  onTap: () => onTap(entry.$1),
+                      return Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          // Glossy glass capsule that slides behind the
+                          // selected item, driven by a critically damped
+                          // spring rather than a fixed-duration curve — see
+                          // _SlidingPill for why.
+                          _SlidingPill(
+                            index: currentIndex,
+                            itemWidth: itemWidth,
+                          ),
+                          Row(
+                            children: [
+                              for (final entry in _destinations.indexed)
+                                Expanded(
+                                  child: _NavItem(
+                                    destination: entry.$2,
+                                    selected: currentIndex == entry.$1,
+                                    onTap: () => onTap(entry.$1),
+                                  ),
                                 ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
+                            ],
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Positions the glossy pill behind the selected tab. The position is
+/// driven by an [AnimationController] retargeted with a [SpringSimulation]
+/// on every index change instead of an `AnimatedPositioned` curve, so a
+/// rapid double-tap across tabs restarts smoothly from wherever the pill
+/// actually is on screen — never a jump-cut to the old target mid-flight
+/// (apple-design §3, interruptibility). Reduced-motion users get an
+/// instant snap instead of the spring.
+class _SlidingPill extends StatefulWidget {
+  final int index;
+  final double itemWidth;
+
+  const _SlidingPill({required this.index, required this.itemWidth});
+
+  @override
+  State<_SlidingPill> createState() => _SlidingPillState();
+}
+
+class _SlidingPillState extends State<_SlidingPill>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController.unbounded(
+      vsync: this,
+      value: widget.index.toDouble(),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _SlidingPill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) {
+      _animateTo(widget.index.toDouble());
+    }
+  }
+
+  void _animateTo(double target) {
+    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduceMotion) {
+      _controller.value = target;
+      return;
+    }
+    // Start from the pill's current live position, not the old target —
+    // this is what makes a second tap mid-slide feel continuous.
+    _controller.animateWith(
+      SpringSimulation(appleSpring(), _controller.value, target, 0),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return Positioned(
+          left: widget.itemWidth * _controller.value + _kPillMargin,
+          top: _kPillInset,
+          bottom: _kPillInset,
+          width: widget.itemWidth - _kPillMargin * 2,
+          child: child!,
+        );
+      },
+      child: const _GlossyPill(),
     );
   }
 }
@@ -238,7 +328,13 @@ class _GlossyPill extends StatelessWidget {
   }
 }
 
-class _NavItem extends StatelessWidget {
+/// A single icon-only tab. The text label is dropped visually — the
+/// glass pill plus icon shape/fill is enough to read "selected" against
+/// only four, well-known destinations — but the label is kept as a
+/// [Semantics] name so screen readers still announce "Home", "Favorites",
+/// etc. (apple-design §16: dropping a visible label is fine only when the
+/// mapping stays obvious; losing it for assistive tech would not be).
+class _NavItem extends StatefulWidget {
   final _NavDestination destination;
   final bool selected;
   final VoidCallback onTap;
@@ -250,42 +346,55 @@ class _NavItem extends StatelessWidget {
   });
 
   @override
+  State<_NavItem> createState() => _NavItemState();
+}
+
+class _NavItemState extends State<_NavItem> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final color = selected
+    final color = widget.selected
         ? colorScheme.primary
         : colorScheme.onSurfaceVariant.withValues(alpha: 0.7);
 
-    // Plain gesture handling on purpose: no ripple/highlight at the tap
-    // point — the only motion here should be the glass capsule sliding
-    // behind the selected item. Haptic feedback is fired explicitly since
-    // we're bypassing the app's default (InkWell-driven) haptic splash
-    // factory.
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        HapticsService.tap();
-        onTap();
-      },
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            selected
-                ? destination.icon
-                : (destination.outlinedIcon ?? destination.icon),
-            color: color,
-            size: 22,
-          ),
-          const SizedBox(height: 3),
-          Text(
-            destination.label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+    return Semantics(
+      button: true,
+      selected: widget.selected,
+      label: widget.destination.label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        // Feedback starts on press, not on release (apple-design §1) — the
+        // icon dips the instant a finger lands, well before onTap commits.
+        // No material ripple/highlight otherwise: the only other motion
+        // here is the glass capsule sliding behind the selected item.
+        onTapDown: (_) => _setPressed(true),
+        onTapCancel: () => _setPressed(false),
+        onTapUp: (_) => _setPressed(false),
+        onTap: () {
+          HapticsService.tap();
+          widget.onTap();
+        },
+        child: Center(
+          child: AnimatedScale(
+            scale: _pressed ? 0.86 : 1.0,
+            duration: const Duration(milliseconds: 100),
+            curve: Curves.easeOut,
+            child: Icon(
+              widget.selected
+                  ? widget.destination.icon
+                  : (widget.destination.outlinedIcon ?? widget.destination.icon),
               color: color,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              size: 24,
             ),
           ),
-        ],
+        ),
       ),
     );
   }
