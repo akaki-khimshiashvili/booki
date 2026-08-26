@@ -404,7 +404,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiSeatSuggestionButton => 'Review & book';
 
   @override
-  String get browseAllSeatsButton => 'Or pick a different seat yourself';
+  String get browseAllSeatsButton => 'Find seat myself';
 
   @override
   String bookingConfirmedMessage(String seat) {

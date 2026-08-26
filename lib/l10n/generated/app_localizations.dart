@@ -821,7 +821,7 @@ abstract class AppLocalizations {
   /// No description provided for @browseAllSeatsButton.
   ///
   /// In en, this message translates to:
-  /// **'Or pick a different seat yourself'**
+  /// **'Find seat myself'**
   String get browseAllSeatsButton;
 
   /// No description provided for @bookingConfirmedMessage.

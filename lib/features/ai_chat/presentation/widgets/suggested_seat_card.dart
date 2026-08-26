@@ -181,40 +181,54 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard> {
                     bookingId: _bookingId!,
                     seatName: info.seatName,
                   )
-                else ...[
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _openBookingSheet,
-                      icon: const Icon(
-                        Icons.event_available_outlined,
-                        size: 18,
-                      ),
-                      label: Text(l10n.aiSeatSuggestionButton),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.center,
-                    child: TextButton(
-                      onPressed: () {
-                        HapticsService.tap();
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => BookingScreen(
-                              venueId: info.venueId,
-                              venueTitle: info.venueTitle,
-                            ),
+                else
+                  // Side by side, not stacked — the AI's pick and "find
+                  // one yourself" are both first-class ways to finish
+                  // booking, not a primary action plus a fine-print
+                  // afterthought underneath it.
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            HapticsService.tap();
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => BookingScreen(
+                                  venueId: info.venueId,
+                                  venueTitle: info.venueTitle,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(
+                            Icons.grid_view_outlined,
+                            size: 17,
                           ),
-                        );
-                      },
-                      child: Text(
-                        l10n.browseAllSeatsButton,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall,
+                          label: Text(
+                            l10n.browseAllSeatsButton,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _openBookingSheet,
+                          icon: const Icon(
+                            Icons.event_available_outlined,
+                            size: 18,
+                          ),
+                          label: Text(
+                            l10n.aiSeatSuggestionButton,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
               ],
             ),
           ),

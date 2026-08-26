@@ -407,7 +407,7 @@ class AppLocalizationsKa extends AppLocalizations {
   String get aiSeatSuggestionButton => 'გადახედვა და დაჯავშნა';
 
   @override
-  String get browseAllSeatsButton => 'ან თავად აირჩიეთ სხვა ადგილი';
+  String get browseAllSeatsButton => 'ადგილის თავად არჩევა';
 
   @override
   String bookingConfirmedMessage(String seat) {

@@ -75,8 +75,14 @@ const VALID_SEAT_TYPES = [
   "standard",
 ];
 
+// Takes the tail of the conversation (not just the latest message) so a
+// short follow-up like "4, outdoor please" is understood as continuing a
+// booking the assistant just asked clarifying questions about — reading
+// only the newest message in isolation, that reply looks like nothing at
+// all (no "book" verb, no venue), and the flow would never progress past
+// its own clarifying question.
 async function extractBookingIntent(
-  message: string,
+  recentTurns: { role: string; content: string }[],
   openaiKey: string,
 ): Promise<{
   wantsToBook: boolean;
@@ -95,14 +101,15 @@ async function extractBookingIntent(
       messages: [
         {
           role: "system",
-          content: `Extract table-booking intent from a diner's chat message. Respond ONLY with valid JSON, no other text, in this exact shape:
-{"wantsToBook": <true or false>, "venueName": "<venue name explicitly mentioned in THIS message, or null>", "partySize": <number of people mentioned, or null>, "seatPreference": "<one of outdoor, window, tv, private_room, bar_counter, standard, or null>"}
+          content: `You're reading the tail end of a diner's chat with a restaurant-booking assistant, ending with their latest message. Extract table-booking intent and details from it. Respond ONLY with valid JSON, no other text, in this exact shape:
+{"wantsToBook": <true or false>, "venueName": "<venue name explicitly mentioned in the LATEST message, or null>", "partySize": <number of people for the reservation, or null>, "seatPreference": "<one of outdoor, window, tv, private_room, bar_counter, standard, or null>"}
 
-wantsToBook is true only when the diner is clearly asking to book/reserve a table right now (e.g. "book it", "reserve a table for 4", "yes book the outdoor one for me", "can you book Big Boar for tonight", "book me a table"). It is false for general browsing, questions about a venue, or just discussing options without asking to book.
-venueName: only set if a specific venue is named in this exact message — do not guess or carry over a venue from earlier context.
-seatPreference: only set if the diner asks for a specific seating feature (outdoor/terrace seating, a window seat, a TV/sports screen, a private room, bar counter seating). Otherwise null.`,
+wantsToBook is true when the diner is clearly asking to book/reserve a table (e.g. "book it", "reserve a table for 4", "book me a table"), OR when their latest message is answering a clarifying question the assistant just asked about booking details (e.g. the assistant asked "how many people, and any seating preference?" and the diner replies "4, outdoor please" or just "4"). It is false for general browsing, venue questions, or discussion with no booking underway.
+venueName: only set if a specific venue is named in the LATEST message — do not guess or carry over a venue from earlier context (venue continuity is handled elsewhere, outside this extraction).
+partySize: the diner's stated group size for this booking. Prefer a number given in the latest message; if the latest message doesn't restate it but an earlier message in this excerpt already gave one for the same in-progress booking, keep that value. Otherwise null — never guess a number that was never stated.
+seatPreference: only set if the diner asked for a specific seating feature (outdoor/terrace, window, TV/sports screen, private room, bar counter) anywhere in this excerpt. Otherwise null.`,
         },
-        { role: "user", content: message },
+        ...recentTurns,
       ],
       temperature: 0,
       response_format: { type: "json_object" },
@@ -233,18 +240,6 @@ serve(async (req) => {
       });
     }
 
-    // Clients (the randomizer, in particular) can ask for fewer than the
-    // usual 3 recommendations — a random pick should read as one
-    // confident answer, not a padded-out list. Clamped to [1, 3]: 3 stays
-    // the max the semantic search path ever returns, and 1 is the floor
-    // that still makes sense as "a recommendation".
-    const requestedMaxResults = Number(maxResults);
-    const maxRecommendedVenues =
-      Number.isInteger(requestedMaxResults) && requestedMaxResults >= 1 &&
-        requestedMaxResults <= 3
-        ? requestedMaxResults
-        : 3;
-
     const langNames: Record<string, string> = {
       en: "English",
       ka: "Georgian",
@@ -312,10 +307,31 @@ serve(async (req) => {
     // skip the broad multi-venue search entirely and answer about just
     // that venue — otherwise every request, even "book me a table at Big
     // Boar", would pad the reply out to 3 recommendations regardless of
-    // how narrow the ask actually was.
-    const bookingIntent = await extractBookingIntent(searchQuery, openaiKey);
+    // how narrow the ask actually was. Fed the last few turns (`history`
+    // already includes this message, just saved in step 2), not just this
+    // message alone, so a short follow-up answering a clarifying question
+    // ("4, outdoor please") is still recognized as continuing a booking.
+    const recentTurnsForIntent = (history ?? [])
+      .slice(-7)
+      .map((m: { role: string; content: string }) => ({
+        role: m.role,
+        content: m.content,
+      }));
+    const bookingIntent = await extractBookingIntent(
+      recentTurnsForIntent,
+      openaiKey,
+    );
     let explicitVenueId: string | null = null;
     let explicitVenueTitle: string | null = null;
+    // True only when the diner actually named this venue in THIS message
+    // — as opposed to it being silently carried over from conversation
+    // context below, to resolve a vague "book it". Drives whether a venue
+    // card is worth showing again (see step 6): the diner asked about
+    // this venue right now, so surfacing it is useful; a venue merely
+    // inferred from context was already shown earlier in the
+    // conversation, so repeating its card on every follow-up turn (e.g.
+    // "how many people?") would just be clutter.
+    let venueNamedThisTurn = false;
     if (bookingIntent.venueName) {
       const { data: byName } = await adminClient
         .from("venues")
@@ -327,8 +343,62 @@ serve(async (req) => {
       if (byName) {
         explicitVenueId = byName.id;
         explicitVenueTitle = byName.title;
+        venueNamedThisTurn = true;
       }
     }
+
+    // Booking intent with no venue named in THIS message ("book me a
+    // table", "book it", "book me a seat there") almost always means "the
+    // venue we were just talking about" — not a fresh request to discover
+    // one. Resolve that now, from the most recent venue this conversation
+    // actually recommended, BEFORE falling through to the broad semantic
+    // search below. Without this, a vague booking message goes straight
+    // into that search on its own (near-contentless) text, surfaces
+    // whatever it weakly matches, and silently throws away the venue the
+    // conversation had already settled on (e.g. one just handed over by
+    // the randomizer) — which is exactly what "lost context and picked a
+    // different restaurant" looks like from the diner's side.
+    if (bookingIntent.wantsToBook && !explicitVenueId) {
+      const { data: priorMsgs } = await adminClient
+        .from("chat_messages")
+        .select("recommended_venue_ids")
+        .eq("conversation_id", activeConversationId)
+        .eq("role", "assistant")
+        .order("created_at", { ascending: false })
+        .limit(5);
+      for (const m of priorMsgs ?? []) {
+        const ids = (m as { recommended_venue_ids: string[] | null })
+          .recommended_venue_ids;
+        if (ids && ids.length > 0) {
+          const { data: v } = await adminClient
+            .from("venues")
+            .select("id, title")
+            .eq("id", ids[0])
+            .maybeSingle();
+          if (v) {
+            explicitVenueId = v.id;
+            explicitVenueTitle = v.title;
+          }
+          break;
+        }
+      }
+    }
+
+    // Clients (the randomizer, in particular) can ask for fewer than the
+    // usual 3 recommendations — a random pick should read as one
+    // confident answer, not a padded-out list. Clamped to [1, 3] when the
+    // client passes a value. Otherwise: a booking request means the diner
+    // wants ONE place seated, not three alternatives to weigh, so it
+    // defaults to 1 rather than 3 whenever this message is asking to book
+    // something (resolved above, or about to fall through to search).
+    const requestedMaxResults = Number(maxResults);
+    const maxRecommendedVenues =
+      Number.isInteger(requestedMaxResults) && requestedMaxResults >= 1 &&
+        requestedMaxResults <= 3
+        ? requestedMaxResults
+        : bookingIntent.wantsToBook
+        ? 1
+        : 3;
 
     // Hoisted so step 6 (below) can also use it when describing the final
     // venues to GPT — populated either by the re-rank below or, for the
@@ -357,8 +427,10 @@ serve(async (req) => {
 
     let matchedVenueIds: string[];
     if (explicitVenueId) {
-      // The diner named exactly one venue — answer about that venue only,
-      // no semantic search, no padded-out recommendation list.
+      // Either the diner named exactly one venue, or a vague booking
+      // message got resolved to the venue this conversation was already
+      // about — either way, answer about that one venue only, no
+      // semantic search, no padded-out recommendation list.
       matchedVenueIds = [explicitVenueId];
       const { data: hiddenFeedback } = await adminClient
         .from("ratings")
@@ -458,6 +530,17 @@ serve(async (req) => {
       }
     }
 
+    // Venue CARDS (the client-facing recommendedVenues below) are only
+    // worth showing when the diner is actually discovering venues right
+    // now — a real search, or a venue they named this message. A venue
+    // resolved purely from conversation context, to answer a vague "book
+    // it"/"how many people?" continuation, was already shown earlier in
+    // the conversation; repeating its card on every follow-up turn would
+    // just be clutter. venueContext (GPT's text description) is built
+    // regardless — GPT still needs the venue's real info to talk about it
+    // and to ask sensible clarifying questions.
+    const shouldShowVenueCards = !explicitVenueId || venueNamedThisTurn;
+
     // 6. Pull full details for the matched venues to give GPT real
     // context, and build a trimmed client-facing version with cover
     // photo + coordinates for rendering venue cards in the chat UI.
@@ -554,42 +637,46 @@ serve(async (req) => {
         )
         .join("\n");
 
-      const { data: mediaRows } = await adminClient
-        .from("media")
-        .select("venue_id, storage_path")
-        .in("venue_id", matchedVenueIds)
-        .eq("is_cover", true);
+      if (shouldShowVenueCards) {
+        const { data: mediaRows } = await adminClient
+          .from("media")
+          .select("venue_id, storage_path")
+          .in("venue_id", matchedVenueIds)
+          .eq("is_cover", true);
 
-      const { data: coordRows } = await adminClient.rpc(
-        "get_venues_coordinates_batch",
-        { p_venue_ids: matchedVenueIds },
-      );
+        const { data: coordRows } = await adminClient.rpc(
+          "get_venues_coordinates_batch",
+          { p_venue_ids: matchedVenueIds },
+        );
 
-      recommendedVenues = orderedVenues.map((v) => {
-        const media = mediaRows?.find(
-          (m: { venue_id: string }) => m.venue_id === v.id,
-        );
-        const coords = coordRows?.find(
-          (c: { venue_id: string }) => c.venue_id === v.id,
-        );
-        return {
-          id: v.id,
-          title: v.title,
-          coverImagePath: media?.storage_path ?? null,
-          latitude: coords?.latitude ?? null,
-          longitude: coords?.longitude ?? null,
-        };
-      });
+        recommendedVenues = orderedVenues.map((v) => {
+          const media = mediaRows?.find(
+            (m: { venue_id: string }) => m.venue_id === v.id,
+          );
+          const coords = coordRows?.find(
+            (c: { venue_id: string }) => c.venue_id === v.id,
+          );
+          return {
+            id: v.id,
+            title: v.title,
+            coverImagePath: media?.storage_path ?? null,
+            latitude: coords?.latitude ?? null,
+            longitude: coords?.longitude ?? null,
+          };
+        });
+      }
     }
 
     // 6b. Seat suggestion. If the diner is asking to book a table, resolve
-    // which venue they mean (explicitly named in this message, resolved
-    // already above > this turn's top match > the most recently
-    // recommended venue earlier in the conversation), then pick a real,
-    // currently-available seat — honoring a requested feature
-    // (outdoor/tv/private room/etc.) and party size when possible — so the
-    // client can render an editable, one-tap booking card instead of GPT
-    // just describing seats in prose.
+    // which venue they mean — explicitly named in this message, or the
+    // most recently recommended venue in this conversation, both already
+    // resolved into explicitVenueId above; falling back to this turn's
+    // top search match only covers a fresh discovery-and-book message
+    // with no prior context at all (e.g. the very first message in a new
+    // chat) — then pick a real, currently-available seat, honoring a
+    // requested feature (outdoor/tv/private room/etc.) and party size
+    // when possible, so the client can render an editable, one-tap
+    // booking card instead of GPT just describing seats in prose.
     let suggestedSeat: {
       venueId: string;
       venueTitle: string;
@@ -612,33 +699,18 @@ serve(async (req) => {
         targetVenueId = recommendedVenues[0].id;
         targetVenueTitle = recommendedVenues[0].title;
       }
-      if (!targetVenueId) {
-        const { data: priorMsgs } = await adminClient
-          .from("chat_messages")
-          .select("recommended_venue_ids")
-          .eq("conversation_id", activeConversationId)
-          .eq("role", "assistant")
-          .order("created_at", { ascending: false })
-          .limit(5);
-        for (const m of priorMsgs ?? []) {
-          const ids = (m as { recommended_venue_ids: string[] | null })
-            .recommended_venue_ids;
-          if (ids && ids.length > 0) {
-            const { data: v } = await adminClient
-              .from("venues")
-              .select("id, title")
-              .eq("id", ids[0])
-              .maybeSingle();
-            if (v) {
-              targetVenueId = v.id;
-              targetVenueTitle = v.title;
-            }
-            break;
-          }
-        }
-      }
 
-      if (targetVenueId && targetVenueTitle) {
+      if (!targetVenueId || !targetVenueTitle) {
+        bookingNote =
+          "Could not determine which venue the diner wants to book — ask them which one.";
+      } else if (!bookingIntent.partySize) {
+        // Not enough to actually pick a seat with (capacity filtering
+        // needs a real number) — ask instead of guessing a party size out
+        // of thin air. Seating preference is a nice-to-have, worth asking
+        // in the same breath, but not a blocker on its own.
+        bookingNote =
+          `The diner wants to book at ${targetVenueTitle} but hasn't said how many people yet. Don't suggest a specific seat yet (no booking card is shown for this reply) — warmly ask how many people the reservation is for, and while you're at it whether they'd like any particular seating (e.g. outdoor, window, private room).`;
+      } else {
         const { data: candidateSeats } = await adminClient
           .from("seats")
           .select(
@@ -695,9 +767,6 @@ serve(async (req) => {
         } else {
           bookingNote = `No available seats found at ${targetVenueTitle} right now — say so honestly, don't invent one.`;
         }
-      } else {
-        bookingNote =
-          "Could not determine which venue the diner wants to book — ask them which one.";
       }
     }
 
@@ -721,7 +790,10 @@ Rules you must follow:
 - Only mention seat availability, capacity, or features (outdoor, near TV, private room, etc.) using the "Seating" info given for that venue below — never guess or assume it if a venue has no Seating line
 - If a venue has "Verified diner feedback" listed, that's from people who actually dined there after booking through the app — a stronger signal than the general Rating. Weigh it accordingly, and feel free to mention it (e.g. "people who've actually eaten here rate it highly") when it supports the pick. Don't mention it if it's missing for a venue.
 - Budget math: if the user states a budget (per person or total, in GEL or any currency they name), use each venue's "Menu" line — real prices, not the general price_tier label — to actually calculate whether it fits, accounting for party size. Name specific dishes that work within budget when it's relevant. Never recommend a venue whose menu clearly runs over what they said they want to spend, and if a listed venue doesn't fit, say so plainly instead of glossing over it — recommend the closest affordable option from the list instead, or be honest if none fit.
-- You cannot finalize a booking yourself. When the diner asks to book a table, use the "Booking suggestion" note below (only present when they asked to book): if it describes a found seat, tell them which seat you found and its key features/capacity in one warm sentence, and that they can review it and confirm right there in the chat — a card with an editable party size/time and a Book button appears below your reply. Never claim you've already booked it. If the note says no seat was found or no venue could be resolved, say so plainly and ask a clarifying question instead of pretending to book something.
+- You cannot finalize a booking yourself. When the diner asks to book a table, use the "Booking suggestion" note below (only present when they asked to book) — follow whatever it tells you to do:
+  - If it describes a found seat, tell them which seat you found and its key features/capacity in one warm sentence, and that they can review it and confirm right there in the chat — a card with an editable party size/time and a Book button appears below your reply. Never claim you've already booked it.
+  - If it says the diner hasn't given a party size yet, do NOT invent one or describe any specific seat — just ask, warmly and briefly, how many people the reservation is for (and mention you can also match a seating preference like outdoor/window/private room if they have one). No booking card appears for this reply, so don't refer to one.
+  - If it says no seat was found or no venue could be resolved, say so plainly and ask a clarifying question instead of pretending to book something.
 
 Whenever you're recommending two or more venues, format the reply as a numbered plain-text list — one line per venue, no markdown symbols like ** or # since the app displays raw text:
 1. Venue Name — one short sentence on why it fits what they specifically asked for (their interest, mood, cuisine, occasion, seating need, etc.), pulling from that venue's info below.

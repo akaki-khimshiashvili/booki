@@ -177,7 +177,7 @@
   "requestThisSeatButton": "Request this seat",
   "aiSeatSuggestionLabel": "Suggested table",
   "aiSeatSuggestionButton": "Review & book",
-  "browseAllSeatsButton": "Or pick a different seat yourself",
+  "browseAllSeatsButton": "Find seat myself",
   "bookingConfirmedMessage": "Confirmed! {seat} is booked.",
   "@bookingConfirmedMessage": {
     "placeholders": {

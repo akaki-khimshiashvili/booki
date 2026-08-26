@@ -125,7 +125,7 @@
   "requestThisSeatButton": "ამ ადგილის მოთხოვნა",
   "aiSeatSuggestionLabel": "შემოთავაზებული მაგიდა",
   "aiSeatSuggestionButton": "გადახედვა და დაჯავშნა",
-  "browseAllSeatsButton": "ან თავად აირჩიეთ სხვა ადგილი",
+  "browseAllSeatsButton": "ადგილის თავად არჩევა",
   "bookingConfirmedMessage": "დადასტურდა! {seat} დაჯავშნილია.",
   "bookingDeclinedMessage": "უარყოფილია — ვენიუმ ვერ დააკმაყოფილა ეს მოთხოვნა.",
   "bookingCompletedMessage": "{seat} დასრულებულია.",
