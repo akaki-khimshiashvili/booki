@@ -8,6 +8,7 @@ import '../screens/venue_detail_screen.dart';
 import 'fullscreen_gallery.dart';
 import 'venue_photo_sections.dart';
 import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../../booking/presentation/screens/booking_screen.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -118,18 +119,20 @@ class VenuePreviewPage extends ConsumerWidget {
                 Positioned(
                   top: 12,
                   left: 12,
-                  child: CircleAvatar(
-                    backgroundColor: Colors.black.withValues(alpha: 0.5),
-                    child: IconButton(
-                      icon: const Icon(Icons.close, color: Colors.white),
-                      onPressed: onClose,
+                  child: PressFeedback(
+                    child: CircleAvatar(
+                      backgroundColor: Colors.black.withValues(alpha: 0.5),
+                      child: IconButton(
+                        icon: const Icon(Icons.close, color: Colors.white),
+                        onPressed: onClose,
+                      ),
                     ),
                   ),
                 ),
                 Positioned(
                   top: 12,
                   right: 12,
-                  child: FavoriteButton(venueId: venueId),
+                  child: PressFeedback(child: FavoriteButton(venueId: venueId)),
                 ),
               ],
             ),
@@ -223,18 +226,21 @@ class _PreviewContent extends StatelessWidget {
               // right under the essentials — Dishes/Menu photos below are
               // supporting content, not something to scroll past to book.
               const SizedBox(height: 16),
-              Center(
-                child: FilledButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => BookingScreen(
-                        venueId: venue.id,
-                        venueTitle: venue.title,
+              SizedBox(
+                width: double.infinity,
+                child: PressFeedback(
+                  child: FilledButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => BookingScreen(
+                          venueId: venue.id,
+                          venueTitle: venue.title,
+                        ),
                       ),
                     ),
+                    icon: const Icon(Icons.event_seat_outlined),
+                    label: Text(l10n.bookATable),
                   ),
-                  icon: const Icon(Icons.event_seat_outlined),
-                  label: Text(l10n.bookATable),
                 ),
               ),
             ],
@@ -259,13 +265,18 @@ class _PreviewContent extends StatelessWidget {
         MenuPhotosSection(mediaAsync: mediaAsync),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-          child: OutlinedButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => VenueDetailScreen(venueId: venue.id),
+          child: SizedBox(
+            width: double.infinity,
+            child: PressFeedback(
+              child: OutlinedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => VenueDetailScreen(venueId: venue.id),
+                  ),
+                ),
+                child: Text(l10n.seeFullDetails),
               ),
             ),
-            child: Text(l10n.seeFullDetails),
           ),
         ),
       ],
@@ -314,27 +325,30 @@ class _CoverPhoto extends StatelessWidget {
             // and Flutter forbids nesting one Hero inside another. The
             // gallery this opens still gets the animated blur/fade from
             // galleryRoute; it just doesn't also fly from this exact spot.
-            return GestureDetector(
-              onTap: () => Navigator.of(context).push(
-                galleryRoute(
-                  items: mediaList
-                      .map((m) => GalleryPhoto(id: m.id, url: m.url))
-                      .toList(),
-                  initialIndex: mediaList.indexOf(coverItem),
+            return PressFeedback(
+              scale: 0.98,
+              child: GestureDetector(
+                onTap: () => Navigator.of(context).push(
+                  galleryRoute(
+                    items: mediaList
+                        .map((m) => GalleryPhoto(id: m.id, url: m.url))
+                        .toList(),
+                    initialIndex: mediaList.indexOf(coverItem),
+                  ),
                 ),
-              ),
-              child: Image.network(
-                coverItem.url,
-                fit: BoxFit.cover,
-                loadingBuilder: (context, child, progress) {
-                  if (progress == null) return child;
-                  return AppShimmer(
-                    child: Container(color: Colors.grey.shade300),
-                  );
-                },
-                errorBuilder: (_, __, ___) => Container(
-                  color: Colors.grey.shade300,
-                  child: const Icon(Icons.image_not_supported_outlined),
+                child: Image.network(
+                  coverItem.url,
+                  fit: BoxFit.cover,
+                  loadingBuilder: (context, child, progress) {
+                    if (progress == null) return child;
+                    return AppShimmer(
+                      child: Container(color: Colors.grey.shade300),
+                    );
+                  },
+                  errorBuilder: (_, __, ___) => Container(
+                    color: Colors.grey.shade300,
+                    child: const Icon(Icons.image_not_supported_outlined),
+                  ),
                 ),
               ),
             );

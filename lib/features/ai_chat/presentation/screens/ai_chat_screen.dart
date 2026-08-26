@@ -1,5 +1,6 @@
 // lib/features/ai_chat/presentation/screens/ai_chat_screen.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/chat_provider.dart';
 import '../widgets/chat_history_drawer.dart';
@@ -7,6 +8,8 @@ import '../widgets/chat_venue_card.dart';
 import '../widgets/suggested_seat_card.dart';
 import '../widgets/typing_indicator.dart';
 import '../../../../core/providers/locale_provider.dart';
+import '../../../../core/utils/apple_spring.dart';
+import '../../../../core/widgets/press_feedback.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/chat_models.dart';
 import '../../../venues/presentation/widgets/randomizer_sheet.dart';
@@ -16,12 +19,18 @@ class ChatMessage {
   final bool isUser;
   final List<RecommendedVenue> venues;
   final SuggestedSeatInfo? suggestedSeat;
+  // False for messages restored in bulk when opening a past conversation —
+  // those should just appear, not materialize one-by-one like a wall of
+  // notifications. True (the default) for a genuinely new message: the
+  // diner's own send, the AI's live reply, or the opening greeting.
+  final bool animateIn;
 
   ChatMessage({
     required this.text,
     required this.isUser,
     this.venues = const [],
     this.suggestedSeat,
+    this.animateIn = true,
   });
 }
 
@@ -209,6 +218,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                   .map((id) => venuesById[id])
                   .whereType<RecommendedVenue>()
                   .toList(),
+              animateIn: false,
             ),
           ),
         );
@@ -286,20 +296,26 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       appBar: AppBar(
         title: const Text('Booki AI'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.question_mark),
-            tooltip: l10n.randomizerTooltip,
-            onPressed: _openRandomizer,
+          PressFeedback(
+            child: IconButton(
+              icon: const Icon(Icons.question_mark),
+              tooltip: l10n.randomizerTooltip,
+              onPressed: _openRandomizer,
+            ),
           ),
-          IconButton(
-            icon: const Icon(Icons.tips_and_updates_outlined),
-            tooltip: l10n.chatHelpTitle,
-            onPressed: () => _showHelpDialog(context, l10n),
+          PressFeedback(
+            child: IconButton(
+              icon: const Icon(Icons.tips_and_updates_outlined),
+              tooltip: l10n.chatHelpTitle,
+              onPressed: () => _showHelpDialog(context, l10n),
+            ),
           ),
-          IconButton(
-            icon: const Icon(Icons.menu_open),
-            tooltip: 'Previous chats',
-            onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+          PressFeedback(
+            child: IconButton(
+              icon: const Icon(Icons.menu_open),
+              tooltip: 'Previous chats',
+              onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+            ),
           ),
         ],
       ),
@@ -312,7 +328,12 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
               itemCount: _messages.length,
               itemBuilder: (context, index) {
                 final message = _messages[index];
-                return _ChatBubble(message: message);
+                // Keyed by the message's own identity, not its list
+                // position — so switching conversations (a full clear +
+                // bulk re-add) never lets a bubble's entrance-animation
+                // state leak onto different content that lands at the
+                // same index.
+                return _ChatBubble(key: ValueKey(message), message: message);
               },
             ),
           ),
@@ -373,12 +394,19 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton.filled(
-                    style: IconButton.styleFrom(
-                      visualDensity: VisualDensity.comfortable,
+                  // Sending is a high-frequency action in this screen
+                  // (tens of times per conversation) — the animate skill's
+                  // frequency gate puts that at "near-imperceptible only,"
+                  // so this stays a plain instant press dip, not a
+                  // flourish like the Randomizer's one-shot dice roll.
+                  PressFeedback(
+                    child: IconButton.filled(
+                      style: IconButton.styleFrom(
+                        visualDensity: VisualDensity.comfortable,
+                      ),
+                      onPressed: _sending ? null : _sendMessage,
+                      icon: const Icon(Icons.arrow_upward),
                     ),
-                    onPressed: _sending ? null : _sendMessage,
-                    icon: const Icon(Icons.arrow_upward),
                   ),
                 ],
               ),
@@ -390,10 +418,74 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   }
 }
 
-class _ChatBubble extends StatelessWidget {
+/// Wraps a bubble in a materialize entrance — scale + fade together off a
+/// critically damped spring, growing from the bubble's own corner (bottom-
+/// right for the diner's messages, bottom-left for BookiAI's), rather than
+/// snapping into the list already fully formed (apple-design §12 —
+/// materialize, don't just fade). Skipped for bulk-loaded history
+/// ([ChatMessage.animateIn]) and under reduced motion.
+class _ChatBubble extends StatefulWidget {
   final ChatMessage message;
 
-  const _ChatBubble({required this.message});
+  const _ChatBubble({super.key, required this.message});
+
+  @override
+  State<_ChatBubble> createState() => _ChatBubbleState();
+}
+
+class _ChatBubbleState extends State<_ChatBubble>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _enterController =
+      AnimationController.unbounded(vsync: this, value: 0);
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (!widget.message.animateIn || reduceMotion) {
+      _enterController.value = 1;
+    } else {
+      _enterController.animateWith(
+        SpringSimulation(appleSpring(response: 0.4), 0, 1, 0),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _enterController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isUser = widget.message.isUser;
+    return AnimatedBuilder(
+      animation: _enterController,
+      builder: (context, child) {
+        final t = _enterController.value.clamp(0.0, 1.0);
+        return Opacity(
+          opacity: t,
+          child: Transform.scale(
+            scale: 0.94 + 0.06 * t,
+            alignment: isUser ? Alignment.bottomRight : Alignment.bottomLeft,
+            child: child,
+          ),
+        );
+      },
+      child: _ChatBubbleContent(message: widget.message),
+    );
+  }
+}
+
+class _ChatBubbleContent extends StatelessWidget {
+  final ChatMessage message;
+
+  const _ChatBubbleContent({required this.message});
 
   @override
   Widget build(BuildContext context) {
@@ -436,7 +528,9 @@ class _ChatBubble extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: SizedBox(
-              height: 190,
+              // Matches the card's own new, more portrait proportions
+              // (176 wide) — a taller, more editorial photo carousel tile.
+              height: 220,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 itemCount: message.venues.length,

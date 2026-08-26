@@ -1,5 +1,6 @@
 // lib/features/ai_chat/presentation/widgets/chat_history_drawer.dart
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/press_feedback.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
 class ChatHistoryItem {
@@ -82,9 +83,11 @@ class ChatHistoryDrawer extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(context).pop(),
+                  PressFeedback(
+                    child: IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
                   ),
                 ],
               ),
@@ -93,13 +96,15 @@ class ChatHistoryDrawer extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: SizedBox(
                 width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    onNewChat();
-                  },
-                  icon: const Icon(Icons.add),
-                  label: const Text('New chat'),
+                child: PressFeedback(
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      onNewChat();
+                    },
+                    icon: const Icon(Icons.add),
+                    label: const Text('New chat'),
+                  ),
                 ),
               ),
             ),
@@ -125,64 +130,73 @@ class ChatHistoryDrawer extends StatelessWidget {
                         final item = history[index];
                         final isActive = item.id == activeChatId;
 
-                        return ListTile(
-                          selected: isActive,
-                          selectedTileColor: theme.colorScheme.primaryContainer
-                              .withValues(alpha: 0.4),
-                          leading: Icon(
-                            Icons.chat_bubble_outline,
-                            size: 20,
-                            color: isActive
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.onSurfaceVariant,
-                          ),
-                          title: Text(
-                            item.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                          subtitle: Text(
-                            _formatRelativeTime(item.updatedAt),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                        return PressFeedback(
+                          scale: 0.98,
+                          child: ListTile(
+                            selected: isActive,
+                            selectedTileColor: theme
+                                .colorScheme
+                                .primaryContainer
+                                .withValues(alpha: 0.4),
+                            leading: Icon(
+                              Icons.chat_bubble_outline,
+                              size: 20,
+                              color: isActive
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.onSurfaceVariant,
                             ),
-                          ),
-                          trailing: PopupMenuButton<String>(
-                            icon: Icon(
-                              Icons.more_vert,
-                              size: 18,
-                              color: theme.colorScheme.onSurfaceVariant,
+                            title: Text(
+                              item.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium,
                             ),
-                            onSelected: (value) {
-                              if (value == 'delete') {
-                                _confirmDelete(context, item);
-                              }
-                            },
-                            itemBuilder: (menuContext) => [
-                              PopupMenuItem(
-                                value: 'delete',
-                                child: Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.delete_outline,
-                                      size: 18,
-                                      color: Colors.red,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      l10n.deleteChat,
-                                      style: const TextStyle(color: Colors.red),
-                                    ),
-                                  ],
-                                ),
+                            subtitle: Text(
+                              _formatRelativeTime(item.updatedAt),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
-                            ],
+                            ),
+                            trailing: PressFeedback(
+                              child: PopupMenuButton<String>(
+                                icon: Icon(
+                                  Icons.more_vert,
+                                  size: 18,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                onSelected: (value) {
+                                  if (value == 'delete') {
+                                    _confirmDelete(context, item);
+                                  }
+                                },
+                                itemBuilder: (menuContext) => [
+                                  PopupMenuItem(
+                                    value: 'delete',
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.delete_outline,
+                                          size: 18,
+                                          color: Colors.red,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          l10n.deleteChat,
+                                          style: const TextStyle(
+                                            color: Colors.red,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            onTap: () {
+                              Navigator.of(context).pop();
+                              onSelectChat(item.id);
+                            },
                           ),
-                          onTap: () {
-                            Navigator.of(context).pop();
-                            onSelectChat(item.id);
-                          },
                         );
                       },
                     ),

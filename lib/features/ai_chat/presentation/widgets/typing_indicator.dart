@@ -18,7 +18,24 @@ class _TypingIndicatorState extends State<TypingIndicator>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A slow looping oscillation is exactly the pattern apple-design §14
+    // calls out to avoid under reduced motion — freeze on a settled,
+    // evenly-lit frame instead. It's still an ongoing status cue via the
+    // bubble shape and dots themselves, just without the bounce.
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduceMotion) {
+      _controller.stop();
+      _controller.value = 0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
   }
 
   @override
