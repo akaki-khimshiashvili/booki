@@ -8,6 +8,7 @@ import '../providers/randomizer_provider.dart';
 import '../../../settings/presentation/providers/profile_provider.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../../../../core/services/haptics_service.dart';
+import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
 /// Opens the "Randomizer" popup. This doesn't pick anything itself — it
@@ -556,6 +557,14 @@ class _SearchResultTile extends StatelessWidget {
                       ? Image.network(
                           venue.coverImageUrl!,
                           fit: BoxFit.cover,
+                          loadingBuilder: (context, child, progress) {
+                            if (progress == null) return child;
+                            return AppShimmer(
+                              child: Container(
+                                color: colorScheme.surfaceContainerHigh,
+                              ),
+                            );
+                          },
                           errorBuilder: (context, error, stackTrace) =>
                               Container(
                                 color: colorScheme.surfaceContainerHigh,

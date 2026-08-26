@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../../data/venue_model.dart';
 import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/widgets/shimmer_box.dart';
 
 // Price tier as an ordinal 1-4 (rather than a rendered "$$$" string) so it
 // can drive a level indicator instead of stacked glyphs.
@@ -60,8 +61,10 @@ class VenueCard extends StatelessWidget {
                               fit: BoxFit.cover,
                               loadingBuilder: (context, child, progress) {
                                 if (progress == null) return child;
-                                return Container(
-                                  color: colorScheme.surfaceContainerHigh,
+                                return AppShimmer(
+                                  child: Container(
+                                    color: colorScheme.surfaceContainerHigh,
+                                  ),
                                 );
                               },
                               errorBuilder: (context, error, stackTrace) =>

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/utils/open_status.dart';
+import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../booking/presentation/screens/booking_screen.dart';
@@ -77,8 +78,10 @@ class FavoriteVenueCard extends StatelessWidget {
                                   fit: BoxFit.cover,
                                   loadingBuilder: (context, child, progress) {
                                     if (progress == null) return child;
-                                    return Container(
-                                      color: colorScheme.surfaceContainerHigh,
+                                    return AppShimmer(
+                                      child: Container(
+                                        color: colorScheme.surfaceContainerHigh,
+                                      ),
                                     );
                                   },
                                   errorBuilder: (context, error, stackTrace) =>

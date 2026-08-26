@@ -5,6 +5,7 @@ import '../../data/booking_model.dart';
 import '../providers/booking_provider.dart';
 import '../screens/booking_screen.dart';
 import '../../../../core/services/haptics_service.dart';
+import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
 /// One booking row — venue, seat, party size, and a status chip. Swipeable
@@ -195,6 +196,12 @@ class _VenueThumbnail extends StatelessWidget {
           ? Image.network(
               url,
               fit: BoxFit.cover,
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+                return AppShimmer(
+                  child: Container(color: statusColor.withValues(alpha: 0.12)),
+                );
+              },
               errorBuilder: (context, error, stackTrace) =>
                   Icon(Icons.event_seat_outlined, color: statusColor, size: 28),
             )

@@ -7,6 +7,7 @@ import '../../../venues/presentation/widgets/venue_preview_page.dart';
 import '../../../../core/providers/user_location_provider.dart';
 import '../../../../core/services/distance_service.dart';
 import '../../../../core/services/haptics_service.dart';
+import '../../../../core/widgets/shimmer_box.dart';
 import '../../../favorites/presentation/widgets/favorite_button.dart';
 
 class ChatVenueCard extends ConsumerWidget {
@@ -41,6 +42,12 @@ class ChatVenueCard extends ConsumerWidget {
                       ? Image.network(
                           venue.coverImageUrl!,
                           fit: BoxFit.cover,
+                          loadingBuilder: (context, child, progress) {
+                            if (progress == null) return child;
+                            return AppShimmer(
+                              child: Container(color: Colors.grey.shade300),
+                            );
+                          },
                           errorBuilder: (_, __, ___) => Container(
                             color: Colors.grey.shade300,
                             child: const Icon(Icons.storefront_outlined),

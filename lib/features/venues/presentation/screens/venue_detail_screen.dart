@@ -13,6 +13,7 @@ import '../widgets/venue_photo_sections.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../widgets/social_contact_button.dart';
 import '../../../../core/widgets/open_status_badge.dart';
+import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../booking/presentation/screens/booking_screen.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -141,6 +142,12 @@ class _VenueHeader extends ConsumerWidget {
                       ? Image.network(
                           cover,
                           fit: BoxFit.cover,
+                          loadingBuilder: (context, child, progress) {
+                            if (progress == null) return child;
+                            return AppShimmer(
+                              child: Container(color: Colors.grey.shade300),
+                            );
+                          },
                           errorBuilder: (_, __, ___) => Container(
                             color: Colors.grey.shade300,
                             child: const Icon(
@@ -150,7 +157,8 @@ class _VenueHeader extends ConsumerWidget {
                         )
                       : Container(color: Colors.grey.shade300);
                 },
-                loading: () => Container(color: Colors.grey.shade200),
+                loading: () =>
+                    AppShimmer(child: Container(color: Colors.grey.shade200)),
                 error: (_, __) => Container(color: Colors.grey.shade300),
               ),
               Positioned(

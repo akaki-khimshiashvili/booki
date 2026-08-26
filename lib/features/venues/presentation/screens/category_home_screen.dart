@@ -12,6 +12,7 @@ import '../../../booking/presentation/widgets/booking_feedback_listener.dart';
 import '../../../settings/presentation/providers/profile_provider.dart';
 import '../../../onboarding/presentation/screens/cuisine_interest_screen.dart';
 import '../widgets/randomizer_sheet.dart';
+import '../../../../core/widgets/shimmer_box.dart';
 
 class CategoryDefinition {
   final String title;
@@ -560,10 +561,10 @@ class _RandomizerCard extends StatelessWidget {
   }
 }
 
-/// Same grid shape as [_DiscoveryBento], but with shimmer-free flat
-/// placeholders for the featured/venue tiles while venues are loading —
-/// the AI and category tiles don't depend on the venues fetch, so they
-/// render live immediately instead of also skeletonizing.
+/// Same grid shape as [_DiscoveryBento], with a shimmering placeholder for
+/// the featured-tile slot while venues are loading — the AI and category
+/// tiles don't depend on the venues fetch, so they render live
+/// immediately instead of also skeletonizing.
 class _DiscoveryBentoSkeleton extends StatelessWidget {
   final VoidCallback onOpenAiChat;
   final ValueChanged<CategoryDefinition> onOpenCategory;
@@ -579,17 +580,17 @@ class _DiscoveryBentoSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AspectRatio(
-          aspectRatio: 16 / 9,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHigh,
+        AppShimmer(
+          child: AspectRatio(
+            aspectRatio: 16 / 9,
+            child: ClipRRect(
               borderRadius: BorderRadius.circular(20),
+              child: Container(
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+              ),
             ),
           ),
         ),
@@ -634,6 +635,14 @@ class _FeaturedVenueTile extends StatelessWidget {
                   ? Image.network(
                       venue.coverImageUrl!,
                       fit: BoxFit.cover,
+                      loadingBuilder: (context, child, progress) {
+                        if (progress == null) return child;
+                        return AppShimmer(
+                          child: Container(
+                            color: colorScheme.surfaceContainerHigh,
+                          ),
+                        );
+                      },
                       errorBuilder: (context, error, stackTrace) =>
                           Container(color: colorScheme.surfaceContainerHigh),
                     )
@@ -744,6 +753,14 @@ class _SmallVenueTile extends StatelessWidget {
                   ? Image.network(
                       venue.coverImageUrl!,
                       fit: BoxFit.cover,
+                      loadingBuilder: (context, child, progress) {
+                        if (progress == null) return child;
+                        return AppShimmer(
+                          child: Container(
+                            color: colorScheme.surfaceContainerHigh,
+                          ),
+                        );
+                      },
                       errorBuilder: (context, error, stackTrace) =>
                           Container(color: colorScheme.surfaceContainerHigh),
                     )

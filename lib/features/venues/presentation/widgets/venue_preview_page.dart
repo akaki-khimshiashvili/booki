@@ -8,6 +8,7 @@ import '../screens/venue_detail_screen.dart';
 import 'fullscreen_gallery.dart';
 import 'venue_photo_sections.dart';
 import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/widgets/shimmer_box.dart';
 import '../../../booking/presentation/screens/booking_screen.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../favorites/presentation/widgets/favorite_button.dart';
@@ -325,6 +326,12 @@ class _CoverPhoto extends StatelessWidget {
               child: Image.network(
                 coverItem.url,
                 fit: BoxFit.cover,
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+                  return AppShimmer(
+                    child: Container(color: Colors.grey.shade300),
+                  );
+                },
                 errorBuilder: (_, __, ___) => Container(
                   color: Colors.grey.shade300,
                   child: const Icon(Icons.image_not_supported_outlined),
@@ -332,7 +339,8 @@ class _CoverPhoto extends StatelessWidget {
               ),
             );
           },
-          loading: () => Container(color: Colors.grey.shade200),
+          loading: () =>
+              AppShimmer(child: Container(color: Colors.grey.shade200)),
           error: (_, __) => Container(color: Colors.grey.shade300),
         ),
       ),
