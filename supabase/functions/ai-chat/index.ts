@@ -104,10 +104,10 @@ async function extractBookingIntent(
           content: `You're reading the tail end of a diner's chat with a restaurant-booking assistant, ending with their latest message. Extract table-booking intent and details from it. Respond ONLY with valid JSON, no other text, in this exact shape:
 {"wantsToBook": <true or false>, "venueName": "<venue name explicitly mentioned in the LATEST message, or null>", "partySize": <number of people for the reservation, or null>, "seatPreference": "<one of outdoor, window, tv, private_room, bar_counter, standard, or null>"}
 
-wantsToBook is true when the diner is clearly asking to book/reserve a table (e.g. "book it", "reserve a table for 4", "book me a table"), OR when their latest message is answering a clarifying question the assistant just asked about booking details (e.g. the assistant asked "how many people, and any seating preference?" and the diner replies "4, outdoor please" or just "4"). It is false for general browsing, venue questions, or discussion with no booking underway.
+wantsToBook is true ONLY when the diner is clearly and directly asking to book/reserve/hold a table or seat right now (e.g. "book it", "reserve a table for 4", "book me a table", "find me an available seat"), OR when their latest message is answering a clarifying question the assistant just asked to complete an ALREADY-REQUESTED booking (e.g. the assistant asked "how many people, and any seating preference?" and the diner replies "4, outdoor please" or just "4"). Merely asking whether a venue HAS a seating feature, mentioning a seating preference while just browsing, or discussing options is NOT a booking request — wantsToBook must stay false for those. Never suggest or start a booking on your own initiative from a general question; only clear booking language (or answering this flow's own follow-up question) sets this true. When genuinely unsure, prefer false.
 venueName: only set if a specific venue is named in the LATEST message — do not guess or carry over a venue from earlier context (venue continuity is handled elsewhere, outside this extraction).
 partySize: the diner's stated group size for this booking. Prefer a number given in the latest message; if the latest message doesn't restate it but an earlier message in this excerpt already gave one for the same in-progress booking, keep that value. Otherwise null — never guess a number that was never stated.
-seatPreference: only set if the diner asked for a specific seating feature (outdoor/terrace, window, TV/sports screen, private room, bar counter) anywhere in this excerpt. Otherwise null.`,
+seatPreference: the diner's stated seating want for this booking — outdoor/terrace, window, TV/sports screen, private room, or bar counter. Map what they actually want to the closest of those even if they don't use the exact word: wanting to watch football/a match/the game, or asking for a screen/sports bar, means "tv". Treat this exactly like partySize: prefer one stated in the latest message, but if they gave one earlier in this excerpt for this same in-progress booking and haven't changed it since, keep that value even if the latest message doesn't repeat it — a diner who says "I want to watch the game" while browsing and then simply replies "3 people" when asked shouldn't have to say "tv" a second time. Otherwise null.`,
         },
         ...recentTurns,
       ],
@@ -138,7 +138,12 @@ seatPreference: only set if the diner asked for a specific seating feature (outd
 async function extractFilters(
   message: string,
   openaiKey: string,
-): Promise<{ cuisine: string | null; district: string | null }> {
+): Promise<{
+  cuisine: string | null;
+  district: string | null;
+  dishKeywords: string[];
+  seatingPreference: string | null;
+}> {
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -151,9 +156,12 @@ async function extractFilters(
         {
           role: "system",
           content: `Extract structured filters from the user's venue search request. Respond ONLY with valid JSON, no other text, in this exact shape:
-{"cuisine": "<one of: asian, bakery_desserts, bbq, burgers, fast_food, fusion, georgian, italian, mediterranean, pizza, seafood, sushi, vegan, or null>", "district": "<district name mentioned, or null>"}
+{"cuisine": "<one of: asian, bakery_desserts, bbq, burgers, fast_food, fusion, georgian, italian, mediterranean, pizza, seafood, sushi, vegan, or null>", "district": "<district name mentioned, or null>", "dishKeywords": ["<specific real dish/food item names mentioned, translated to English, e.g. \\"khinkali\\", \\"mtsvadi\\", \\"khachapuri\\", \\"california roll\\">"], "seatingPreference": "<one of outdoor, window, tv, private_room, bar_counter, standard, or null>"}
 
-Only set a value if the user's message clearly and specifically asks for it. If the request is general or doesn't mention a specific cuisine, set cuisine to null. Do not guess or infer a cuisine that wasn't explicitly stated or strongly implied (e.g. "burgers" -> "burgers", "pizza" -> "pizza", "sushi" -> "sushi", but a vague request like "something good to eat" -> null).`,
+cuisine: only set if the message clearly and specifically asks for a cuisine CATEGORY, or strongly implies exactly one (e.g. "pizza" -> "pizza", "sushi" -> "sushi"). A vague request like "something good to eat" -> null. If the diner instead names specific DISHES (see dishKeywords) that span more than one cuisine category in this app's taxonomy (e.g. khinkali is tagged "georgian", mtsvadi is tagged "bbq" — naming both spans two categories), leave cuisine null rather than picking just one — dishKeywords carries that signal instead, and forcing one cuisine would wrongly exclude real venues that serve the other dish under a different cuisine tag.
+dishKeywords: specific real dish/food item names the diner explicitly named (not a cuisine category) — e.g. "khinkali", "mtsvadi", "khachapuri", "pad thai". These get matched against actual restaurant menus, not cuisine tags, so venues that genuinely serve the dish are found even if their cuisine tag doesn't obviously match. Empty array if the diner only named a cuisine/category or nothing specific.
+district: district/neighborhood name mentioned, or null.
+seatingPreference: only set if the diner asks about or wants a specific seating feature — outdoor/terrace seating, a window seat, a TV/sports screen, a private room, or bar counter seating — set this whether or not they're asking to book right now (e.g. "does it have outdoor seating?" while just browsing still counts). Map what they actually want to the closest of those even if they don't use the exact word: wanting to watch football/a match/the game, or asking for a sports bar/screen, means "tv". Otherwise null.`,
         },
         { role: "user", content: message },
       ],
@@ -164,28 +172,48 @@ Only set a value if the user's message clearly and specifically asks for it. If 
   const data = await res.json();
   try {
     const parsed = JSON.parse(data.choices?.[0]?.message?.content ?? "{}");
+    const seatingPreference = VALID_SEAT_TYPES.includes(parsed.seatingPreference)
+      ? parsed.seatingPreference
+      : null;
+    const dishKeywords = Array.isArray(parsed.dishKeywords)
+      ? parsed.dishKeywords
+        .filter((k: unknown): k is string =>
+          typeof k === "string" && k.trim().length > 0
+        )
+        .slice(0, 5)
+      : [];
     return {
       cuisine: parsed.cuisine ?? null,
       district: parsed.district ?? null,
+      dishKeywords,
+      seatingPreference,
     };
   } catch {
-    return { cuisine: null, district: null };
+    return { cuisine: null, district: null, dishKeywords: [], seatingPreference: null };
   }
 }
 
-// Fuzzy-matches a free-text district name (as GPT extracted it from the
-// diner's message, in whatever language they wrote) against the app's
-// district list (get_districts already returns names localized for
-// languageCode) and returns its id for use as search_venues_semantic's
+// Fuzzy-matches a free-text district name against the app's district
+// list and returns its id for use as search_venues_semantic's
 // p_district_id, or null if nothing matches closely enough.
+//
+// Always resolves against the ENGLISH district list, never the
+// conversation's own languageCode — districtName here comes from
+// extractFilters, which runs on `searchQuery` (already translated to
+// English by translateToEnglish before extractFilters ever sees it), so
+// it's always in English regardless of what language the diner wrote in.
+// Fetching get_districts in, say, Georgian and fuzzy-matching an English
+// "Saburtalo" against Georgian "საბურთალო" can never match — that
+// language mismatch was silently dropping the district filter on every
+// non-English request, so the search fell back to no district constraint
+// at all and could surface venues from anywhere in the city.
 async function resolveDistrictId(
   districtName: string,
-  languageCode: string,
   // deno-lint-ignore no-explicit-any
   adminClient: any,
 ): Promise<string | null> {
   const { data: districts } = await adminClient.rpc("get_districts", {
-    lang: languageCode,
+    lang: "en",
   });
   const target = districtName.trim().toLowerCase();
   if (!target) return null;
@@ -323,15 +351,6 @@ serve(async (req) => {
     );
     let explicitVenueId: string | null = null;
     let explicitVenueTitle: string | null = null;
-    // True only when the diner actually named this venue in THIS message
-    // — as opposed to it being silently carried over from conversation
-    // context below, to resolve a vague "book it". Drives whether a venue
-    // card is worth showing again (see step 6): the diner asked about
-    // this venue right now, so surfacing it is useful; a venue merely
-    // inferred from context was already shown earlier in the
-    // conversation, so repeating its card on every follow-up turn (e.g.
-    // "how many people?") would just be clutter.
-    let venueNamedThisTurn = false;
     if (bookingIntent.venueName) {
       const { data: byName } = await adminClient
         .from("venues")
@@ -343,7 +362,6 @@ serve(async (req) => {
       if (byName) {
         explicitVenueId = byName.id;
         explicitVenueTitle = byName.title;
-        venueNamedThisTurn = true;
       }
     }
 
@@ -426,6 +444,12 @@ serve(async (req) => {
     }
 
     let matchedVenueIds: string[];
+    // Set inside the search branch below when the diner asked about a
+    // seating feature (outdoor, window, etc.) — used after ranking to
+    // prefer venues that actually have it, and to tell GPT plainly when
+    // NONE of the matched venues do, instead of letting it guess.
+    let seatingPreferenceRequested: string | null = null;
+    let seatingPreferenceUnmet = false;
     if (explicitVenueId) {
       // Either the diner named exactly one venue, or a vague booking
       // message got resolved to the venue this conversation was already
@@ -476,7 +500,7 @@ serve(async (req) => {
       const queryEmbedding = embeddingData.data[0].embedding;
 
       const districtId = filters.district
-        ? await resolveDistrictId(filters.district, languageCode, adminClient)
+        ? await resolveDistrictId(filters.district, adminClient)
         : null;
 
       const CANDIDATE_COUNT = 8;
@@ -493,6 +517,50 @@ serve(async (req) => {
 
       const candidates: { venue_id: string; similarity: number }[] =
         matches ?? [];
+
+      // 5a. Real-menu dish match. A single hard cuisine filter can't
+      // represent "khinkali and mtsvadi" — this app tags khinkali under
+      // "georgian" and mtsvadi under "bbq", two different cuisine values,
+      // so whichever one the filter above locked onto silently excludes
+      // real venues serving the other dish. Checking actual venue_dishes
+      // content rescues those: a venue confirmed to serve a named dish is
+      // stronger, more concrete evidence than semantic similarity, so it
+      // both boosts an existing candidate's score and pulls in venues the
+      // semantic/cuisine filter would have missed entirely.
+      seatingPreferenceRequested = filters.seatingPreference;
+      if (filters.dishKeywords.length > 0) {
+        const orClause = filters.dishKeywords
+          .map((k) => `name.ilike.%${k.replace(/[%_,]/g, "")}%`)
+          .join(",");
+        const { data: dishMatches } = await adminClient
+          .from("venue_dishes")
+          .select("venue_id")
+          .or(orClause);
+        const dishVenueIds = new Set(
+          (dishMatches ?? []).map((d: { venue_id: string }) => d.venue_id),
+        );
+
+        for (const c of candidates) {
+          if (dishVenueIds.has(c.venue_id)) {
+            c.similarity = Math.max(c.similarity, 0.92);
+          }
+        }
+
+        const alreadyIn = new Set(candidates.map((c) => c.venue_id));
+        const newIds = [...dishVenueIds].filter((id) => !alreadyIn.has(id));
+        if (newIds.length > 0) {
+          let eligible = adminClient
+            .from("venues")
+            .select("id")
+            .in("id", newIds)
+            .eq("is_active", true);
+          if (districtId) eligible = eligible.eq("district_id", districtId);
+          const { data: eligibleRows } = await eligible;
+          for (const v of eligibleRows ?? []) {
+            candidates.push({ venue_id: v.id, similarity: 0.9 });
+          }
+        }
+      }
 
       // 5b. Verified-diner re-rank. "Verified" because, unlike the public
       // ratings anyone can leave, these rows only exist because someone
@@ -524,22 +592,74 @@ serve(async (req) => {
           return { venueId: c.venue_id, finalScore };
         });
         ranked.sort((a, b) => b.finalScore - a.finalScore);
-        matchedVenueIds = ranked.slice(0, FINAL_COUNT).map((r) => r.venueId);
+
+        // If a seating feature was requested, actually filter to venues
+        // that have it rather than just hoping GPT mentions it correctly
+        // — this is what makes "I couldn't find one with outdoor seating"
+        // a real, checked answer instead of a guess. Falls back to the
+        // full ranked list (flagged unmet) so there's still something to
+        // suggest when truly none qualify.
+        let finalRanked = ranked;
+        if (seatingPreferenceRequested) {
+          const wantedSeatType = seatingPreferenceRequested;
+          const rankedIds = ranked.map((r) => r.venueId);
+          const { data: seatTypeRows } = await adminClient
+            .from("seats")
+            .select("venue_id, seat_type")
+            .in("venue_id", rankedIds)
+            .eq("is_bookable", true);
+          const venuesWithPreference = new Set(
+            (seatTypeRows ?? [])
+              .filter((s: { seat_type: string[] | null }) =>
+                (s.seat_type ?? []).includes(wantedSeatType)
+              )
+              .map((s: { venue_id: string }) => s.venue_id),
+          );
+          const matching = ranked.filter((r) =>
+            venuesWithPreference.has(r.venueId)
+          );
+          if (matching.length > 0) {
+            finalRanked = matching;
+          } else {
+            seatingPreferenceUnmet = true;
+          }
+        }
+
+        matchedVenueIds = finalRanked.slice(0, FINAL_COUNT).map((r) =>
+          r.venueId
+        );
       } else {
         matchedVenueIds = [];
       }
     }
 
-    // Venue CARDS (the client-facing recommendedVenues below) are only
-    // worth showing when the diner is actually discovering venues right
-    // now — a real search, or a venue they named this message. A venue
-    // resolved purely from conversation context, to answer a vague "book
-    // it"/"how many people?" continuation, was already shown earlier in
-    // the conversation; repeating its card on every follow-up turn would
-    // just be clutter. venueContext (GPT's text description) is built
+    // Whether THIS reply is going to be the party-size clarifying
+    // question rather than an actual recommendation or completed
+    // booking — knowable straight from bookingIntent, before any search
+    // even runs. A vague first message like "book me a table for
+    // tonight" has no venue, no district, no cuisine, nothing real to
+    // search on — running the broad semantic search anyway (needed so
+    // GPT has some real venue to ground the question in) surfaces
+    // whatever it weakly matches, essentially arbitrary. Showing that as
+    // a venue CARD right when the actual reply is "how many people?" —
+    // not a recommendation at all — reads as if the AI already picked
+    // somewhere, and it hasn't.
+    const willAskForPartySize = bookingIntent.wantsToBook &&
+      !bookingIntent.partySize;
+
+    // Venue CARDS (the client-facing recommendedVenues below) are shown
+    // for every reply except the bare "still gathering basics" clarifying
+    // question above — that's the one case where nothing has actually
+    // been decided yet, so a photo would read as a pick that was never
+    // made. The moment the diner has given enough to actually act on
+    // (party size in hand, whether stated just now or earlier in the
+    // conversation), the reply either completes a booking or gives a
+    // real recommendation — either way, showing which real place that is
+    // matters more than avoiding a repeat of a card shown a message or
+    // two ago. venueContext (GPT's text description) is built
     // regardless — GPT still needs the venue's real info to talk about it
     // and to ask sensible clarifying questions.
-    const shouldShowVenueCards = !explicitVenueId || venueNamedThisTurn;
+    const shouldShowVenueCards = !willAskForPartySize;
 
     // 6. Pull full details for the matched venues to give GPT real
     // context, and build a trimmed client-facing version with cover
@@ -787,9 +907,9 @@ Rules you must follow:
 - If truly nothing in the list matches, say so plainly and warmly rather than forcing a bad recommendation
 - Keep venue names exactly as given, don't translate them
 - Do not use emojis excessively — at most one, only if it clearly fits naturally
-- Only mention seat availability, capacity, or features (outdoor, near TV, private room, etc.) using the "Seating" info given for that venue below — never guess or assume it if a venue has no Seating line
+- Only mention seat availability, capacity, or features (outdoor, near TV, private room, etc.) using the "Seating" info given for that venue below — never guess, assume, or imply a feature that venue's Seating line doesn't explicitly confirm, even if the venue otherwise seems like a perfect fit. If a venue has no Seating line at all, say nothing about its seating — don't fill the silence with a guess.
 - If a venue has "Verified diner feedback" listed, that's from people who actually dined there after booking through the app — a stronger signal than the general Rating. Weigh it accordingly, and feel free to mention it (e.g. "people who've actually eaten here rate it highly") when it supports the pick. Don't mention it if it's missing for a venue.
-- Budget math: if the user states a budget (per person or total, in GEL or any currency they name), use each venue's "Menu" line — real prices, not the general price_tier label — to actually calculate whether it fits, accounting for party size. Name specific dishes that work within budget when it's relevant. Never recommend a venue whose menu clearly runs over what they said they want to spend, and if a listed venue doesn't fit, say so plainly instead of glossing over it — recommend the closest affordable option from the list instead, or be honest if none fit.
+- Budget math: if the user states a budget (per person or total, in GEL or any currency they name), use each venue's "Menu" line — real prices, not the general price_tier label — to actually calculate whether it fits, accounting for party size. When you total more than one item, write the addition out step by step right before the total (e.g. "22.5 + 14 + 14 + 14 = 64.5") and re-check it adds up — never state a total that doesn't match the sum of the individual prices you just listed. Build a genuinely complete order for the whole group where the budget allows (a drink for each person, not just one shared item for three people), not the smallest order that happens to fit. Name specific dishes that work within budget. Never recommend a venue whose menu clearly runs over what they said they want to spend, and if a listed venue doesn't fit, say so plainly instead of glossing over it — recommend the closest affordable option from the list instead, or be honest if none fit.
 - You cannot finalize a booking yourself. When the diner asks to book a table, use the "Booking suggestion" note below (only present when they asked to book) — follow whatever it tells you to do:
   - If it describes a found seat, tell them which seat you found and its key features/capacity in one warm sentence, and that they can review it and confirm right there in the chat — a card with an editable party size/time and a Book button appears below your reply. Never claim you've already booked it.
   - If it says the diner hasn't given a party size yet, do NOT invent one or describe any specific seat — just ask, warmly and briefly, how many people the reservation is for (and mention you can also match a seating preference like outdoor/window/private room if they have one). No booking card appears for this reply, so don't refer to one.
@@ -806,6 +926,20 @@ ${
         ? `\nThis diner's saved cuisine interests (from their profile): ${
           interestCuisineNames.join(", ")
         }. The venue list below is already biased toward these when they didn't ask for a specific cuisine — feel free to mention that naturally (e.g. "since you're into Georgian and Italian food, ...") when it fits, but don't force it into every reply.`
+        : ""
+    }${
+      seatingPreferenceRequested
+        ? seatingPreferenceUnmet
+          ? `\nThe diner specifically asked about ${
+            seatingPreferenceRequested.replace(/_/g, " ")
+          } seating. NONE of the venues listed below actually have that — you must say so plainly and honestly (e.g. "I couldn't find a place with ${
+            seatingPreferenceRequested.replace(/_/g, " ")
+          } seating matching what you're looking for right now") before optionally still offering these as alternatives without that feature, or suggesting they try a different area. Never claim any of them have ${
+            seatingPreferenceRequested.replace(/_/g, " ")
+          } seating — that would be inventing something the venue doesn't have.`
+          : `\nThe diner specifically asked about ${
+            seatingPreferenceRequested.replace(/_/g, " ")
+          } seating — every venue listed below has been confirmed to actually have it, so you can mention that with confidence.`
         : ""
     }
 

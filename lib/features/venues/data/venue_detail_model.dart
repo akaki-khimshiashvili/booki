@@ -126,6 +126,7 @@ class VenueDish {
   final num? price;
   final String? photoPath;
   final int sortOrder;
+  final int? avgPrepMinutes;
 
   VenueDish({
     required this.id,
@@ -134,6 +135,7 @@ class VenueDish {
     this.price,
     this.photoPath,
     required this.sortOrder,
+    this.avgPrepMinutes,
   });
 
   factory VenueDish.fromJson(Map<String, dynamic> json) {
@@ -144,6 +146,7 @@ class VenueDish {
       price: json['price'] as num?,
       photoPath: json['photo_path'] as String?,
       sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+      avgPrepMinutes: (json['avg_prep_minutes'] as num?)?.toInt(),
     );
   }
 

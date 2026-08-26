@@ -128,7 +128,9 @@ class VenueRepository {
     try {
       final data = await _client
           .from('venue_dishes')
-          .select('id, name, description, price, photo_path, sort_order')
+          .select(
+            'id, name, description, price, photo_path, sort_order, avg_prep_minutes',
+          )
           .eq('venue_id', venueId)
           .order('sort_order');
       return (data as List)

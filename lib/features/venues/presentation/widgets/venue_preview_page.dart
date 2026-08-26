@@ -239,11 +239,17 @@ class _PreviewContent extends StatelessWidget {
             ],
           ),
         ),
-        DishesSection(dishesAsync: dishesAsync),
+        // The real menu — every dish from venue_dishes with its price and
+        // (when available) photo and prep time, not just the handful that
+        // happen to have a photo. This is what a diner tapping a venue
+        // card straight out of an AI chat reply actually wants to see:
+        // the same real menu the AI itself was already grounding its
+        // recommendation in.
+        FullMenuSection(dishesAsync: dishesAsync),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
           child: Text(
-            'Menu',
+            'Menu photos',
             style: Theme.of(
               context,
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),

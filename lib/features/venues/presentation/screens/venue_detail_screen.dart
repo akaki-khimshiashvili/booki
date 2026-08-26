@@ -543,15 +543,12 @@ class _MenuTab extends StatelessWidget {
                       context,
                     ),
                   ),
-                  // Dishes (venue_dishes photos — the same data behind the
-                  // AI's "Signature dishes" context) can still be non-empty
-                  // even when there are no raw menu/food uploads, so it's
-                  // shown regardless of the branch below.
+                  // The real menu (venue_dishes — the same data behind the
+                  // AI's own recommendations and budget math) can still be
+                  // non-empty even when there are no raw menu/food photo
+                  // uploads, so it's shown regardless of the branch below.
                   SliverToBoxAdapter(
-                    child: DishesSection(
-                      dishesAsync: dishesAsync,
-                      limited: false,
-                    ),
+                    child: FullMenuSection(dishesAsync: dishesAsync),
                   ),
                   const SliverFillRemaining(
                     hasScrollBody: false,
@@ -569,10 +566,7 @@ class _MenuTab extends StatelessWidget {
                   ),
                 ),
                 SliverToBoxAdapter(
-                  child: DishesSection(
-                    dishesAsync: dishesAsync,
-                    limited: false,
-                  ),
+                  child: FullMenuSection(dishesAsync: dishesAsync),
                 ),
                 SliverPadding(
                   padding: const EdgeInsets.all(20),

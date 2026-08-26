@@ -284,20 +284,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
         ),
       ),
       appBar: AppBar(
-        title: Row(
-          children: [
-            Icon(
-              Icons.auto_awesome,
-              size: 20,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(width: 8),
-            const Text('Booki AI'),
-          ],
-        ),
+        title: const Text('Booki AI'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.casino_outlined),
+            icon: const Icon(Icons.question_mark),
             tooltip: l10n.randomizerTooltip,
             onPressed: _openRandomizer,
           ),
