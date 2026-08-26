@@ -6,6 +6,7 @@ import '../../data/venue_review_model.dart';
 import '../providers/venue_review_provider.dart';
 import 'review_composer_sheet.dart';
 import '../../../../core/services/haptics_service.dart';
+import '../../../../core/widgets/press_feedback.dart';
 
 const _collapsedCharLimit = 150;
 
@@ -75,15 +76,17 @@ class ReviewSection extends ConsumerWidget {
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),
             ),
-            OutlinedButton.icon(
-              onPressed: () => showReviewComposer(
-                context,
-                venueId: venueId,
-                existingReview: myReview,
-              ),
-              icon: Icon(myReview != null ? Icons.edit_outlined : Icons.add),
-              label: Text(
-                myReview != null ? 'Edit Your Review' : 'Write a Review',
+            PressFeedback(
+              child: OutlinedButton.icon(
+                onPressed: () => showReviewComposer(
+                  context,
+                  venueId: venueId,
+                  existingReview: myReview,
+                ),
+                icon: Icon(myReview != null ? Icons.edit_outlined : Icons.add),
+                label: Text(
+                  myReview != null ? 'Edit Your Review' : 'Write a Review',
+                ),
               ),
             ),
           ],
@@ -154,6 +157,7 @@ class _ReviewCardState extends State<_ReviewCard> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final review = widget.review;
     final comment = review.comment ?? '';
     final isLong = comment.length > _collapsedCharLimit;
@@ -161,17 +165,25 @@ class _ReviewCardState extends State<_ReviewCard> {
         ? comment
         : '${comment.substring(0, _collapsedCharLimit)}...';
 
+    // Every review is its own flat card now — this app's usual no-shadow
+    // surface — instead of "mine" alone getting a tinted box and everyone
+    // else's review floating with no container at all. Mine keeps a
+    // primary-tinted border so it's still clearly distinct at a glance
+    // (apple-design §16 — the hierarchy comes from consistent structure,
+    // not an inconsistent one).
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: widget.isMine ? const EdgeInsets.all(12) : EdgeInsets.zero,
-      decoration: widget.isMine
-          ? BoxDecoration(
-              color: Theme.of(
-                context,
-              ).colorScheme.primaryContainer.withValues(alpha: 0.25),
-              borderRadius: BorderRadius.circular(12),
-            )
-          : null,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: widget.isMine
+              ? colorScheme.primary.withValues(alpha: 0.4)
+              : colorScheme.outline.withValues(alpha: 0.12),
+          width: widget.isMine ? 1.4 : 1,
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -228,16 +240,18 @@ class _ReviewCardState extends State<_ReviewCard> {
                 }),
               ),
               if (widget.isMine) ...[
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, size: 18),
-                  onSelected: (value) {
-                    if (value == 'edit') widget.onEdit?.call();
-                    if (value == 'delete') widget.onDelete?.call();
-                  },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    PopupMenuItem(value: 'delete', child: Text('Delete')),
-                  ],
+                PressFeedback(
+                  child: PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, size: 18),
+                    onSelected: (value) {
+                      if (value == 'edit') widget.onEdit?.call();
+                      if (value == 'delete') widget.onDelete?.call();
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(value: 'edit', child: Text('Edit')),
+                      PopupMenuItem(value: 'delete', child: Text('Delete')),
+                    ],
+                  ),
                 ),
               ],
             ],

@@ -1,8 +1,11 @@
 // lib/features/venues/presentation/widgets/venue_photo_sections.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/services/haptics_service.dart';
+import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../data/venue_detail_model.dart';
+import 'dish_detail_card.dart';
 import 'fullscreen_gallery.dart';
 
 /// How many tiles show before a "view more" tile takes the last slot —
@@ -161,101 +164,122 @@ class _MenuRow extends StatelessWidget {
 
   const _MenuRow({required this.dish});
 
+  void _open(BuildContext context) {
+    // Anchors the popup to this row's own on-screen center (not the exact
+    // finger pixel — a stable target beats a jittery one) so it grows out
+    // of the row that was tapped (apple-design §7).
+    final box = context.findRenderObject() as RenderBox;
+    final origin = box.localToGlobal(box.size.center(Offset.zero));
+    HapticsService.tap();
+    showDishDetailCard(context, dish: dish, origin: origin);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final photoUrl = dish.photoUrl;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: photoUrl != null
-                ? Image.network(
-                    photoUrl,
-                    width: 56,
-                    height: 56,
-                    fit: BoxFit.cover,
-                    loadingBuilder: (context, child, progress) {
-                      if (progress == null) return child;
-                      return AppShimmer(
-                        child: Container(
-                          width: 56,
-                          height: 56,
-                          color: colorScheme.surfaceContainerHigh,
-                        ),
-                      );
-                    },
-                    errorBuilder: (_, __, ___) =>
-                        _MenuRow._placeholderThumb(colorScheme),
-                  )
-                : _MenuRow._placeholderThumb(colorScheme),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
+    return PressFeedback(
+      scale: 0.98,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _open(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  dish.name,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: photoUrl != null
+                      ? Image.network(
+                          photoUrl,
+                          width: 56,
+                          height: 56,
+                          fit: BoxFit.cover,
+                          loadingBuilder: (context, child, progress) {
+                            if (progress == null) return child;
+                            return AppShimmer(
+                              child: Container(
+                                width: 56,
+                                height: 56,
+                                color: colorScheme.surfaceContainerHigh,
+                              ),
+                            );
+                          },
+                          errorBuilder: (_, __, ___) =>
+                              _MenuRow._placeholderThumb(colorScheme),
+                        )
+                      : _MenuRow._placeholderThumb(colorScheme),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        dish.name,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (dish.description != null &&
+                          dish.description!.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          dish.description!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                if (dish.description != null &&
-                    dish.description!.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    dish.description!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (dish.price != null)
-                Text(
-                  '${dish.price} GEL',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              if (dish.avgPrepMinutes != null) ...[
-                const SizedBox(height: 3),
-                Row(
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.schedule_outlined,
-                      size: 13,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 3),
-                    Text(
-                      '~${dish.avgPrepMinutes} min',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+                    if (dish.price != null)
+                      Text(
+                        '${dish.price} GEL',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
+                    if (dish.avgPrepMinutes != null) ...[
+                      const SizedBox(height: 3),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.schedule_outlined,
+                            size: 13,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            '~${dish.avgPrepMinutes} min',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ],
-            ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }

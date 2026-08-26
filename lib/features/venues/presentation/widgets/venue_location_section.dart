@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../../core/providers/user_location_provider.dart';
 import '../../../../core/services/distance_service.dart';
+import '../../../../core/widgets/press_feedback.dart';
 import 'directions_picker_sheet.dart';
 
 class VenueLocationSection extends ConsumerWidget {
@@ -174,15 +175,17 @@ class VenueLocationSection extends ConsumerWidget {
 
         SizedBox(
           width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: () => showDirectionsPicker(
-              context,
-              destLat: latitude,
-              destLng: longitude,
-              venueTitle: venueTitle,
+          child: PressFeedback(
+            child: OutlinedButton.icon(
+              onPressed: () => showDirectionsPicker(
+                context,
+                destLat: latitude,
+                destLng: longitude,
+                venueTitle: venueTitle,
+              ),
+              icon: const Icon(Icons.directions_outlined),
+              label: const Text('Get Directions'),
             ),
-            icon: const Icon(Icons.directions_outlined),
-            label: const Text('Get Directions'),
           ),
         ),
       ],

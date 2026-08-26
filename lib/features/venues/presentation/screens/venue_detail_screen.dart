@@ -15,6 +15,7 @@ import '../widgets/social_contact_button.dart';
 import '../../../../core/widgets/open_status_badge.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../core/services/haptics_service.dart';
+import '../../../../core/widgets/press_feedback.dart';
 import '../../../booking/presentation/screens/booking_screen.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../favorites/presentation/widgets/favorite_button.dart';
@@ -166,11 +167,13 @@ class _VenueHeader extends ConsumerWidget {
                 left: 8,
                 child: SafeArea(
                   bottom: false,
-                  child: CircleAvatar(
-                    backgroundColor: Colors.black.withValues(alpha: 0.5),
-                    child: IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () => Navigator.of(context).pop(),
+                  child: PressFeedback(
+                    child: CircleAvatar(
+                      backgroundColor: Colors.black.withValues(alpha: 0.5),
+                      child: IconButton(
+                        icon: const Icon(Icons.arrow_back, color: Colors.white),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
                     ),
                   ),
                 ),
@@ -343,15 +346,17 @@ class _OverviewTab extends StatelessWidget {
     return [
       SizedBox(
         width: double.infinity,
-        child: FilledButton.icon(
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) =>
-                  BookingScreen(venueId: venue.id, venueTitle: venue.title),
+        child: PressFeedback(
+          child: FilledButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) =>
+                    BookingScreen(venueId: venue.id, venueTitle: venue.title),
+              ),
             ),
+            icon: const Icon(Icons.event_seat_outlined),
+            label: Text(l10n.bookATable),
           ),
-          icon: const Icon(Icons.event_seat_outlined),
-          label: Text(l10n.bookATable),
         ),
       ),
       const SizedBox(height: 20),
@@ -416,37 +421,42 @@ class _OverviewTab extends StatelessWidget {
                     itemCount: highlights.length,
                     separatorBuilder: (_, __) => const SizedBox(width: 10),
                     itemBuilder: (context, index) {
-                      return GestureDetector(
-                        onTap: () {
-                          HapticsService.tap();
-                          _openGallery(context, highlights, index);
-                        },
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: Hero(
-                            tag: mediaHeroTag(highlights[index].id),
-                            child: Image.network(
-                              highlights[index].url,
-                              width: 220,
-                              height: 180,
-                              fit: BoxFit.cover,
-                              loadingBuilder: (context, child, progress) {
-                                if (progress == null) return child;
-                                return AppShimmer(
-                                  child: Container(
-                                    width: 220,
-                                    height: 180,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.surfaceContainerHigh,
-                                  ),
-                                );
-                              },
-                              errorBuilder: (_, __, ___) => Container(
+                      return PressFeedback(
+                        scale: 0.97,
+                        child: GestureDetector(
+                          onTap: () {
+                            HapticsService.tap();
+                            _openGallery(context, highlights, index);
+                          },
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Hero(
+                              tag: mediaHeroTag(highlights[index].id),
+                              child: Image.network(
+                                highlights[index].url,
                                 width: 220,
                                 height: 180,
-                                color: Colors.grey.shade300,
-                                child: const Icon(Icons.broken_image_outlined),
+                                fit: BoxFit.cover,
+                                loadingBuilder: (context, child, progress) {
+                                  if (progress == null) return child;
+                                  return AppShimmer(
+                                    child: Container(
+                                      width: 220,
+                                      height: 180,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.surfaceContainerHigh,
+                                    ),
+                                  );
+                                },
+                                errorBuilder: (_, __, ___) => Container(
+                                  width: 220,
+                                  height: 180,
+                                  color: Colors.grey.shade300,
+                                  child: const Icon(
+                                    Icons.broken_image_outlined,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -659,77 +669,80 @@ class _PhotoGrid extends StatelessWidget {
       ),
       itemBuilder: (context, index) {
         final item = items[index];
-        return GestureDetector(
-          onTap: () {
-            HapticsService.tap();
-            Navigator.of(context).push(
-              galleryRoute(
-                items: items
-                    .map((m) => GalleryPhoto(id: m.id, url: m.url))
-                    .toList(),
-                initialIndex: index,
-              ),
-            );
-          },
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Hero(
-                  tag: mediaHeroTag(item.id),
-                  child: Image.network(
-                    item.url,
-                    fit: BoxFit.cover,
-                    loadingBuilder: (context, child, progress) {
-                      if (progress == null) return child;
-                      return AppShimmer(
-                        child: Container(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHigh,
-                        ),
-                      );
-                    },
-                    errorBuilder: (_, __, ___) => Container(
-                      color: Colors.grey.shade300,
-                      child: const Icon(Icons.broken_image_outlined),
+        return PressFeedback(
+          scale: 0.97,
+          child: GestureDetector(
+            onTap: () {
+              HapticsService.tap();
+              Navigator.of(context).push(
+                galleryRoute(
+                  items: items
+                      .map((m) => GalleryPhoto(id: m.id, url: m.url))
+                      .toList(),
+                  initialIndex: index,
+                ),
+              );
+            },
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Hero(
+                    tag: mediaHeroTag(item.id),
+                    child: Image.network(
+                      item.url,
+                      fit: BoxFit.cover,
+                      loadingBuilder: (context, child, progress) {
+                        if (progress == null) return child;
+                        return AppShimmer(
+                          child: Container(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainerHigh,
+                          ),
+                        );
+                      },
+                      errorBuilder: (_, __, ___) => Container(
+                        color: Colors.grey.shade300,
+                        child: const Icon(Icons.broken_image_outlined),
+                      ),
                     ),
                   ),
-                ),
-                // venue_detail_screen.dart — replace the label block inside _PhotoGrid
-                if (item.label != null && item.label!.isNotEmpty)
-                  Positioned(
-                    left: 8,
-                    bottom: 8,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            item.label!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                  // venue_detail_screen.dart — replace the label block inside _PhotoGrid
+                  if (item.label != null && item.label!.isNotEmpty)
+                    Positioned(
+                      left: 8,
+                      bottom: 8,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.55),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              item.label!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -797,10 +810,12 @@ class _ContactButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      icon: FaIcon(icon, size: 16),
-      label: Text(label),
+    return PressFeedback(
+      child: OutlinedButton.icon(
+        onPressed: onTap,
+        icon: FaIcon(icon, size: 16),
+        label: Text(label),
+      ),
     );
   }
 }
