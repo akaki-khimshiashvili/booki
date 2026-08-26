@@ -430,6 +430,18 @@ class _OverviewTab extends StatelessWidget {
                               width: 220,
                               height: 180,
                               fit: BoxFit.cover,
+                              loadingBuilder: (context, child, progress) {
+                                if (progress == null) return child;
+                                return AppShimmer(
+                                  child: Container(
+                                    width: 220,
+                                    height: 180,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.surfaceContainerHigh,
+                                  ),
+                                );
+                              },
                               errorBuilder: (_, __, ___) => Container(
                                 width: 220,
                                 height: 180,
@@ -669,6 +681,16 @@ class _PhotoGrid extends StatelessWidget {
                   child: Image.network(
                     item.url,
                     fit: BoxFit.cover,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return AppShimmer(
+                        child: Container(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceContainerHigh,
+                        ),
+                      );
+                    },
                     errorBuilder: (_, __, ___) => Container(
                       color: Colors.grey.shade300,
                       child: const Icon(Icons.broken_image_outlined),

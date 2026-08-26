@@ -42,6 +42,7 @@ class _AppShimmerState extends State<AppShimmer>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _breath;
+  bool? _reduceMotion;
 
   @override
   void initState() {
@@ -49,8 +50,27 @@ class _AppShimmerState extends State<AppShimmer>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1900),
-    )..repeat(reverse: true);
+    );
     _breath = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (_reduceMotion == reduceMotion) return;
+    _reduceMotion = reduceMotion;
+    if (reduceMotion) {
+      // Reduced motion means fewer/gentler, not zero (apple-design §14,
+      // animate's reduced-motion rule): hold a fixed, quiet glow instead
+      // of breathing — a loading region still reads as distinct from
+      // settled content without the oscillation.
+      _controller.stop();
+      _controller.value = 0.35;
+    } else {
+      _controller.repeat(reverse: true);
+    }
   }
 
   @override

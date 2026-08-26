@@ -1,6 +1,7 @@
 // lib/features/venues/presentation/widgets/venue_photo_sections.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/shimmer_box.dart';
 import '../../data/venue_detail_model.dart';
 import 'fullscreen_gallery.dart';
 
@@ -106,7 +107,8 @@ List<_DishGroup> _groupDishesByCategory(List<VenueDish> dishes) {
     groups.add(
       _DishGroup(
         categoryName: null,
-        dishes: uncategorized..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)),
+        dishes: uncategorized
+          ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)),
       ),
     );
   }
@@ -178,6 +180,16 @@ class _MenuRow extends StatelessWidget {
                     width: 56,
                     height: 56,
                     fit: BoxFit.cover,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return AppShimmer(
+                        child: Container(
+                          width: 56,
+                          height: 56,
+                          color: colorScheme.surfaceContainerHigh,
+                        ),
+                      );
+                    },
                     errorBuilder: (_, __, ___) =>
                         _MenuRow._placeholderThumb(colorScheme),
                   )
@@ -410,6 +422,14 @@ class _MenuPhotoTile extends StatelessWidget {
               child: Image.network(
                 item.url,
                 fit: BoxFit.cover,
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+                  return AppShimmer(
+                    child: Container(
+                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                    ),
+                  );
+                },
                 errorBuilder: (_, __, ___) => Container(
                   color: Colors.grey.shade300,
                   child: const Icon(Icons.broken_image_outlined),
