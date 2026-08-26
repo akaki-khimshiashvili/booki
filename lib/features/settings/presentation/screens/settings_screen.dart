@@ -5,12 +5,17 @@ import '../../../../core/widgets/app_bottom_nav.dart';
 import '../../../../core/providers/theme_provider.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/haptics_provider.dart';
+import '../../../../core/services/haptics_service.dart';
 import '../../../../core/widgets/editable_text_tile.dart';
+import '../../../../core/widgets/filter_chips.dart';
+import '../../../../core/widgets/press_feedback.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../onboarding/presentation/screens/cuisine_interest_screen.dart';
 import '../providers/profile_provider.dart';
 import '../widgets/delete_account_dialog.dart';
+
+const _themeModes = [ThemeMode.light, ThemeMode.dark, ThemeMode.system];
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -26,25 +31,32 @@ class SettingsScreen extends ConsumerWidget {
     final profileAsync = ref.watch(userProfileProvider);
     final hapticsEnabled = ref.watch(hapticsControllerProvider);
 
+    final themeIndex = _themeModes.indexOf(themeMode);
+    final languageIndex = supportedLocales.indexWhere(
+      (l) => l.languageCode == locale.languageCode,
+    );
+
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settings)),
       body: ListView(
-        padding: EdgeInsets.only(bottom: AppBottomNav.reservedHeight(context)),
+        padding: EdgeInsets.fromLTRB(
+          0,
+          8,
+          0,
+          16 + AppBottomNav.reservedHeight(context),
+        ),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Text(
-              'Account',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-          ),
-          profileAsync.when(
-            data: (profile) => Column(
-              children: [
+          // Every grouped card below shares one language: a flat,
+          // no-shadow surface (this app's own card convention, kept
+          // consistent rather than reinvented) that reads as the
+          // instantly-familiar iOS "inset grouped" settings list
+          // (apple-design §16 — build on what people already know).
+          _SettingsSection(
+            title: 'Account',
+            child: profileAsync.when(
+              data: (profile) => _SettingsRows([
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -71,149 +83,139 @@ class SettingsScreen extends ConsumerWidget {
                       .read(profileUpdateProvider.notifier)
                       .updateFullName(newValue),
                 ),
-                ListTile(
-                  leading: const Icon(Icons.restaurant_menu),
-                  title: Text(l10n.changeInterests),
-                  subtitle: profile.cuisineInterests.isNotEmpty
-                      ? Text(
-                          l10n.interestsSelectedCount(
-                            profile.cuisineInterests.length,
+                PressFeedback(
+                  child: ListTile(
+                    leading: const Icon(Icons.restaurant_menu),
+                    title: Text(l10n.changeInterests),
+                    subtitle: profile.cuisineInterests.isNotEmpty
+                        ? Text(
+                            l10n.interestsSelectedCount(
+                              profile.cuisineInterests.length,
+                            ),
+                          )
+                        : null,
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      HapticsService.tap();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => CuisineInterestScreen(
+                            isOnboarding: false,
+                            initialSelection: profile.cuisineInterests,
                           ),
-                        )
-                      : null,
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => CuisineInterestScreen(
-                        isOnboarding: false,
-                        initialSelection: profile.cuisineInterests,
-                      ),
-                    ),
+                        ),
+                      );
+                    },
                   ),
                 ),
-              ],
-            ),
-            loading: () => const Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-            error: (err, _) => Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text('Failed to load profile: $err'),
-            ),
-          ),
-
-          const SizedBox(height: 32),
-
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              l10n.appearance,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
+              ]),
+              loading: () => const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (err, _) => Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('Failed to load profile: $err'),
               ),
             ),
           ),
-          _ThemeOptionTile(
-            label: l10n.lightMode,
-            icon: Icons.light_mode_outlined,
-            selected: themeMode == ThemeMode.light,
-            onTap: () => ref
-                .read(themeControllerProvider.notifier)
-                .setThemeMode(ThemeMode.light),
-          ),
-          _ThemeOptionTile(
-            label: l10n.darkMode,
-            icon: Icons.dark_mode_outlined,
-            selected: themeMode == ThemeMode.dark,
-            onTap: () => ref
-                .read(themeControllerProvider.notifier)
-                .setThemeMode(ThemeMode.dark),
-          ),
-          _ThemeOptionTile(
-            label: l10n.systemMode,
-            icon: Icons.settings_suggest_outlined,
-            selected: themeMode == ThemeMode.system,
-            onTap: () => ref
-                .read(themeControllerProvider.notifier)
-                .setThemeMode(ThemeMode.system),
-          ),
 
-          const SizedBox(height: 32),
-
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              l10n.language,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
+          // Theme and language each collapse from three/two stacked list
+          // rows into one segmented pill — the same spring-driven sliding
+          // capsule used for the filter sheet's Cuisine/District switcher,
+          // so picking among a few mutually-exclusive options feels and
+          // moves the same way everywhere in the app.
+          _SettingsSection(
+            title: l10n.appearance,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: PillTabBar(
+                labels: [l10n.lightMode, l10n.darkMode, l10n.systemMode],
+                activeIndex: themeIndex < 0 ? 2 : themeIndex,
+                onChanged: (i) {
+                  HapticsService.tap();
+                  ref
+                      .read(themeControllerProvider.notifier)
+                      .setThemeMode(_themeModes[i]);
+                },
               ),
             ),
           ),
-          ...supportedLocales.map((loc) {
-            final selected = loc.languageCode == locale.languageCode;
-            return ListTile(
-              leading: const Icon(Icons.language),
-              title: Text(_languageLabels[loc.languageCode]!),
-              trailing: selected
-                  ? Icon(
-                      Icons.check,
-                      color: Theme.of(context).colorScheme.primary,
-                    )
-                  : null,
-              onTap: () =>
-                  ref.read(localeControllerProvider.notifier).setLocale(loc),
-            );
-          }),
 
-          const SizedBox(height: 32),
-
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              l10n.haptics,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
+          _SettingsSection(
+            title: l10n.language,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: PillTabBar(
+                labels: supportedLocales
+                    .map((l) => _languageLabels[l.languageCode]!)
+                    .toList(),
+                activeIndex: languageIndex < 0 ? 0 : languageIndex,
+                onChanged: (i) {
+                  HapticsService.tap();
+                  ref
+                      .read(localeControllerProvider.notifier)
+                      .setLocale(supportedLocales[i]);
+                },
               ),
             ),
           ),
-          SwitchListTile(
-            secondary: const Icon(Icons.vibration),
-            title: Text(l10n.hapticFeedback),
-            value: hapticsEnabled,
-            onChanged: (value) =>
-                ref.read(hapticsControllerProvider.notifier).setEnabled(value),
+
+          _SettingsSection(
+            title: l10n.haptics,
+            child: SwitchListTile(
+              secondary: const Icon(Icons.vibration),
+              title: Text(l10n.hapticFeedback),
+              value: hapticsEnabled,
+              onChanged: (value) => ref
+                  .read(hapticsControllerProvider.notifier)
+                  .setEnabled(value),
+            ),
           ),
 
-          const SizedBox(height: 32),
-
-          ListTile(
-            leading: Icon(
-              Icons.logout,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            title: Text(
-              l10n.logOut,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-            onTap: () async {
-              await ref.read(authRepositoryProvider).signOut();
-              if (context.mounted) {
-                Navigator.of(
-                  context,
-                  rootNavigator: true,
-                ).popUntil((route) => route.isFirst);
-              }
-            },
-          ),
-          const SizedBox(height: 8),
-          ListTile(
-            leading: const Icon(Icons.delete_outline, color: Colors.red),
-            title: const Text(
-              'Delete Account',
-              style: TextStyle(color: Colors.red),
-            ),
-            onTap: () => showDeleteAccountDialog(context, ref),
+          // No header on the destructive group — its red tint already
+          // says everything a label would (apple-design §16: if a control
+          // still needs a label to explain it, the mapping is weak).
+          _SettingsSection(
+            child: _SettingsRows([
+              PressFeedback(
+                child: ListTile(
+                  leading: Icon(
+                    Icons.logout,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  title: Text(
+                    l10n.logOut,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                  onTap: () async {
+                    HapticsService.tap();
+                    await ref.read(authRepositoryProvider).signOut();
+                    if (context.mounted) {
+                      Navigator.of(
+                        context,
+                        rootNavigator: true,
+                      ).popUntil((route) => route.isFirst);
+                    }
+                  },
+                ),
+              ),
+              PressFeedback(
+                child: ListTile(
+                  leading: const Icon(Icons.delete_outline, color: Colors.red),
+                  title: const Text(
+                    'Delete Account',
+                    style: TextStyle(color: Colors.red),
+                  ),
+                  onTap: () {
+                    HapticsService.tap();
+                    showDeleteAccountDialog(context, ref);
+                  },
+                ),
+              ),
+            ]),
           ),
         ],
       ),
@@ -221,28 +223,74 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-class _ThemeOptionTile extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
+/// One grouped card: an optional section label above a flat, rounded
+/// surface — the app's own no-shadow card language, not a new material.
+class _SettingsSection extends StatelessWidget {
+  final String? title;
+  final Widget child;
 
-  const _ThemeOptionTile({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
+  const _SettingsSection({this.title, required this.child});
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(label),
-      trailing: selected
-          ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
-          : null,
-      onTap: onTap,
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title != null) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Text(
+                title!,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+          Material(
+            color: colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(18),
+            clipBehavior: Clip.antiAlias,
+            child: child,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Stacks rows inside a [_SettingsSection] with a hairline divider between
+/// them, inset to start where each row's title text starts rather than
+/// running full-bleed edge to edge — the same "not a hard divider drawn on
+/// top" restraint used on the favorites card's photo/action seam.
+class _SettingsRows extends StatelessWidget {
+  final List<Widget> rows;
+
+  const _SettingsRows(this.rows);
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final entry in rows.indexed) ...[
+          if (entry.$1 > 0)
+            Divider(
+              height: 1,
+              indent: 56,
+              color: colorScheme.outline.withValues(alpha: 0.12),
+            ),
+          entry.$2,
+        ],
+      ],
     );
   }
 }

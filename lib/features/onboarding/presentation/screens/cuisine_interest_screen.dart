@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/cuisine_visuals.dart';
 import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/widgets/press_feedback.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../settings/presentation/providers/profile_provider.dart';
 import '../../../venues/presentation/providers/filter_options_provider.dart';
@@ -35,6 +36,7 @@ class _CuisineInterestScreenState extends ConsumerState<CuisineInterestScreen>
   late final Set<String> _selected;
   late final AnimationController _entrance;
   bool _saving = false;
+  bool _entranceStarted = false;
 
   @override
   void initState() {
@@ -43,7 +45,23 @@ class _CuisineInterestScreenState extends ConsumerState<CuisineInterestScreen>
     _entrance = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
-    )..forward();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_entranceStarted) return;
+    _entranceStarted = true;
+    // The staggered "bloom in" is the one clearly ambient/decorative
+    // animation on this screen — reduced motion drops it and shows every
+    // tile settled immediately, rather than a shortened version of the
+    // same movement (apple-design §14).
+    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
+      _entrance.value = 1;
+    } else {
+      _entrance.forward();
+    }
   }
 
   @override
@@ -219,21 +237,25 @@ class _CuisineInterestScreenState extends ConsumerState<CuisineInterestScreen>
                           )
                         : const SizedBox.shrink(key: ValueKey('no-count')),
                   ),
-                  _PillButton(
-                    label: widget.isOnboarding
-                        ? l10n.interestsContinue
-                        : l10n.interestsSave,
-                    isLoading: _saving,
-                    onTap: () => _finish(_selected.toList()),
+                  PressFeedback(
+                    child: _PillButton(
+                      label: widget.isOnboarding
+                          ? l10n.interestsContinue
+                          : l10n.interestsSave,
+                      isLoading: _saving,
+                      onTap: () => _finish(_selected.toList()),
+                    ),
                   ),
                   if (widget.isOnboarding) ...[
                     const SizedBox(height: 8),
-                    TextButton(
-                      // Skip discards any tentative taps rather than
-                      // saving them — "skip" means opting out entirely,
-                      // not a shortcut for "save whatever's selected".
-                      onPressed: _saving ? null : () => _finish(const []),
-                      child: Text(l10n.interestsSkip),
+                    PressFeedback(
+                      child: TextButton(
+                        // Skip discards any tentative taps rather than
+                        // saving them — "skip" means opting out entirely,
+                        // not a shortcut for "save whatever's selected".
+                        onPressed: _saving ? null : () => _finish(const []),
+                        child: Text(l10n.interestsSkip),
+                      ),
                     ),
                   ],
                 ],
@@ -285,7 +307,7 @@ class _AnimatedTileEntry extends StatelessWidget {
   }
 }
 
-class _CuisineTile extends StatelessWidget {
+class _CuisineTile extends StatefulWidget {
   final String cuisine;
   final bool selected;
   final VoidCallback onTap;
@@ -297,90 +319,120 @@ class _CuisineTile extends StatelessWidget {
   });
 
   @override
+  State<_CuisineTile> createState() => _CuisineTileState();
+}
+
+class _CuisineTileState extends State<_CuisineTile> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final visual = cuisineVisualFor(cuisine);
+    final visual = cuisineVisualFor(widget.cuisine);
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
 
     return GestureDetector(
-      onTap: onTap,
+      // Touch and selection are two distinct signals, each with its own
+      // immediate feedback (apple-design §1): the press dip fires the
+      // instant a finger lands and reverses cleanly on cancel, layered
+      // under the slower "now selected" pop that fires on commit — an
+      // Apple onboarding-grid signature (Music's genre picker does the
+      // same overshoot), dropped under reduced motion in favor of just
+      // the color/border/checkmark change.
+      onTapDown: (_) => _setPressed(true),
+      onTapCancel: () => _setPressed(false),
+      onTapUp: (_) => _setPressed(false),
+      onTap: widget.onTap,
       child: AnimatedScale(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutBack,
-        scale: selected ? 1.04 : 1.0,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          // No fixed width/height here on purpose — the parent GridView
-          // cell already gives this a tight, uniform size (same width per
-          // its column count, same height via mainAxisExtent), so every
-          // tile is identical regardless of label length.
-          width: double.infinity,
-          height: double.infinity,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-          decoration: BoxDecoration(
-            color: selected
-                ? colorScheme.primary.withValues(alpha: 0.14)
-                : colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: selected
-                  ? colorScheme.primary
-                  : colorScheme.outline.withValues(alpha: 0.3),
-              width: selected ? 1.6 : 1,
+        duration: const Duration(milliseconds: 100),
+        curve: Curves.easeOut,
+        scale: _pressed ? 0.95 : 1.0,
+        child: AnimatedScale(
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          curve: Curves.easeOutBack,
+          scale: reduceMotion ? 1.0 : (widget.selected ? 1.04 : 1.0),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            // No fixed width/height here on purpose — the parent GridView
+            // cell already gives this a tight, uniform size (same width per
+            // its column count, same height via mainAxisExtent), so every
+            // tile is identical regardless of label length.
+            width: double.infinity,
+            height: double.infinity,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+            decoration: BoxDecoration(
+              color: widget.selected
+                  ? colorScheme.primary.withValues(alpha: 0.14)
+                  : colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: widget.selected
+                    ? colorScheme.primary
+                    : colorScheme.outline.withValues(alpha: 0.3),
+                width: widget.selected ? 1.6 : 1,
+              ),
             ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: visual.tint.withValues(alpha: 0.18),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: visual.tint.withValues(alpha: 0.18),
+                      ),
+                      child: Icon(visual.icon, color: visual.tint, size: 24),
                     ),
-                    child: Icon(visual.icon, color: visual.tint, size: 24),
-                  ),
-                  if (selected)
-                    Positioned(
-                      right: -2,
-                      top: -2,
-                      child: Container(
-                        width: 18,
-                        height: 18,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: colorScheme.primary,
-                          border: Border.all(
-                            color: colorScheme.surfaceContainerLow,
-                            width: 2,
+                    if (widget.selected)
+                      Positioned(
+                        right: -2,
+                        top: -2,
+                        child: Container(
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: colorScheme.primary,
+                            border: Border.all(
+                              color: colorScheme.surfaceContainerLow,
+                              width: 2,
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.check,
+                            size: 11,
+                            color: colorScheme.onPrimary,
                           ),
                         ),
-                        child: Icon(
-                          Icons.check,
-                          size: 11,
-                          color: colorScheme.onPrimary,
-                        ),
                       ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                formatEnumLabel(cuisine),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurface,
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 8),
+                Text(
+                  formatEnumLabel(widget.cuisine),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

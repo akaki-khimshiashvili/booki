@@ -1,4 +1,6 @@
 // lib/features/venues/presentation/widgets/randomizer_sheet.dart
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/venue_model.dart';
@@ -8,6 +10,8 @@ import '../providers/randomizer_provider.dart';
 import '../../../settings/presentation/providers/profile_provider.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../../../../core/services/haptics_service.dart';
+import '../../../../core/widgets/filter_chips.dart';
+import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
@@ -69,6 +73,7 @@ class _RandomizerSheetState extends ConsumerState<RandomizerSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
 
     return DraggableScrollableSheet(
       initialChildSize: 0.7,
@@ -105,10 +110,12 @@ class _RandomizerSheetState extends ConsumerState<RandomizerSheet> {
                     style: theme.textTheme.titleLarge,
                   ),
                 ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
-                  tooltip: MaterialLocalizations.of(context).closeButtonLabel,
+                PressFeedback(
+                  child: IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                    tooltip: MaterialLocalizations.of(context).closeButtonLabel,
+                  ),
                 ),
               ],
             ),
@@ -119,33 +126,68 @@ class _RandomizerSheetState extends ConsumerState<RandomizerSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            SegmentedButton<RandomizerMode>(
-              segments: [
-                ButtonSegment(
-                  value: RandomizerMode.venue,
-                  label: Text(l10n.randomizerModeVenue),
-                  icon: const Icon(Icons.storefront_outlined),
-                ),
-                ButtonSegment(
-                  value: RandomizerMode.food,
-                  label: Text(l10n.randomizerModeFood),
-                  icon: const Icon(Icons.dinner_dining_outlined),
-                ),
-              ],
-              selected: {_mode},
-              onSelectionChanged: (selection) =>
-                  setState(() => _mode = selection.first),
+            // The app's own sliding-capsule segmented control (same spring
+            // physics as the filter sheet's Cuisine/District switcher and
+            // Settings' theme picker) in place of the stock Material
+            // SegmentedButton, so every either/or choice in the app moves
+            // the same way (apple-design §16 — familiarity/consistency).
+            PillTabBar(
+              labels: [l10n.randomizerModeVenue, l10n.randomizerModeFood],
+              activeIndex: _mode == RandomizerMode.venue ? 0 : 1,
+              onChanged: (i) {
+                HapticsService.tap();
+                setState(
+                  () => _mode = i == 0
+                      ? RandomizerMode.venue
+                      : RandomizerMode.food,
+                );
+              },
             ),
             const SizedBox(height: 20),
-            if (_mode == RandomizerMode.venue)
-              _VenuePane(onSubmit: () => _submitVenueRequest(context))
-            else
-              _FoodPane(
-                venue: _foodVenue,
-                onSetVenue: (v) => setState(() => _foodVenue = v),
-                onChangeVenue: () => setState(() => _foodVenue = null),
-                onSubmit: (v) => _submitFoodRequest(context, v),
+            // Cross-fades + settles in from a touch below, instead of the
+            // Venue/Food content teleporting the instant the pill above
+            // moves (animate skill — "preventing a jarring change").
+            // Transform + opacity only, ease-out, well under 300ms; skips
+            // straight to the end state under reduced motion.
+            AnimatedSwitcher(
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOut,
+              switchOutCurve: Curves.easeOut,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position:
+                      Tween<Offset>(
+                        begin: const Offset(0, 0.03),
+                        end: Offset.zero,
+                      ).animate(
+                        CurvedAnimation(
+                          parent: animation,
+                          curve: Curves.easeOut,
+                        ),
+                      ),
+                  child: child,
+                ),
               ),
+              child: _mode == RandomizerMode.venue
+                  ? KeyedSubtree(
+                      key: const ValueKey('venue'),
+                      child: _VenuePane(
+                        onSubmit: () => _submitVenueRequest(context),
+                      ),
+                    )
+                  : KeyedSubtree(
+                      key: const ValueKey('food'),
+                      child: _FoodPane(
+                        venue: _foodVenue,
+                        onSetVenue: (v) => setState(() => _foodVenue = v),
+                        onChangeVenue: () => setState(() => _foodVenue = null),
+                        onSubmit: (v) => _submitFoodRequest(context, v),
+                      ),
+                    ),
+            ),
           ],
         );
       },
@@ -173,13 +215,9 @@ class _VenuePane extends StatelessWidget {
         const SizedBox(height: 20),
         const _DistrictSection(),
         const SizedBox(height: 24),
-        FilledButton.icon(
-          onPressed: onSubmit,
-          icon: const Icon(Icons.auto_awesome),
-          label: Text(l10n.randomizerRandomizeButton),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(double.infinity, 52),
-          ),
+        _RandomizeButton(
+          label: l10n.randomizerRandomizeButton,
+          onSubmit: onSubmit,
         ),
       ],
     );
@@ -207,37 +245,125 @@ class _FoodPane extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final selected = venue;
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
 
-    if (selected == null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.randomizerFoodPickVenueHint,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 12),
-          _SearchPane(onPick: onSetVenue),
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SelectedVenueHeader(venue: selected, onChange: onChangeVenue),
-        const SizedBox(height: 20),
-        FilledButton.icon(
-          onPressed: () => onSubmit(selected),
-          icon: const Icon(Icons.auto_awesome),
-          label: Text(l10n.randomizerRandomizeButton),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(double.infinity, 52),
-          ),
+    return AnimatedSwitcher(
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeOut,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.03),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOut)),
+          child: child,
         ),
-      ],
+      ),
+      child: selected == null
+          ? Column(
+              key: const ValueKey('search'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.randomizerFoodPickVenueHint,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _SearchPane(onPick: onSetVenue),
+              ],
+            )
+          : Column(
+              key: const ValueKey('selected'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SelectedVenueHeader(venue: selected, onChange: onChangeVenue),
+                const SizedBox(height: 20),
+                _RandomizeButton(
+                  label: l10n.randomizerRandomizeButton,
+                  onSubmit: () => onSubmit(selected),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// The "Randomize" CTA — the one climactic action this whole sheet leads
+/// to. Rare and deliberate (once per randomizer visit, not a control
+/// touched tens of times a day), so it earns the delight budget the
+/// animate skill reserves for that tier: the icon takes one full turn —
+/// literally rolling the dice — before the sheet hands off to BookiAI,
+/// instead of dismissing the instant it's tapped. `_submitting` blocks a
+/// second tap mid-roll; reduced motion skips the flourish and submits
+/// immediately.
+class _RandomizeButton extends StatefulWidget {
+  final String label;
+  final VoidCallback onSubmit;
+
+  const _RandomizeButton({required this.label, required this.onSubmit});
+
+  @override
+  State<_RandomizeButton> createState() => _RandomizeButtonState();
+}
+
+class _RandomizeButtonState extends State<_RandomizeButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _spinController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+  );
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _spinController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleTap() async {
+    if (_submitting) return;
+    HapticsService.tap();
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    if (reduceMotion) {
+      widget.onSubmit();
+      return;
+    }
+    setState(() => _submitting = true);
+    await _spinController.forward(from: 0);
+    if (!mounted) return;
+    widget.onSubmit();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      onPressed: _submitting ? null : _handleTap,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(double.infinity, 52),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          AnimatedBuilder(
+            animation: _spinController,
+            builder: (context, child) {
+              // Rotation on screen reads best eased in and out, not linear
+              // (animate skill's easing table — "moving/morphing" → ease-in-out).
+              final t = Curves.easeInOut.transform(_spinController.value);
+              return Transform.rotate(angle: t * 2 * math.pi, child: child);
+            },
+            child: const Icon(Icons.auto_awesome),
+          ),
+          const SizedBox(width: 8),
+          Text(widget.label),
+        ],
+      ),
     );
   }
 }
@@ -313,9 +439,11 @@ class _SelectedVenueHeader extends StatelessWidget {
               ),
             ),
           ),
-          TextButton(
-            onPressed: onChange,
-            child: Text(l10n.randomizerChangeVenueButton),
+          PressFeedback(
+            child: TextButton(
+              onPressed: onChange,
+              child: Text(l10n.randomizerChangeVenueButton),
+            ),
           ),
         ],
       ),
@@ -351,25 +479,23 @@ class _CuisineSection extends ConsumerWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            ChoiceChip(
-              avatar: const Icon(Icons.favorite_rounded, size: 16),
-              label: Text(l10n.randomizerCuisineMyInterests),
+            FilterOptionChip(
+              icon: Icons.favorite_rounded,
+              label: l10n.randomizerCuisineMyInterests,
               selected: criteria.cuisineScope == CuisineScope.myInterests,
-              onSelected: (_) =>
-                  controller.setCuisineScope(CuisineScope.myInterests),
+              onTap: () => controller.setCuisineScope(CuisineScope.myInterests),
             ),
-            ChoiceChip(
-              avatar: const Icon(Icons.shuffle_rounded, size: 16),
-              label: Text(l10n.randomizerCuisineOther),
+            FilterOptionChip(
+              icon: Icons.shuffle_rounded,
+              label: l10n.randomizerCuisineOther,
               selected: criteria.cuisineScope == CuisineScope.other,
-              onSelected: (_) =>
-                  controller.setCuisineScope(CuisineScope.other),
+              onTap: () => controller.setCuisineScope(CuisineScope.other),
             ),
-            ChoiceChip(
-              avatar: const Icon(Icons.tune_rounded, size: 16),
-              label: Text(l10n.randomizerCuisineSelect),
+            FilterOptionChip(
+              icon: Icons.tune_rounded,
+              label: l10n.randomizerCuisineSelect,
               selected: criteria.cuisineScope == CuisineScope.selectCuisines,
-              onSelected: (_) =>
+              onTap: () =>
                   controller.setCuisineScope(CuisineScope.selectCuisines),
             ),
           ],
@@ -392,10 +518,10 @@ class _CuisineSection extends ConsumerWidget {
             runSpacing: 8,
             children: cuisines.map((cuisine) {
               final selected = criteria.selectedCuisines.contains(cuisine);
-              return FilterChip(
-                label: Text(formatEnumLabel(cuisine)),
+              return FilterOptionChip(
+                label: formatEnumLabel(cuisine),
                 selected: selected,
-                onSelected: (_) => controller.toggleCuisine(cuisine),
+                onTap: () => controller.toggleCuisine(cuisine),
               );
             }).toList(),
           ),
@@ -429,17 +555,17 @@ class _DistrictSection extends ConsumerWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            ChoiceChip(
-              label: Text(l10n.randomizerAnyDistrict),
+            FilterOptionChip(
+              label: l10n.randomizerAnyDistrict,
               selected: criteria.districtIds.isEmpty,
-              onSelected: (_) => controller.clearDistricts(),
+              onTap: () => controller.clearDistricts(),
             ),
             ...districts.map((d) {
               final selected = criteria.districtIds.contains(d.id);
-              return FilterChip(
-                label: Text(d.name),
+              return FilterOptionChip(
+                label: d.name,
                 selected: selected,
-                onSelected: (_) => controller.toggleDistrict(d.id),
+                onTap: () => controller.toggleDistrict(d.id),
               );
             }),
           ],
@@ -496,9 +622,7 @@ class _SearchPaneState extends ConsumerState<_SearchPane> {
             hintText: l10n.randomizerSearchHint,
             prefixIcon: const Icon(Icons.search),
             isDense: true,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
         const SizedBox(height: 12),
@@ -538,89 +662,91 @@ class _SearchResultTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: venue.coverImageUrl != null
-                      ? Image.network(
-                          venue.coverImageUrl!,
-                          fit: BoxFit.cover,
-                          loadingBuilder: (context, child, progress) {
-                            if (progress == null) return child;
-                            return AppShimmer(
-                              child: Container(
-                                color: colorScheme.surfaceContainerHigh,
-                              ),
-                            );
-                          },
-                          errorBuilder: (context, error, stackTrace) =>
-                              Container(
-                                color: colorScheme.surfaceContainerHigh,
-                                child: Icon(
-                                  Icons.storefront_outlined,
-                                  color: colorScheme.onSurfaceVariant,
+    return PressFeedback(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 56,
+                    height: 56,
+                    child: venue.coverImageUrl != null
+                        ? Image.network(
+                            venue.coverImageUrl!,
+                            fit: BoxFit.cover,
+                            loadingBuilder: (context, child, progress) {
+                              if (progress == null) return child;
+                              return AppShimmer(
+                                child: Container(
+                                  color: colorScheme.surfaceContainerHigh,
                                 ),
-                              ),
-                        )
-                      : Container(
-                          color: colorScheme.surfaceContainerHigh,
-                          child: Icon(
-                            Icons.storefront_outlined,
+                              );
+                            },
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
+                                  color: colorScheme.surfaceContainerHigh,
+                                  child: Icon(
+                                    Icons.storefront_outlined,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                          )
+                        : Container(
+                            color: colorScheme.surfaceContainerHigh,
+                            child: Icon(
+                              Icons.storefront_outlined,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        venue.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (venue.cuisines.isNotEmpty ||
+                          venue.districtName != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          [
+                            if (venue.cuisines.isNotEmpty)
+                              venue.cuisines
+                                  .take(2)
+                                  .map(formatEnumLabel)
+                                  .join(' · '),
+                            if (venue.districtName != null) venue.districtName!,
+                          ].join(' • '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
                         ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      venue.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (venue.cuisines.isNotEmpty ||
-                        venue.districtName != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        [
-                          if (venue.cuisines.isNotEmpty)
-                            venue.cuisines
-                                .take(2)
-                                .map(formatEnumLabel)
-                                .join(' · '),
-                          if (venue.districtName != null) venue.districtName!,
-                        ].join(' • '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
-            ],
+                Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+              ],
+            ),
           ),
         ),
       ),
@@ -651,9 +777,7 @@ String _buildVenuePrompt({
       break;
     case CuisineScope.selectCuisines:
       if (criteria.selectedCuisines.isNotEmpty) {
-        final names = criteria.selectedCuisines
-            .map(formatEnumLabel)
-            .join(', ');
+        final names = criteria.selectedCuisines.map(formatEnumLabel).join(', ');
         clauses.add(l10n.randomizerPromptCuisineSelected(names));
       }
       break;
