@@ -9,6 +9,7 @@ import '../../../booking/presentation/screens/booking_screen.dart';
 import '../../../booking/presentation/widgets/seat_detail_sheet.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/utils/apple_spring.dart';
+import '../../../../core/widgets/press_feedback.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
 /// Shown under an assistant message when the diner asked to book a table
@@ -242,7 +243,7 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard>
                     Row(
                       children: [
                         Expanded(
-                          child: _PressFeedback(
+                          child: PressFeedback(
                             child: OutlinedButton.icon(
                               onPressed: () {
                                 HapticsService.tap();
@@ -269,7 +270,7 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard>
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: _PressFeedback(
+                          child: PressFeedback(
                             child: FilledButton.icon(
                               onPressed: _openBookingSheet,
                               icon: const Icon(
@@ -291,45 +292,6 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard>
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Wraps a button with an immediate press-scale dip (apple-design §1 —
-/// feedback starts on press, not on release), without intercepting the
-/// tap itself. A [Listener] only *observes* pointer events rather than
-/// competing for them in the gesture arena, so the wrapped
-/// [OutlinedButton]/[FilledButton] keeps its own ripple, focus, and
-/// `onPressed` behavior untouched.
-class _PressFeedback extends StatefulWidget {
-  final Widget child;
-
-  const _PressFeedback({required this.child});
-
-  @override
-  State<_PressFeedback> createState() => _PressFeedbackState();
-}
-
-class _PressFeedbackState extends State<_PressFeedback> {
-  bool _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed == value) return;
-    setState(() => _pressed = value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Listener(
-      onPointerDown: (_) => _setPressed(true),
-      onPointerUp: (_) => _setPressed(false),
-      onPointerCancel: (_) => _setPressed(false),
-      child: AnimatedScale(
-        scale: _pressed ? 0.96 : 1.0,
-        duration: const Duration(milliseconds: 100),
-        curve: Curves.easeOut,
-        child: widget.child,
       ),
     );
   }

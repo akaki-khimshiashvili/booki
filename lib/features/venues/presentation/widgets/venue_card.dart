@@ -2,11 +2,17 @@
 import 'package:flutter/material.dart';
 import '../../data/venue_model.dart';
 import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 
 // Price tier as an ordinal 1-4 (rather than a rendered "$$$" string) so it
 // can drive a level indicator instead of stacked glyphs.
-const _priceTierLevels = {'budget': 1, 'moderate': 2, 'upscale': 3, 'luxury': 4};
+const _priceTierLevels = {
+  'budget': 1,
+  'moderate': 2,
+  'upscale': 3,
+  'luxury': 4,
+};
 
 // Desaturates the cover photo for closed venues — a quieter, more editorial
 // "unavailable" cue than blacking the image out entirely. Identity matrix
@@ -38,135 +44,141 @@ class VenueCard extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: AspectRatio(
-            aspectRatio: 4 / 3,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // Background image — desaturated when the venue is closed
-                ColorFiltered(
-                  colorFilter: ColorFilter.matrix(
-                    venue.isOpen ? _identityMatrix : _greyscaleMatrix,
-                  ),
-                  child:
-                      venue.coverImageUrl != null
-                          ? Image.network(
-                              venue.coverImageUrl!,
-                              fit: BoxFit.cover,
-                              loadingBuilder: (context, child, progress) {
-                                if (progress == null) return child;
-                                return AppShimmer(
-                                  child: Container(
-                                    color: colorScheme.surfaceContainerHigh,
+      // Feedback starts the instant a finger lands on the card, not on
+      // release (apple-design §1) — a subtle dip on top of the existing
+      // ripple, scaled gently since this is a large photo card, not a chip.
+      child: PressFeedback(
+        scale: 0.985,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: AspectRatio(
+              aspectRatio: 4 / 3,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Background image — desaturated when the venue is closed
+                  ColorFiltered(
+                    colorFilter: ColorFilter.matrix(
+                      venue.isOpen ? _identityMatrix : _greyscaleMatrix,
+                    ),
+                    child: venue.coverImageUrl != null
+                        ? Image.network(
+                            venue.coverImageUrl!,
+                            fit: BoxFit.cover,
+                            loadingBuilder: (context, child, progress) {
+                              if (progress == null) return child;
+                              return AppShimmer(
+                                child: Container(
+                                  color: colorScheme.surfaceContainerHigh,
+                                ),
+                              );
+                            },
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
+                                  color: colorScheme.surfaceContainerHigh,
+                                  child: Icon(
+                                    Icons.image_not_supported_outlined,
+                                    color: colorScheme.onSurfaceVariant,
                                   ),
-                                );
-                              },
-                              errorBuilder: (context, error, stackTrace) =>
-                                  Container(
-                                    color: colorScheme.surfaceContainerHigh,
-                                    child: Icon(
-                                      Icons.image_not_supported_outlined,
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                            )
-                          : Container(
-                              color: colorScheme.surfaceContainerHigh,
-                              child: Icon(
-                                Icons.storefront_outlined,
-                                size: 40,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
+                                ),
+                          )
+                        : Container(
+                            color: colorScheme.surfaceContainerHigh,
+                            child: Icon(
+                              Icons.storefront_outlined,
+                              size: 40,
+                              color: colorScheme.onSurfaceVariant,
                             ),
-                ),
-
-                // Gradient scrim for text legibility
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0.4, 1.0],
-                      colors: [
-                        Colors.black.withValues(alpha: 0),
-                        Colors.black.withValues(alpha: 0.75),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // Light, even dim over the desaturated photo when closed —
-                // reads as "unavailable", not a blackout.
-                if (!venue.isOpen)
-                  Positioned.fill(
-                    child: Container(
-                      color: Colors.black.withValues(alpha: 0.3),
-                    ),
+                          ),
                   ),
 
-                // Price tier badge, top-right (only if set)
-                if (venue.priceTier != null)
-                  Positioned(
-                    top: 12,
-                    right: 12,
-                    child: _PriceBadge(
-                      level: _priceTierLevels[venue.priceTier] ?? 1,
-                    ),
-                  ),
-
-                // Closed status, top-left — small glass chip matching the
-                // rest of the card's badge language, in the app's actual
-                // "closed" red rather than the open-state green.
-                if (!venue.isOpen)
-                  const Positioned(top: 12, left: 12, child: _ClosedBadge()),
-
-                // Text content, bottom
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: 14,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        venue.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w500,
-                        ),
+                  // Gradient scrim for text legibility
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0.4, 1.0],
+                        colors: [
+                          Colors.black.withValues(alpha: 0),
+                          Colors.black.withValues(alpha: 0.75),
+                        ],
                       ),
-                      if (venue.cuisines.isNotEmpty ||
-                          venue.districtName != null) ...[
-                        const SizedBox(height: 4),
+                    ),
+                  ),
+
+                  // Light, even dim over the desaturated photo when closed —
+                  // reads as "unavailable", not a blackout.
+                  if (!venue.isOpen)
+                    Positioned.fill(
+                      child: Container(
+                        color: Colors.black.withValues(alpha: 0.3),
+                      ),
+                    ),
+
+                  // Price tier badge, top-right (only if set)
+                  if (venue.priceTier != null)
+                    Positioned(
+                      top: 12,
+                      right: 12,
+                      child: _PriceBadge(
+                        level: _priceTierLevels[venue.priceTier] ?? 1,
+                      ),
+                    ),
+
+                  // Closed status, top-left — small glass chip matching the
+                  // rest of the card's badge language, in the app's actual
+                  // "closed" red rather than the open-state green.
+                  if (!venue.isOpen)
+                    const Positioned(top: 12, left: 12, child: _ClosedBadge()),
+
+                  // Text content, bottom
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 14,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                         Text(
-                          [
-                            if (venue.cuisines.isNotEmpty)
-                              venue.cuisines
-                                  .take(2)
-                                  .map(formatEnumLabel)
-                                  .join(' · '),
-                            if (venue.districtName != null) venue.districtName!,
-                          ].join(' • '),
+                          venue.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.85),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
+                        if (venue.cuisines.isNotEmpty ||
+                            venue.districtName != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            [
+                              if (venue.cuisines.isNotEmpty)
+                                venue.cuisines
+                                    .take(2)
+                                    .map(formatEnumLabel)
+                                    .join(' · '),
+                              if (venue.districtName != null)
+                                venue.districtName!,
+                            ].join(' • '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

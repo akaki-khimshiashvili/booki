@@ -5,6 +5,7 @@ import '../providers/venue_filter_provider.dart';
 import '../../../../core/utils/cuisine_visuals.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../../../../core/widgets/filter_chips.dart';
+import '../../../../core/widgets/press_feedback.dart';
 
 const priceTierLabels = {
   'budget': '\$',
@@ -58,9 +59,11 @@ class RestaurantFilterSheet extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('Filters', style: theme.textTheme.titleLarge),
-                  TextButton(
-                    onPressed: controller.reset,
-                    child: const Text('Reset'),
+                  PressFeedback(
+                    child: TextButton(
+                      onPressed: controller.reset,
+                      child: const Text('Reset'),
+                    ),
                   ),
                 ],
               ),
@@ -133,9 +136,11 @@ class RestaurantFilterSheet extends ConsumerWidget {
               ),
 
               const SizedBox(height: 28),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Show results'),
+              PressFeedback(
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Show results'),
+                ),
               ),
               const SizedBox(height: 24),
             ],
@@ -255,9 +260,7 @@ class _CuisineDistrictPickerState
                     onTap: controller.clearDistricts,
                   ),
                   ...widget.districts.map((d) {
-                    final selected = filters.selectedDistrictIds.contains(
-                      d.id,
-                    );
+                    final selected = filters.selectedDistrictIds.contains(d.id);
                     return FilterOptionChip(
                       label: d.name,
                       selected: selected,

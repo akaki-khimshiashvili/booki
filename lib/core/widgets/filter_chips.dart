@@ -6,10 +6,16 @@
 // filter surface in the app looks and behaves the same way instead of
 // each sheet rolling its own Material ChoiceChip/FilterChip styling.
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
-/// Segmented pill switcher — e.g. "Cuisine" / "District" — with the active
-/// segment filled in the theme's accent color and an animated transition
-/// between segments.
+import '../utils/apple_spring.dart';
+import 'press_feedback.dart';
+
+/// Segmented pill switcher — e.g. "Cuisine" / "District" — with a glass
+/// capsule that *slides* from one segment to the other on a critically
+/// damped spring (apple-design §3–4), the same physics driving the sliding
+/// highlight on the app's bottom nav, instead of each segment cross-fading
+/// its own background in place.
 class PillTabBar extends StatelessWidget {
   final List<String> labels;
   final int activeIndex;
@@ -32,36 +38,115 @@ class PillTabBar extends StatelessWidget {
         color: colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Row(
-        children: List.generate(labels.length, (i) {
-          final active = i == activeIndex;
-          return Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onChanged(i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: active ? colorScheme.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  labels[i],
-                  style: TextStyle(
-                    color: active
-                        ? colorScheme.onPrimary
-                        : colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
-                ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final segmentWidth = constraints.maxWidth / labels.length;
+          return Stack(
+            children: [
+              _SlidingSegment(index: activeIndex, segmentWidth: segmentWidth),
+              Row(
+                children: List.generate(labels.length, (i) {
+                  final active = i == activeIndex;
+                  return Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onChanged(i),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Center(
+                          child: AnimatedDefaultTextStyle(
+                            duration: const Duration(milliseconds: 150),
+                            style: TextStyle(
+                              color: active
+                                  ? colorScheme.onPrimary
+                                  : colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                            child: Text(labels[i]),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
               ),
-            ),
+            ],
           );
-        }),
+        },
+      ),
+    );
+  }
+}
+
+/// Positions the sliding capsule behind the active segment. Retargeted
+/// with a [SpringSimulation] on every index change rather than a
+/// fixed-duration tween, so it always animates from wherever it actually
+/// is — a fast double-tap between segments redirects smoothly instead of
+/// restarting from the old target (apple-design §3, interruptibility).
+class _SlidingSegment extends StatefulWidget {
+  final int index;
+  final double segmentWidth;
+
+  const _SlidingSegment({required this.index, required this.segmentWidth});
+
+  @override
+  State<_SlidingSegment> createState() => _SlidingSegmentState();
+}
+
+class _SlidingSegmentState extends State<_SlidingSegment>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController.unbounded(
+    vsync: this,
+    value: widget.index.toDouble(),
+  );
+
+  @override
+  void didUpdateWidget(covariant _SlidingSegment oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index == widget.index) return;
+    final target = widget.index.toDouble();
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduceMotion) {
+      _controller.value = target;
+    } else {
+      _controller.animateWith(
+        SpringSimulation(
+          appleSpring(response: 0.35),
+          _controller.value,
+          target,
+          0,
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return Positioned(
+          left: widget.segmentWidth * _controller.value,
+          width: widget.segmentWidth,
+          top: 0,
+          bottom: 0,
+          child: child!,
+        );
+      },
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colorScheme.primary,
+          borderRadius: BorderRadius.circular(999),
+        ),
       ),
     );
   }
@@ -96,34 +181,38 @@ class FilterOptionChip extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final labelColor = selected ? colorScheme.onPrimary : colorScheme.onSurface;
 
-    return Material(
-      color: selected ? colorScheme.primary : colorScheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
+    return PressFeedback(
+      child: Material(
+        color: selected
+            ? colorScheme.primary
+            : colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 16,
-                  color: selected ? labelColor : (iconColor ?? labelColor),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(
+                    icon,
+                    size: 16,
+                    color: selected ? labelColor : (iconColor ?? labelColor),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: labelColor,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
                 ),
-                const SizedBox(width: 6),
               ],
-              Text(
-                label,
-                style: TextStyle(
-                  color: labelColor,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -153,41 +242,43 @@ class RemovableFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Material(
-      color: colorScheme.primary,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
+    return PressFeedback(
+      child: Material(
+        color: colorScheme.primary,
         borderRadius: BorderRadius.circular(999),
-        onTap: onRemove,
-        child: Padding(
-          padding: const EdgeInsets.only(
-            left: 12,
-            right: 8,
-            top: 6,
-            bottom: 6,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 15, color: colorScheme.onPrimary),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  color: colorScheme.onPrimary,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onRemove,
+          child: Padding(
+            padding: const EdgeInsets.only(
+              left: 12,
+              right: 8,
+              top: 6,
+              bottom: 6,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 15, color: colorScheme.onPrimary),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: colorScheme.onPrimary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 2),
-              Icon(
-                Icons.close_rounded,
-                size: 16,
-                color: colorScheme.onPrimary,
-              ),
-            ],
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.close_rounded,
+                  size: 16,
+                  color: colorScheme.onPrimary,
+                ),
+              ],
+            ),
           ),
         ),
       ),
