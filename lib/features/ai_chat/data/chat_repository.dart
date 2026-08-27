@@ -28,7 +28,7 @@ class ChatRepository {
     try {
       final data = await _client
           .from('chat_messages')
-          .select('role, content, recommended_venue_ids')
+          .select('role, content, recommended_venue_ids, had_suggested_seat')
           .eq('conversation_id', conversationId)
           .order('created_at', ascending: true);
       return (data as List)

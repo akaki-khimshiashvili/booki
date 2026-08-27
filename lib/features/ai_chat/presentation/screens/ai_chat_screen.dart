@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/chat_provider.dart';
+import '../widgets/booking_request_placeholder_card.dart';
+import '../widgets/chat_formatted_text.dart';
 import '../widgets/chat_history_drawer.dart';
+import '../widgets/chat_message_segments.dart';
 import '../widgets/chat_venue_card.dart';
 import '../widgets/suggested_seat_card.dart';
 import '../widgets/typing_indicator.dart';
@@ -18,7 +21,15 @@ class ChatMessage {
   final String text;
   final bool isUser;
   final List<RecommendedVenue> venues;
+  // The live, ephemeral seat suggestion — only ever populated for a reply
+  // that just came back from a `sendMessage` call this session, never
+  // reconstructed from history (see SuggestedSeatInfo).
   final SuggestedSeatInfo? suggestedSeat;
+  // True if this message showed a booking suggestion at all, whether or
+  // not `suggestedSeat` itself is still around to show. A message
+  // restored from history that had one shows [BookingRequestPlaceholderCard]
+  // instead of the (necessarily absent) live card.
+  final bool hadSuggestedSeat;
   // False for messages restored in bulk when opening a past conversation —
   // those should just appear, not materialize one-by-one like a wall of
   // notifications. True (the default) for a genuinely new message: the
@@ -30,8 +41,9 @@ class ChatMessage {
     required this.isUser,
     this.venues = const [],
     this.suggestedSeat,
+    bool? hadSuggestedSeat,
     this.animateIn = true,
-  });
+  }) : hadSuggestedSeat = hadSuggestedSeat ?? suggestedSeat != null;
 }
 
 class AiChatScreen extends ConsumerStatefulWidget {
@@ -218,6 +230,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                   .map((id) => venuesById[id])
                   .whereType<RecommendedVenue>()
                   .toList(),
+              hadSuggestedSeat: m.hadSuggestedSeat,
               animateIn: false,
             ),
           ),
@@ -491,6 +504,18 @@ class _ChatBubbleContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isUser = message.isUser;
+    final hasVenues = !isUser && message.venues.isNotEmpty;
+    final screenWidth = MediaQuery.of(context).size.width;
+
+    // Each recommended restaurant's own paragraph sits directly above its
+    // own full-bubble-width card — a description, then that restaurant's
+    // widget, then the next restaurant's description, then its widget —
+    // rather than one block of text with a detached row of cards below
+    // it. No ranking is implied by this order (see ai-chat's system
+    // prompt); it's simply the order the diner reads them in.
+    final segments = isUser
+        ? const <ChatMessageSegment>[]
+        : buildChatMessageSegments(message.text, message.venues);
 
     return Column(
       crossAxisAlignment: isUser
@@ -501,10 +526,12 @@ class _ChatBubbleContent extends StatelessWidget {
           alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
           child: Container(
             constraints: BoxConstraints(
-              maxWidth: MediaQuery.of(context).size.width * 0.78,
+              // The assistant bubble now doubles as each venue card's own
+              // frame when it has any — widened so a full-width card
+              // actually reads as a real card, not a cropped sliver.
+              maxWidth: screenWidth * (hasVenues ? 0.92 : 0.78),
             ),
             margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: isUser
                   ? theme.colorScheme.primary
@@ -516,34 +543,80 @@ class _ChatBubbleContent extends StatelessWidget {
                 bottomRight: Radius.circular(isUser ? 4 : 16),
               ),
             ),
-            child: Text(
-              message.text,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: isUser ? Colors.white : theme.colorScheme.onSurface,
-              ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: isUser
+                  ? [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Text(
+                          message.text,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ]
+                  : [
+                      for (var i = 0; i < segments.length; i++)
+                        if (segments[i].text != null)
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              14,
+                              i == 0 ? 10 : 12,
+                              14,
+                              8,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (segments[i].title != null) ...[
+                                  Text(
+                                    segments[i].title!,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                ],
+                                ChatFormattedText(
+                                  text: segments[i].text!,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurface,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              14,
+                              0,
+                              14,
+                              i == segments.length - 1 ? 12 : 4,
+                            ),
+                            child: ChatVenueCard(venue: segments[i].venue!),
+                          ),
+                    ],
             ),
           ),
         ),
-        if (!isUser && message.venues.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: SizedBox(
-              // Matches the card's own new, more portrait proportions
-              // (176 wide) — a taller, more editorial photo carousel tile.
-              height: 220,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: message.venues.length,
-                itemBuilder: (context, index) {
-                  return ChatVenueCard(venue: message.venues[index]);
-                },
-              ),
-            ),
-          ),
         if (!isUser && message.suggestedSeat != null)
           Align(
             alignment: Alignment.centerLeft,
             child: SuggestedSeatCard(info: message.suggestedSeat!),
+          )
+        else if (!isUser && message.hadSuggestedSeat)
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: BookingRequestPlaceholderCard(),
           ),
       ],
     );

@@ -26,11 +26,18 @@ class StoredChatMessage {
   final String role; // 'user' | 'assistant'
   final String content;
   final List<String> recommendedVenueIds;
+  // Whether this message originally showed a booking/seat suggestion card.
+  // The suggestion itself is never persisted (see SuggestedSeatInfo — a
+  // seat suggested minutes ago may no longer be free), only this flag, so
+  // reopening the conversation can show a "check the Bookings section"
+  // placeholder instead of the card just silently having vanished.
+  final bool hadSuggestedSeat;
 
   StoredChatMessage({
     required this.role,
     required this.content,
     this.recommendedVenueIds = const [],
+    this.hadSuggestedSeat = false,
   });
 
   factory StoredChatMessage.fromJson(Map<String, dynamic> json) {
@@ -40,6 +47,7 @@ class StoredChatMessage {
       recommendedVenueIds:
           (json['recommended_venue_ids'] as List<dynamic>?)?.cast<String>() ??
           const [],
+      hadSuggestedSeat: json['had_suggested_seat'] as bool? ?? false,
     );
   }
 

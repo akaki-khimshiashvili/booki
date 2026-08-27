@@ -407,6 +407,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseAllSeatsButton => 'Find seat myself';
 
   @override
+  String get bookingRequestPlaceholderText =>
+      'Your booking request will appear in the Bookings section.';
+
+  @override
+  String get visitBookingsButton => 'Visit';
+
+  @override
   String bookingConfirmedMessage(String seat) {
     return 'Confirmed! $seat is booked.';
   }
@@ -535,6 +542,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get randomizerTooltip => 'Surprise me';
+
+  @override
+  String get directionsTooltip => 'Directions';
+
+  @override
+  String get bookButtonLabel => 'Book';
 
   @override
   String get randomizerSheetTitle => 'Randomizer';

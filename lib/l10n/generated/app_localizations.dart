@@ -824,6 +824,18 @@ abstract class AppLocalizations {
   /// **'Find seat myself'**
   String get browseAllSeatsButton;
 
+  /// No description provided for @bookingRequestPlaceholderText.
+  ///
+  /// In en, this message translates to:
+  /// **'Your booking request will appear in the Bookings section.'**
+  String get bookingRequestPlaceholderText;
+
+  /// No description provided for @visitBookingsButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Visit'**
+  String get visitBookingsButton;
+
   /// No description provided for @bookingConfirmedMessage.
   ///
   /// In en, this message translates to:
@@ -1051,6 +1063,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Surprise me'**
   String get randomizerTooltip;
+
+  /// No description provided for @directionsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Directions'**
+  String get directionsTooltip;
+
+  /// No description provided for @bookButtonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Book'**
+  String get bookButtonLabel;
 
   /// No description provided for @randomizerSheetTitle.
   ///

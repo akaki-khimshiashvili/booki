@@ -178,6 +178,8 @@
   "aiSeatSuggestionLabel": "Suggested table",
   "aiSeatSuggestionButton": "Review & book",
   "browseAllSeatsButton": "Find seat myself",
+  "bookingRequestPlaceholderText": "Your booking request will appear in the Bookings section.",
+  "visitBookingsButton": "Visit",
   "bookingConfirmedMessage": "Confirmed! {seat} is booked.",
   "@bookingConfirmedMessage": {
     "placeholders": {
@@ -244,6 +246,8 @@
   "randomizerHomeTitle": "Feeling lucky?",
   "randomizerHomeSubtitle": "Ask BookiAI to surprise you",
   "randomizerTooltip": "Surprise me",
+  "directionsTooltip": "Directions",
+  "bookButtonLabel": "Book",
   "randomizerSheetTitle": "Randomizer",
   "randomizerSheetSubtitle": "BookiAI picks — tell it what you're in the mood for",
   "randomizerVenueModeInfo": "Leave everything below untouched and BookiAI will surprise you with both the venue and what to eat there — completely at random. Already know where you're headed? Switch to the Food tab to randomize just the menu.",

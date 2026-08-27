@@ -410,6 +410,13 @@ class AppLocalizationsKa extends AppLocalizations {
   String get browseAllSeatsButton => 'ადგილის თავად არჩევა';
 
   @override
+  String get bookingRequestPlaceholderText =>
+      'თქვენი ჯავშნის მოთხოვნა გამოჩნდება ჯავშნების განყოფილებაში.';
+
+  @override
+  String get visitBookingsButton => 'ნახვა';
+
+  @override
   String bookingConfirmedMessage(String seat) {
     return 'დადასტურდა! $seat დაჯავშნილია.';
   }
@@ -539,6 +546,12 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get randomizerTooltip => 'გამაკვირვე';
+
+  @override
+  String get directionsTooltip => 'მარშრუტი';
+
+  @override
+  String get bookButtonLabel => 'დაჯავშნა';
 
   @override
   String get randomizerSheetTitle => 'რანდომაიზერი';

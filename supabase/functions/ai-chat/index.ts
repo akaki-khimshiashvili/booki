@@ -317,13 +317,25 @@ serve(async (req) => {
       content: message,
     });
 
-    // 3. Load recent conversation history for context
-    const { data: history } = await adminClient
+    // 3. Load recent conversation history for context — and only this
+    // conversation's: every history/context query in this function is
+    // scoped by .eq("conversation_id", activeConversationId), so nothing
+    // said in a diner's other chats ever leaks into this one.
+    //
+    // Ordering ascending then limiting to 20 would silently return the
+    // OLDEST 20 messages once a conversation runs longer than that — the
+    // exact opposite of what "recent" means here. Past ~10 exchanges,
+    // BookiAI would keep re-reading the conversation's opening and never
+    // see anything the diner said afterward. Fetching the newest 20
+    // (descending, limited) and reversing them back into chronological
+    // order actually gives GPT the tail of the conversation.
+    const { data: historyDesc } = await adminClient
       .from("chat_messages")
       .select("role, content")
       .eq("conversation_id", activeConversationId)
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
       .limit(20);
+    const history = historyDesc ? [...historyDesc].reverse() : historyDesc;
 
     // 4. Translate the message to English (venue documents are stored in
     // English) — keeps semantic search and venue-name matching below
@@ -403,17 +415,25 @@ serve(async (req) => {
     }
 
     // Clients (the randomizer, in particular) can ask for fewer than the
-    // usual 3 recommendations — a random pick should read as one
-    // confident answer, not a padded-out list. Clamped to [1, 3] when the
-    // client passes a value. Otherwise: a booking request means the diner
-    // wants ONE place seated, not three alternatives to weigh, so it
-    // defaults to 1 rather than 3 whenever this message is asking to book
-    // something (resolved above, or about to fall through to search).
+    // standard recommendation count — a random pick should read as one
+    // confident answer, not a padded-out list. Any positive count a client
+    // asks for is honored, up to a small ceiling: each recommended venue
+    // renders as a full description plus a full-bubble-width photo card
+    // (see ChatVenueCard), so this is no longer the old hard-coded "always
+    // exactly 3" — a search that only turns up 1 or 2 genuine matches
+    // shows just that — but it's deliberately kept modest rather than
+    // unbounded, since GPT must now describe every single venue it's
+    // handed (see multiVenueFormatSection below), and a long scroll of
+    // ever-more-marginal options reads as noise, not choice. Otherwise: a
+    // booking request means the diner wants ONE place seated, not several
+    // alternatives to weigh, so it defaults to 1 rather than the standard
+    // count whenever this message is asking to book something (resolved
+    // above, or about to fall through to search).
+    const MAX_RECOMMENDED_VENUES_CEILING = 5;
     const requestedMaxResults = Number(maxResults);
     const maxRecommendedVenues =
-      Number.isInteger(requestedMaxResults) && requestedMaxResults >= 1 &&
-        requestedMaxResults <= 3
-        ? requestedMaxResults
+      Number.isInteger(requestedMaxResults) && requestedMaxResults >= 1
+        ? Math.min(requestedMaxResults, MAX_RECOMMENDED_VENUES_CEILING)
         : bookingIntent.wantsToBook
         ? 1
         : 3;
@@ -465,9 +485,10 @@ serve(async (req) => {
     } else {
       // 5. Hybrid search — semantic match against venue documents, with
       // cuisine enforced as a hard filter when explicitly requested. Pull a
-      // wider candidate pool than we'll actually show (8, not 3) so step 5b
-      // below has room to re-rank using verified post-dining feedback
-      // before we commit to the final 3 — the RPC's own ranking is
+      // wider candidate pool than we'll actually show so step 5b below has
+      // room to re-rank using verified post-dining feedback, and so a
+      // seating-preference filter or a generous FINAL_COUNT still has
+      // enough candidates left to choose from — the RPC's own ranking is
       // semantic-only.
       const filters = await extractFilters(searchQuery, openaiKey);
 
@@ -503,7 +524,7 @@ serve(async (req) => {
         ? await resolveDistrictId(filters.district, adminClient)
         : null;
 
-      const CANDIDATE_COUNT = 8;
+      const CANDIDATE_COUNT = 20;
       const FINAL_COUNT = maxRecommendedVenues;
       const { data: matches } = await adminClient.rpc(
         "search_venues_semantic",
@@ -753,7 +774,7 @@ serve(async (req) => {
       venueContext = orderedVenues
         .map(
           (v) =>
-            `- ${v.title} (${v.primary_category}, ${v.price_tier ?? "price not specified"}): ${v.story ?? v.description ?? ""} ${v.atmosphere_description ?? ""} Rating: ${v.rating_avg ?? "no ratings yet"}. Address: ${v.address_line ?? "not specified"}.${summarizeSeating(v.id)}${summarizeVerifiedFeedback(v.id)}${summarizeMenu(v.id)}`,
+            `- ${v.title} (${v.primary_category}, ${v.price_tier ?? "price not specified"}): ${v.story ?? v.description ?? ""} ${v.atmosphere_description ?? ""}${v.specialization_text ? ` Specializes in: ${v.specialization_text}.` : ""} Rating: ${v.rating_avg ?? "no ratings yet"}. Address: ${v.address_line ?? "not specified"}.${v.avg_wait_time_minutes != null ? ` Typical wait: ${v.avg_wait_time_minutes} min.` : ""}${summarizeSeating(v.id)}${summarizeVerifiedFeedback(v.id)}${summarizeMenu(v.id)}`,
         )
         .join("\n");
 
@@ -890,23 +911,64 @@ serve(async (req) => {
       }
     }
 
-    // 7. Call GPT with conversation history + venue context
+    // 7. Call GPT with conversation history + venue context.
+    //
+    // Recommending 2+ venues needs each one's paragraph reliably paired
+    // with its own card in the client. Asking GPT to just remember to
+    // drop a literal separator between paragraphs of free-text prose
+    // turned out not to be reliable enough on its own — it's a stylistic
+    // instruction competing with everything else in this prompt, and
+    // when the model dropped it, every paragraph ran together with no
+    // way to tell them apart, so the client's fallback (one text block,
+    // then every card stacked below it) kicked in far more than it
+    // should have. Structured JSON output doesn't have that problem —
+    // OpenAI's JSON mode constrains generation to valid JSON, so the
+    // per-venue boundary is a real, always-parseable array index rather
+    // than a token that has to survive free-text generation intact. The
+    // app then builds the §NEXTVENUE§-joined string itself (see
+    // buildMultiVenueReply below) instead of trusting GPT to reproduce
+    // it — that string is what actually gets shown and stored, so the
+    // client's existing marker-based splitting still works unchanged.
+    const multiVenue = shouldShowVenueCards && recommendedVenues.length >= 2;
+    const VENUE_SPLIT_MARKER = "§NEXTVENUE§";
+
+    // The app's chat bubble renders a *small* subset of markdown itself
+    // (no external library — a lightweight in-app parser), specifically:
+    // **bold** spans, and lines starting with "- " as a bullet list.
+    // Nothing else renders specially, so those two are the only ones
+    // allowed (see the "Rules you must follow" bullets above for the
+    // actual formatting and closing-question requirements — this section
+    // only covers the structural JSON-vs-prose shape of the reply).
+    const multiVenueFormatSection =
+      `Respond with a single JSON object and nothing else — no text outside it, no markdown code fences around it — in exactly this shape:
+{"venues": [{"text": "..."}, {"text": "..."}], "followUp": "..." or null}
+The "venues" array must have EXACTLY ${recommendedVenues.length} entries — not fewer, not more — one per venue below, in the exact same order they're listed. This is a hard structural requirement, not a stylistic suggestion: the app pairs entry 1 with venue 1's card, entry 2 with venue 2's card, and so on by position, so omitting an entry for a venue you consider a weaker fit (rather than writing an honest paragraph saying so) leaves that venue's card with nothing above it. Every venue below already passed the app's own relevance search, so all of them belong in the array. Each entry's "text" is a self-contained paragraph describing why that one venue fits what the diner asked for (their interest, mood, cuisine, occasion, seating need, budget, etc.), pulling from that venue's info below, formatted per the rules above (bold the standout specific, bullet three-or-more concrete items — a normal newline between bullet lines works fine inside a JSON string). A single sentence is fine when that's all there is to say; when a venue's info below actually supports more (its story, atmosphere, specialization, standout dishes, wait time, verified feedback), use a few sentences instead of compressing it into one line. Vary how each entry opens and flows so consecutive entries don't all read like the same template filled in differently (see the no-restating-the-name rule above, which applies to every entry here too). Never rank, number, or use ranking/ordinal language about the venues (best, top pick, first choice, runner-up, better than, etc.) inside any "text" — describe each one on its own merits. Put the closing "followUp" sentence from the rules above (a plain string, or JSON null if this reply should skip it) after all the venues, not inside any of them.`;
+
+    const singleVenueFormatSection =
+      `Respond with normal warm plain-text prose — no JSON — formatted per the rules above (bold the standout specific, bullet three-or-more concrete items, close with the followUp sentence when it fits).`;
+
     const systemPrompt = `You're Booki's go-to friend for finding great spots in Tbilisi — think of yourself as that one friend who always knows the perfect place, not a formal concierge. Warm, a little playful, genuinely enthusiastic about good food and good times.
 
 How you talk:
 - Friendly and natural — not stiff or overly formal, but always grammatically correct and clear
-- Concise — get to the good recommendations quickly, no rambling
+- Thorough over rushed — there's no length limit and no need to ration detail, so when a venue's info below has real substance (its story, atmosphere, specialization, menu, wait time, seating, verified feedback), actually use it rather than compressing everything into one clipped line. Take as much room as genuinely helps the diner decide — just make sure every sentence says something real, not padding for its own sake
 - Confident in your picks, honest when nothing truly fits
 - Light warmth is welcome, but prioritize being clear and correct over being clever — especially important since you must write fluently in whatever language is requested below
 
 Rules you must follow:
 - Only recommend venues from the list below — never invent or guess at venues that aren't listed
-- The list below contains at most ${maxRecommendedVenues} venue${
-      maxRecommendedVenues === 1 ? "" : "s"
-    }, already ranked best-match first — mention all of them that are genuinely relevant, in that same order. Sometimes it's just one venue (e.g. the diner named a specific place, or asked for a single random pick) — that's expected, don't apologize for or comment on the list being short
+- Ground every claim you make strictly in the venue info given below — you have full freedom to elaborate on it at whatever length is useful, but never state something as fact (a feature, a dish, a detail) that isn't actually present in that info, and never pull in outside/general knowledge about a place instead of what's given here
+- The list below already IS the final set to talk about — the app's own search already narrowed it down to genuine matches and decided how many there are (sometimes that's just one venue, e.g. the diner named a specific place, or asked for a single random pick — that's expected, don't apologize for or comment on the list being short). You must describe every single venue listed below, one paragraph each, none skipped — never silently drop one because it seems like a weaker fit than the others; if it genuinely is weaker, say so honestly within its own paragraph instead of omitting it, since the app shows every listed venue's card regardless of what you write
+- Never rank, number, or order these venues by preference, and never use ranking/ordinal language about them (best, top pick, first choice, runner-up, better than, etc.) — present each one on its own merits. Keep them in the exact order they're listed below regardless: the app pairs what you write with each venue's own card by that position, so reordering them breaks that pairing even though nothing about rank should be implied to the diner
 - If truly nothing in the list matches, say so plainly and warmly rather than forcing a bad recommendation
 - Keep venue names exactly as given, don't translate them
 - Do not use emojis excessively — at most one, only if it clearly fits naturally
+- Format every venue paragraph for readability — this is expected in every single one, not an occasional flourish, and never flat, unbroken prose: wrap the single most eye-catching specific in **double asterisks** to bold it — a standout dish, a price, a distinctive feature (e.g. "try the **khinkali**", "**45 GEL** for two", "has a **private room**"). Whenever a venue's info gives you three or more concrete items worth listing (several dishes, several features), put each on its own line starting with "- " instead of chaining them into one sentence, like:
+- Fettuccine Alfredo (22.5 GEL)
+- Spaghetti Bolognese (23 GEL)
+**bold** and "- " bullet lines are the ONLY markdown the app renders — use both wherever the content genuinely supports them, and use nothing else (no #, no numbered lists, no _italics_, no links) since those would just show up as literal stray characters instead of being formatted
+- The app already shows each venue's own name as its own bold heading directly above whatever you write about it — so never open your description of a venue by restating its name (no "Venue Name is a cozy spot..." as the very first words); start straight into the actual description instead. Mentioning the name again naturally partway through, if it genuinely fits the sentence, is fine — just don't lead with it, since that would visually double up with the heading right above
+- End with a short, warm closing sentence inviting the diner to refine further if this isn't quite it yet — e.g. mention they can ask for something cozier, cheaper, quieter, closer, or with a different vibe. Skip this only when you're asking a clarifying question yourself, handling a booking, or found nothing to recommend at all
 - Only mention seat availability, capacity, or features (outdoor, near TV, private room, etc.) using the "Seating" info given for that venue below — never guess, assume, or imply a feature that venue's Seating line doesn't explicitly confirm, even if the venue otherwise seems like a perfect fit. If a venue has no Seating line at all, say nothing about its seating — don't fill the silence with a guess.
 - If a venue has "Verified diner feedback" listed, that's from people who actually dined there after booking through the app — a stronger signal than the general Rating. Weigh it accordingly, and feel free to mention it (e.g. "people who've actually eaten here rate it highly") when it supports the pick. Don't mention it if it's missing for a venue.
 - Budget math: if the user states a budget (per person or total, in GEL or any currency they name), use each venue's "Menu" line — real prices, not the general price_tier label — to actually calculate whether it fits, accounting for party size. When you total more than one item, write the addition out step by step right before the total (e.g. "22.5 + 14 + 14 + 14 = 64.5") and re-check it adds up — never state a total that doesn't match the sum of the individual prices you just listed. Build a genuinely complete order for the whole group where the budget allows (a drink for each person, not just one shared item for three people), not the smallest order that happens to fit. Name specific dishes that work within budget. Never recommend a venue whose menu clearly runs over what they said they want to spend, and if a listed venue doesn't fit, say so plainly instead of glossing over it — recommend the closest affordable option from the list instead, or be honest if none fit.
@@ -915,10 +977,7 @@ Rules you must follow:
   - If it says the diner hasn't given a party size yet, do NOT invent one or describe any specific seat — just ask, warmly and briefly, how many people the reservation is for (and mention you can also match a seating preference like outdoor/window/private room if they have one). No booking card appears for this reply, so don't refer to one.
   - If it says no seat was found or no venue could be resolved, say so plainly and ask a clarifying question instead of pretending to book something.
 
-Whenever you're recommending two or more venues, format the reply as a numbered plain-text list — one line per venue, no markdown symbols like ** or # since the app displays raw text:
-1. Venue Name — one short sentence on why it fits what they specifically asked for (their interest, mood, cuisine, occasion, seating need, etc.), pulling from that venue's info below.
-2. Venue Name — same.
-A brief one-line intro before the list is fine (e.g. "Here's what I've got for you:"), and a short closing line after is fine too, but keep the list itself tight — no extra paragraphs per venue. If you're only recommending a single clearly-best venue, a normal short sentence is fine instead of a list.
+${multiVenue ? multiVenueFormatSection : singleVenueFormatSection}
 
 IMPORTANT: Always respond in ${responseLanguage}, no matter what language the user writes in. Write in natural, grammatically correct ${responseLanguage} — this matters more than being playful. Keep venue names as-is.
 ${
@@ -943,7 +1002,7 @@ ${
         : ""
     }
 
-Available matching venues (ranked best match first):
+Available matching venues (in the order you must describe them):
 ${venueContext}
 ${bookingNote ? `\nBooking suggestion: ${bookingNote}` : ""}`;
 
@@ -962,23 +1021,96 @@ ${bookingNote ? `\nBooking suggestion: ${bookingNote}` : ""}`;
         Authorization: `Bearer ${openaiKey}`,
       },
       body: JSON.stringify({
-        model: languageCode === "ka" ? "gpt-4o" : "gpt-4o-mini",
+        // The actual diner-facing reply is where instruction-following
+        // matters most (grounding rules, budget math, and — critically for
+        // multiVenue — hitting an exact array length) and where a weaker
+        // model kept both undercounting the "venues" array and reviving
+        // ranking language despite being told not to. gpt-4o-mini stays
+        // fine for the smaller, more mechanical sub-tasks above (translate,
+        // title, intent/filter extraction) where the ask is narrow and the
+        // model isn't juggling a long, multi-constraint system prompt.
+        model: "gpt-4o",
         messages: chatMessages,
-        temperature: 0.6,
+        // Lower temperature specifically for the multiVenue JSON case —
+        // hitting an exact entry count is a hard structural requirement,
+        // not somewhere creativity helps, so less sampling variance means
+        // more reliable compliance. The single-venue prose reply keeps the
+        // warmer default.
+        temperature: multiVenue ? 0.3 : 0.6,
+        ...(multiVenue ? { response_format: { type: "json_object" } } : {}),
       }),
     });
 
     const chatData = await chatRes.json();
-    const assistantReply =
-      chatData.choices?.[0]?.message?.content ??
-      "Sorry, I couldn't come up with a recommendation right now.";
+    const rawReply: string = chatData.choices?.[0]?.message?.content ?? "";
 
-    // 8. Save the assistant's reply
+    // Reconstructs the diner-facing reply from GPT's structured
+    // {"venues": [{"text": ...}, ...]} output, joining each entry's text
+    // with VENUE_SPLIT_MARKER ourselves — the client only ever needs to
+    // find that literal marker, which this always produces correctly
+    // (unlike relying on GPT to type it into free-text prose). Returns
+    // null if the JSON came back malformed or without a usable "venues"
+    // array — the caller falls back to a plain apology rather than
+    // showing broken output.
+    function buildMultiVenueReply(
+      raw: string,
+      expectedCount: number,
+    ): string | null {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        return null;
+      }
+      const venues = (parsed as { venues?: unknown })?.venues;
+      if (!Array.isArray(venues)) return null;
+      const texts = venues
+        .map((v) =>
+          v && typeof v === "object" && typeof (v as { text?: unknown }).text === "string"
+            ? (v as { text: string }).text.trim()
+            : ""
+        )
+        .filter((t) => t.length > 0);
+      if (texts.length === 0) return null;
+
+      const followUpRaw = (parsed as { followUp?: unknown })?.followUp;
+      const followUp = typeof followUpRaw === "string" && followUpRaw.trim().length > 0
+        ? followUpRaw.trim()
+        : null;
+
+      // Exact count match is what lets the client pair paragraph i with
+      // venue i with total confidence — join with the real marker only
+      // then. A mismatch (GPT merged or split an entry) still gets a
+      // coherent reply, just without the marker, so the client's own
+      // fallback (one text block, cards stacked below) renders it
+      // instead of pairing text to the wrong restaurant. The client
+      // handles a trailing (venues.length + 1)th segment with no venue
+      // of its own as closing text after every card — that's exactly
+      // where followUp needs to land, so it's appended the same way,
+      // after everything else, marker included.
+      if (texts.length !== expectedCount) return texts.join(" ");
+      return followUp
+        ? [...texts, followUp].join(`\n\n${VENUE_SPLIT_MARKER}\n\n`)
+        : texts.join(`\n\n${VENUE_SPLIT_MARKER}\n\n`);
+    }
+
+    const assistantReply = multiVenue
+      ? buildMultiVenueReply(rawReply, recommendedVenues.length) ??
+        "Sorry, I couldn't come up with a recommendation right now."
+      : rawReply || "Sorry, I couldn't come up with a recommendation right now.";
+
+    // 8. Save the assistant's reply. suggestedSeat itself is never
+    // persisted (it's recomputed fresh every request — a seat suggested
+    // minutes ago may no longer be free), but had_suggested_seat records
+    // that this message showed one at all, so reopening the conversation
+    // later can show a "check the Bookings section" placeholder instead of
+    // the card just silently having vanished.
     await adminClient.from("chat_messages").insert({
       conversation_id: activeConversationId,
       role: "assistant",
       content: assistantReply,
       recommended_venue_ids: matchedVenueIds,
+      had_suggested_seat: suggestedSeat != null,
     });
 
     // 9. Update conversation's updated_at
