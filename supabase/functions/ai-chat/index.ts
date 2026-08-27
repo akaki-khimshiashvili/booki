@@ -135,8 +135,18 @@ seatPreference: the diner's stated seating want for this booking — outdoor/ter
   }
 }
 
+// Takes the tail of the conversation (not just the latest message), for the
+// same reason extractBookingIntent does: a short refinement like "actually
+// somewhere closer, like Saburtalo" only makes sense as narrowing down the
+// search the diner and assistant were already in the middle of — reading
+// it alone, with no memory of them having just asked about khinkali and
+// khachapuri, finds nothing about dishes at all, and the search silently
+// drops back to "anything in Saburtalo" instead of "khinkali/khachapuri
+// places in Saburtalo". Without this, every filter the diner mentioned in
+// an earlier turn was thrown away the moment they added or changed just
+// one thing (district, budget, seating) in a later message.
 async function extractFilters(
-  message: string,
+  recentTurns: { role: string; content: string }[],
   openaiKey: string,
 ): Promise<{
   cuisine: string | null;
@@ -155,15 +165,16 @@ async function extractFilters(
       messages: [
         {
           role: "system",
-          content: `Extract structured filters from the user's venue search request. Respond ONLY with valid JSON, no other text, in this exact shape:
+          content: `You're reading the tail end of a diner's chat with a restaurant-search assistant, ending with their latest message. Extract structured filters for their CURRENT search. Respond ONLY with valid JSON, no other text, in this exact shape:
 {"cuisine": "<one of: asian, bakery_desserts, bbq, burgers, fast_food, fusion, georgian, italian, mediterranean, pizza, seafood, sushi, vegan, or null>", "district": "<district name mentioned, or null>", "dishKeywords": ["<specific real dish/food item names mentioned, translated to English, e.g. \\"khinkali\\", \\"mtsvadi\\", \\"khachapuri\\", \\"california roll\\">"], "seatingPreference": "<one of outdoor, window, tv, private_room, bar_counter, standard, or null>"}
 
-cuisine: only set if the message clearly and specifically asks for a cuisine CATEGORY, or strongly implies exactly one (e.g. "pizza" -> "pizza", "sushi" -> "sushi"). A vague request like "something good to eat" -> null. If the diner instead names specific DISHES (see dishKeywords) that span more than one cuisine category in this app's taxonomy (e.g. khinkali is tagged "georgian", mtsvadi is tagged "bbq" — naming both spans two categories), leave cuisine null rather than picking just one — dishKeywords carries that signal instead, and forcing one cuisine would wrongly exclude real venues that serve the other dish under a different cuisine tag.
-dishKeywords: specific real dish/food item names the diner explicitly named (not a cuisine category) — e.g. "khinkali", "mtsvadi", "khachapuri", "pad thai". These get matched against actual restaurant menus, not cuisine tags, so venues that genuinely serve the dish are found even if their cuisine tag doesn't obviously match. Empty array if the diner only named a cuisine/category or nothing specific.
-district: district/neighborhood name mentioned, or null.
-seatingPreference: only set if the diner asks about or wants a specific seating feature — outdoor/terrace seating, a window seat, a TV/sports screen, a private room, or bar counter seating — set this whether or not they're asking to book right now (e.g. "does it have outdoor seating?" while just browsing still counts). Map what they actually want to the closest of those even if they don't use the exact word: wanting to watch football/a match/the game, or asking for a sports bar/screen, means "tv". Otherwise null.`,
+Every field should reflect the LATEST message first. But when that latest message is clearly just narrowing or adjusting the same search from earlier in this excerpt — not asking for something new or different — carry forward whatever it doesn't itself restate or contradict from what the diner said earlier (e.g. they asked about khinkali and khachapuri, then just added "somewhere closer, like Saburtalo" — cuisine/dishKeywords should still reflect khinkali/khachapuri, not come back empty just because this message didn't repeat them). If the latest message instead asks for something genuinely different (a different dish, a different cuisine, or reads like a fresh, unrelated request), don't carry the old values forward — extract fresh from what's actually being asked now.
+cuisine: only set if a cuisine CATEGORY is clearly asked for (or carried forward per above), or strongly implied (e.g. "pizza" -> "pizza", "sushi" -> "sushi"). A vague request like "something good to eat" -> null. If specific DISHES (see dishKeywords) span more than one cuisine category in this app's taxonomy (e.g. khinkali is tagged "georgian", mtsvadi is tagged "bbq" — naming both spans two categories), leave cuisine null rather than picking just one — dishKeywords carries that signal instead, and forcing one cuisine would wrongly exclude real venues that serve the other dish under a different cuisine tag.
+dishKeywords: specific real dish/food item names named (not a cuisine category), currently or carried forward per above — e.g. "khinkali", "mtsvadi", "khachapuri", "pad thai". These get matched against actual restaurant menus, not cuisine tags, so venues that genuinely serve the dish are found even if their cuisine tag doesn't obviously match. Empty array if nothing specific was ever named in this excerpt for the current search.
+district: district/neighborhood currently wanted, or null if none has been mentioned at all for this search.
+seatingPreference: only set if a specific seating feature is currently wanted — outdoor/terrace seating, a window seat, a TV/sports screen, a private room, or bar counter seating — whether or not they're asking to book right now (e.g. "does it have outdoor seating?" while just browsing still counts). Map what they actually want to the closest of those even if they don't use the exact word: wanting to watch football/a match/the game, or asking for a sports bar/screen, means "tv". Otherwise null.`,
         },
-        { role: "user", content: message },
+        ...recentTurns,
       ],
       temperature: 0,
       response_format: { type: "json_object" },
@@ -342,25 +353,20 @@ serve(async (req) => {
     // consistent across languages.
     const searchQuery = await translateToEnglish(message, openaiKey);
 
-    // 4b. Booking intent, extracted early (not just for step 6b below):
-    // knowing up front whether the diner named one specific venue lets us
-    // skip the broad multi-venue search entirely and answer about just
-    // that venue — otherwise every request, even "book me a table at Big
-    // Boar", would pad the reply out to 3 recommendations regardless of
-    // how narrow the ask actually was. Fed the last few turns (`history`
-    // already includes this message, just saved in step 2), not just this
-    // message alone, so a short follow-up answering a clarifying question
-    // ("4, outdoor please") is still recognized as continuing a booking.
-    const recentTurnsForIntent = (history ?? [])
+    // 4b. Recent conversation tail, used by both booking-intent and
+    // search-filter extraction below (`history` already includes this
+    // message, just saved in step 2) — not just the latest message alone,
+    // so a short follow-up ("4, outdoor please", or "actually somewhere
+    // closer, like Saburtalo") is understood as continuing what the diner
+    // and assistant were already in the middle of, rather than read in
+    // isolation with no memory of it.
+    const recentTurns = (history ?? [])
       .slice(-7)
       .map((m: { role: string; content: string }) => ({
         role: m.role,
         content: m.content,
       }));
-    const bookingIntent = await extractBookingIntent(
-      recentTurnsForIntent,
-      openaiKey,
-    );
+    const bookingIntent = await extractBookingIntent(recentTurns, openaiKey);
     let explicitVenueId: string | null = null;
     let explicitVenueTitle: string | null = null;
     if (bookingIntent.venueName) {
@@ -490,18 +496,37 @@ serve(async (req) => {
       // seating-preference filter or a generous FINAL_COUNT still has
       // enough candidates left to choose from — the RPC's own ranking is
       // semantic-only.
-      const filters = await extractFilters(searchQuery, openaiKey);
+      const filters = await extractFilters(recentTurns, openaiKey);
 
-      // No cuisine explicitly named? Lean on the diner's standing
-      // interests instead — biases the embedding toward their usual taste
-      // without overriding an explicit request for something else (a
-      // stated cuisine in `filters.cuisine` always wins over this).
-      const embeddingInput =
-        !filters.cuisine && interestCuisineNames.length > 0
-          ? `${searchQuery} (this diner's usual favorite cuisines: ${
+      // `searchQuery` is only ever this turn's own message translated to
+      // English — on a follow-up that's purely a refinement ("let it be in
+      // Saburtalo"), that text alone carries no food signal at all, even
+      // though `filters` (extracted from the whole recent conversation,
+      // per extractFilters above) correctly still knows the diner wants
+      // pasta carbonara and wine. Folding cuisine/dishKeywords into the
+      // embedding input closes that gap — without it, the semantic vector
+      // search behind this step has no idea what dish was asked for
+      // earlier, and fills the candidate pool with whatever's merely
+      // topical to the district instead of what's actually being asked
+      // for (a district-matching but otherwise unrelated burger place or
+      // sushi bar, say). Standing cuisine interests only apply as a
+      // softer fallback when nothing more specific was actually asked for
+      // this turn or carried forward from recent ones.
+      const contextHints: string[] = [];
+      if (filters.cuisine) contextHints.push(`cuisine: ${filters.cuisine}`);
+      if (filters.dishKeywords.length > 0) {
+        contextHints.push(`dishes wanted: ${filters.dishKeywords.join(", ")}`);
+      }
+      if (contextHints.length === 0 && interestCuisineNames.length > 0) {
+        contextHints.push(
+          `this diner's usual favorite cuisines: ${
             interestCuisineNames.join(", ")
-          })`
-          : searchQuery;
+          }`,
+        );
+      }
+      const embeddingInput = contextHints.length > 0
+        ? `${searchQuery} (${contextHints.join("; ")})`
+        : searchQuery;
 
       const embeddingRes = await fetch(
         "https://api.openai.com/v1/embeddings",
@@ -646,7 +671,22 @@ serve(async (req) => {
           }
         }
 
-        matchedVenueIds = finalRanked.slice(0, FINAL_COUNT).map((r) =>
+        // Never pad the list out to FINAL_COUNT with venues that are
+        // clearly weaker matches than the best one found, just to hit a
+        // round number — that's what was turning "pasta carbonara and
+        // wine, somewhere romantic" into a burger place and a sushi bar
+        // riding along beside the one genuine match, purely because 3
+        // slots needed filling. A venue only makes the final cut if it's
+        // within QUALITY_MARGIN of the top score (always keeping the top
+        // pick itself, even alone) — so the reply can honestly shrink to
+        // one or two recommendations instead of forcing in filler.
+        const QUALITY_MARGIN = 0.1;
+        const topScore = finalRanked[0]?.finalScore ?? 0;
+        const qualityFiltered = finalRanked.filter(
+          (r, i) => i === 0 || r.finalScore >= topScore - QUALITY_MARGIN,
+        );
+
+        matchedVenueIds = qualityFiltered.slice(0, FINAL_COUNT).map((r) =>
           r.venueId
         );
       } else {
