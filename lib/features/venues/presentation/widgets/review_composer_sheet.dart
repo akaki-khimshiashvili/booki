@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/venue_review_model.dart';
 import '../providers/venue_review_provider.dart';
 import 'star_rating_input.dart';
+import '../../../../core/services/haptics_service.dart';
+import '../../../../core/widgets/press_feedback.dart';
 
 const _maxCommentLength = 500;
 
@@ -42,6 +44,10 @@ class _ReviewComposerSheetState extends ConsumerState<ReviewComposerSheet> {
   late int _rating;
   late final TextEditingController _commentController;
   late bool _isAnonymous;
+  // Validated inline, right under the stars, rather than only surfacing on
+  // submit as a toast — the diner sees exactly what's wrong exactly where
+  // it's wrong, and it clears itself the moment they fix it below.
+  String? _ratingError;
 
   @override
   void initState() {
@@ -59,11 +65,17 @@ class _ReviewComposerSheetState extends ConsumerState<ReviewComposerSheet> {
     super.dispose();
   }
 
+  void _setRating(int value) {
+    setState(() {
+      _rating = value;
+      _ratingError = null;
+    });
+  }
+
   Future<void> _submit() async {
     if (_rating == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a star rating')),
-      );
+      HapticsService.tap();
+      setState(() => _ratingError = 'Select a star rating to continue');
       return;
     }
 
@@ -99,66 +111,154 @@ class _ReviewComposerSheetState extends ConsumerState<ReviewComposerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final submissionState = ref.watch(reviewSubmissionProvider);
     final isSubmitting = submissionState.isLoading;
     final isEditing = widget.existingReview != null;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            isEditing ? 'Edit your review' : 'Write a review',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 16),
-          Center(
-            child: StarRatingInput(
-              rating: _rating,
-              onChanged: (value) => setState(() => _rating = value),
+    // SafeArea covers the bottom system inset — Android's classic 3-button
+    // nav bar in particular, which otherwise sits right on top of the
+    // submit button, since a bottom sheet isn't inset from it by default.
+    // The keyboard's own inset (viewInsets.bottom) is added on top of that
+    // separately, since it's a dynamic amount SafeArea doesn't account
+    // for — so the sheet clears a fixed nav bar AND a shown keyboard, not
+    // just whichever one SafeArea alone would have handled.
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          12,
+          20,
+          MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Drag handle — the same direct-manipulation affordance used
+            // on the app's other sheets, signaling this can be pulled
+            // closed by hand rather than only dismissed via the buttons.
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _commentController,
-            maxLength: _maxCommentLength,
-            maxLines: 4,
-            minLines: 2,
-            decoration: const InputDecoration(
-              hintText: 'What did you like most?',
-              border: OutlineInputBorder(),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    isEditing ? 'Edit your review' : 'Write a review',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                PressFeedback(
+                  scale: 0.9,
+                  child: IconButton(
+                    onPressed: () {
+                      HapticsService.tap();
+                      Navigator.of(context).pop();
+                    },
+                    icon: const Icon(Icons.close_rounded),
+                    style: IconButton.styleFrom(
+                      backgroundColor: colorScheme.surfaceContainerHigh,
+                      foregroundColor: colorScheme.onSurfaceVariant,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Post anonymously'),
-            subtitle: const Text('Your name won\'t be shown with this review'),
-            value: _isAnonymous,
-            onChanged: (value) => setState(() => _isAnonymous = value),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: isSubmitting ? null : _submit,
-              child: isSubmitting
-                  ? const SizedBox(
-                      height: 18,
-                      width: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(isEditing ? 'Update Review' : 'Submit Review'),
+            const SizedBox(height: 20),
+            Center(
+              child: StarRatingInput(rating: _rating, onChanged: _setRating),
             ),
-          ),
-        ],
+            if (_ratingError != null) ...[
+              const SizedBox(height: 8),
+              Center(
+                child: Text(
+                  _ratingError!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.error,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 20),
+            TextField(
+              controller: _commentController,
+              maxLength: _maxCommentLength,
+              maxLines: 4,
+              minLines: 3,
+              style: TextStyle(color: colorScheme.onSurface),
+              decoration: InputDecoration(
+                hintText: 'What did you like most?',
+                filled: true,
+                fillColor: colorScheme.surfaceContainerHigh,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.all(16),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Material(
+              color: colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                title: const Text('Post anonymously'),
+                subtitle: const Text(
+                  'Your name won\'t be shown with this review',
+                ),
+                value: _isAnonymous,
+                onChanged: (value) {
+                  HapticsService.tap();
+                  setState(() => _isAnonymous = value);
+                },
+              ),
+            ),
+            const SizedBox(height: 20),
+            PressFeedback(
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: isSubmitting ? null : _submit,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 50),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: isSubmitting
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(isEditing ? 'Update Review' : 'Submit Review'),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

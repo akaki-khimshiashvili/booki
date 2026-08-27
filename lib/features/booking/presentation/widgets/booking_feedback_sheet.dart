@@ -5,6 +5,8 @@ import '../providers/booking_provider.dart';
 import '../../data/booking_repository.dart';
 import '../../../venues/presentation/widgets/star_rating_input.dart';
 import 'ai_suggestion_rating_input.dart';
+import '../../../../core/services/haptics_service.dart';
+import '../../../../core/widgets/press_feedback.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
 const _maxNotesLength = 500;
@@ -51,6 +53,10 @@ class _BookingFeedbackSheetState extends ConsumerState<BookingFeedbackSheet> {
   int _venueRating = 0;
   int? _aiRating;
   late final TextEditingController _notesController;
+  // Validated inline, right under the stars, rather than only surfacing on
+  // submit as a toast — the diner sees exactly what's wrong exactly where
+  // it's wrong, and it clears itself the moment they pick a star.
+  String? _ratingError;
 
   // Riverpod forbids ref.read(...) inside dispose() (the element is already
   // torn down by then) — so the repository is captured up front, while ref
@@ -79,12 +85,18 @@ class _BookingFeedbackSheetState extends ConsumerState<BookingFeedbackSheet> {
     super.dispose();
   }
 
+  void _setVenueRating(int value) {
+    setState(() {
+      _venueRating = value;
+      _ratingError = null;
+    });
+  }
+
   Future<void> _submit() async {
     final l10n = AppLocalizations.of(context)!;
     if (_venueRating == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.feedbackRatingRequiredMessage)),
-      );
+      HapticsService.tap();
+      setState(() => _ratingError = l10n.feedbackRatingRequiredMessage);
       return;
     }
 
@@ -114,6 +126,7 @@ class _BookingFeedbackSheetState extends ConsumerState<BookingFeedbackSheet> {
   }
 
   void _skip() {
+    HapticsService.tap();
     _resolved = true;
     ref.read(bookingRepositoryProvider).skipBookingFeedback(widget.bookingId);
     Navigator.of(context).pop();
@@ -122,90 +135,169 @@ class _BookingFeedbackSheetState extends ConsumerState<BookingFeedbackSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final submissionState = ref.watch(bookingFeedbackControllerProvider);
     final isSubmitting = submissionState.isLoading;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.feedbackSheetTitle(widget.venueTitle),
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 20),
-          Text(
-            l10n.feedbackVenueRatingLabel,
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-          const SizedBox(height: 8),
-          Center(
-            child: StarRatingInput(
-              rating: _venueRating,
-              onChanged: (value) => setState(() => _venueRating = value),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            l10n.feedbackAiRatingLabel,
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            l10n.feedbackAiRatingHint,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 8),
-          AiSuggestionRatingInput(
-            value: _aiRating,
-            onChanged: (value) => setState(() => _aiRating = value),
-          ),
-          const SizedBox(height: 20),
-          TextField(
-            controller: _notesController,
-            maxLength: _maxNotesLength,
-            maxLines: 3,
-            minLines: 2,
-            decoration: InputDecoration(
-              hintText: l10n.feedbackNotesHint,
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: TextButton(
-                  onPressed: isSubmitting ? null : _skip,
-                  child: Text(l10n.feedbackSkipButton),
+    // SafeArea covers the bottom system inset — Android's classic 3-button
+    // nav bar in particular, which otherwise sits right on top of Submit,
+    // since a bottom sheet isn't inset from it by default. The keyboard's
+    // own inset (viewInsets.bottom) is added on top separately, since it's
+    // a dynamic amount SafeArea doesn't account for — so the sheet clears
+    // a fixed nav bar AND a shown keyboard, not just one or the other.
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          12,
+          20,
+          MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Drag handle — the same direct-manipulation affordance used
+            // on the app's other sheets, signaling this can be pulled
+            // closed by hand rather than only dismissed via the buttons.
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: FilledButton(
-                  onPressed: isSubmitting ? null : _submit,
-                  child: isSubmitting
-                      ? const SizedBox(
-                          height: 18,
-                          width: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(l10n.feedbackSubmitButton),
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.feedbackSheetTitle(widget.venueTitle),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                PressFeedback(
+                  scale: 0.9,
+                  child: IconButton(
+                    onPressed: isSubmitting ? null : _skip,
+                    icon: const Icon(Icons.close_rounded),
+                    style: IconButton.styleFrom(
+                      backgroundColor: colorScheme.surfaceContainerHigh,
+                      foregroundColor: colorScheme.onSurfaceVariant,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Text(
+              l10n.feedbackVenueRatingLabel,
+              style: theme.textTheme.labelLarge,
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: StarRatingInput(
+                rating: _venueRating,
+                onChanged: _setVenueRating,
+              ),
+            ),
+            if (_ratingError != null) ...[
+              const SizedBox(height: 8),
+              Center(
+                child: Text(
+                  _ratingError!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.error,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ],
-          ),
-        ],
+            const SizedBox(height: 20),
+            Text(l10n.feedbackAiRatingLabel, style: theme.textTheme.labelLarge),
+            const SizedBox(height: 4),
+            Text(
+              l10n.feedbackAiRatingHint,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            AiSuggestionRatingInput(
+              value: _aiRating,
+              onChanged: (value) => setState(() => _aiRating = value),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: _notesController,
+              maxLength: _maxNotesLength,
+              maxLines: 3,
+              minLines: 2,
+              style: TextStyle(color: colorScheme.onSurface),
+              decoration: InputDecoration(
+                hintText: l10n.feedbackNotesHint,
+                filled: true,
+                fillColor: colorScheme.surfaceContainerHigh,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.all(16),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: PressFeedback(
+                    child: TextButton(
+                      onPressed: isSubmitting ? null : _skip,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 50),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Text(l10n.feedbackSkipButton),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: PressFeedback(
+                    child: FilledButton(
+                      onPressed: isSubmitting ? null : _submit,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 50),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: isSubmitting
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(l10n.feedbackSubmitButton),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
