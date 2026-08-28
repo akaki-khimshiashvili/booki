@@ -102,6 +102,13 @@ class SuggestedSeatInfo {
   final int capacityMax;
   final String? floor;
   final int suggestedPartySize;
+  // A same-day "HH:MM" (24-hour, device-local) the diner asked for in
+  // chat, e.g. "tonight around 8" -> "20:00" — null if they never gave a
+  // specific time. Only ever used to pre-select the closest slot in the
+  // booking sheet's time picker; the diner still reviews and confirms it
+  // there like any other booking, so a wrong or stale guess here is
+  // harmless and always editable.
+  final String? requestedTimeOfDay;
 
   SuggestedSeatInfo({
     required this.venueId,
@@ -114,6 +121,7 @@ class SuggestedSeatInfo {
     required this.capacityMax,
     this.floor,
     required this.suggestedPartySize,
+    this.requestedTimeOfDay,
   });
 
   factory SuggestedSeatInfo.fromJson(Map<String, dynamic> json) {
@@ -130,6 +138,7 @@ class SuggestedSeatInfo {
       capacityMax: (json['capacityMax'] as num?)?.toInt() ?? 1,
       floor: json['floor'] as String?,
       suggestedPartySize: (json['suggestedPartySize'] as num?)?.toInt() ?? 1,
+      requestedTimeOfDay: json['requestedTimeOfDay'] as String?,
     );
   }
 

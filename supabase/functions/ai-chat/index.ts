@@ -25,7 +25,8 @@ async function translateToEnglish(
         {
           role: "system",
           content:
-            "Translate the user's message into English. Output only the translation, nothing else. If it's already in English, return it unchanged.",
+            "Translate the user's message into English. Output only the translation, nothing else. If it's already in English, return it unchanged. " +
+            "If a word or phrase is (or plausibly could be) the proper name of a restaurant, bar, or venue — even one built out of ordinary words that also have a literal meaning (e.g. a Georgian venue named \"Puri Guliani\", literally \"heartfelt bread\") — keep that name exactly as written, in its original script and word order, rather than translating it literally. This applies even when the diner's spelling drops case endings or adds one for grammar (e.g. a Georgian locative like \"...-shi\" glued onto the end, meaning \"at/in ...\") — strip only that grammatical ending, never the name itself.",
         },
         { role: "user", content: text },
       ],
@@ -104,7 +105,7 @@ async function extractBookingIntent(
           content: `You're reading the tail end of a diner's chat with a restaurant-booking assistant, ending with their latest message. Extract table-booking intent and details from it. Respond ONLY with valid JSON, no other text, in this exact shape:
 {"wantsToBook": <true or false>, "venueName": "<venue name explicitly mentioned in the LATEST message, or null>", "partySize": <number of people for the reservation, or null>, "seatPreference": "<one of outdoor, window, tv, private_room, bar_counter, standard, or null>"}
 
-wantsToBook is true ONLY when the diner is clearly and directly asking to book/reserve/hold a table or seat right now (e.g. "book it", "reserve a table for 4", "book me a table", "find me an available seat"), OR when their latest message is answering a clarifying question the assistant just asked to complete an ALREADY-REQUESTED booking (e.g. the assistant asked "how many people, and any seating preference?" and the diner replies "4, outdoor please" or just "4"). Merely asking whether a venue HAS a seating feature, mentioning a seating preference while just browsing, or discussing options is NOT a booking request — wantsToBook must stay false for those. Never suggest or start a booking on your own initiative from a general question; only clear booking language (or answering this flow's own follow-up question) sets this true. When genuinely unsure, prefer false.
+wantsToBook is true ONLY when the diner is clearly and directly asking to book/reserve/hold a table or seat right now (e.g. "book it", "reserve a table for 4", "book me a table", "find me an available seat"), OR when their latest message is answering a clarifying question the assistant just asked to complete an ALREADY-REQUESTED booking (e.g. the assistant asked "how many people, and any seating preference?" and the diner replies "4, outdoor please" or just "4"), OR when the assistant's own previous message proactively offered to check for / book an available seat at a specific venue (e.g. "want me to see if there's a free table there for you?") and the diner's latest message is a plain affirmative to that offer (e.g. "yes", "sure", "please do", "go ahead", "book it then") — that affirmative reply counts as a booking request on its own, even though the diner never said the word "book" themselves. Merely asking whether a venue HAS a seating feature, mentioning a seating preference while just browsing, or discussing options is NOT a booking request — wantsToBook must stay false for those. Never suggest or start a booking on your own initiative from a general question; only clear booking language (or affirming this flow's own offer/follow-up question) sets this true. When genuinely unsure, prefer false.
 venueName: only set if a specific venue is named in the LATEST message — do not guess or carry over a venue from earlier context (venue continuity is handled elsewhere, outside this extraction).
 partySize: the diner's stated group size for this booking. Prefer a number given in the latest message; if the latest message doesn't restate it but an earlier message in this excerpt already gave one for the same in-progress booking, keep that value. Otherwise null — never guess a number that was never stated.
 seatPreference: the diner's stated seating want for this booking — outdoor/terrace, window, TV/sports screen, private room, or bar counter. Map what they actually want to the closest of those even if they don't use the exact word: wanting to watch football/a match/the game, or asking for a screen/sports bar, means "tv". Treat this exactly like partySize: prefer one stated in the latest message, but if they gave one earlier in this excerpt for this same in-progress booking and haven't changed it since, keep that value even if the latest message doesn't repeat it — a diner who says "I want to watch the game" while browsing and then simply replies "3 people" when asked shouldn't have to say "tv" a second time. Otherwise null.`,
@@ -297,12 +298,24 @@ serve(async (req) => {
     // a specific cuisine (e.g. "something based on what I like"). Stored as
     // plain cuisine names (public.cuisines.name), same convention the rest
     // of the app uses for cuisine filtering — no id lookup needed.
+    //
+    // usual_party_size / preferred_seat_type are the same idea but for
+    // booking: whatever the diner explicitly stated the last time they
+    // booked through the app, in ANY conversation — not just this one. See
+    // step 6b below, which both reads these as a fallback when a booking
+    // request doesn't restate them, and writes them back whenever the
+    // diner does state one, so the next booking (here or in a brand new
+    // chat) doesn't have to ask again for something already answered once.
     const { data: profileRow } = await adminClient
       .from("profiles")
-      .select("cuisine_interests")
+      .select("cuisine_interests, usual_party_size, preferred_seat_type")
       .eq("id", user.id)
       .maybeSingle();
     const interestCuisineNames: string[] = profileRow?.cuisine_interests ?? [];
+    const rememberedPartySize: number | null =
+      profileRow?.usual_party_size ?? null;
+    const rememberedSeatPreference: string | null =
+      profileRow?.preferred_seat_type ?? null;
 
     // 1. Resolve or create the conversation
     let activeConversationId = conversationId;
@@ -360,13 +373,91 @@ serve(async (req) => {
     // closer, like Saburtalo") is understood as continuing what the diner
     // and assistant were already in the middle of, rather than read in
     // isolation with no memory of it.
+    //
+    // The tail's LAST entry — this turn's own message — is swapped for its
+    // English translation (searchQuery, just computed above) instead of
+    // being left as originally typed. extractBookingIntent/extractFilters
+    // read this cold, with none of the "venue titles are in English"
+    // grounding search gets — a diner typing fast, informal Latin-script
+    // Georgian (e.g. "damijavshne adgili puri gulianshi", meaning "book me
+    // a place at Puri Guliani") reads to them as nothing recognizable at
+    // all: no "book" verb to key off of, no venue name isolable from the
+    // locative suffix stuck to the end of it, so wantsToBook came back
+    // false and it silently fell through to a plain keyword search instead
+    // of a booking flow. Translation is a task GPT is actually reliable
+    // at — the verb and proper nouns (a venue name) survive it intact — so
+    // doing that translation once, up front, and handing the *result* to
+    // both extractors beats asking each of them to also silently
+    // translate-and-then-parse whatever language or transliteration the
+    // diner happens to type in. Earlier turns in the tail are left as
+    // originally stored — they're just context for continuity, and by the
+    // time they're history they've already been responded to correctly
+    // once.
     const recentTurns = (history ?? [])
       .slice(-7)
       .map((m: { role: string; content: string }) => ({
         role: m.role,
         content: m.content,
       }));
+    if (recentTurns.length > 0) {
+      const latestTurn = recentTurns[recentTurns.length - 1];
+      if (latestTurn.role === "user") latestTurn.content = searchQuery;
+    }
     const bookingIntent = await extractBookingIntent(recentTurns, openaiKey);
+
+    // Fall back to what's remembered on the diner's profile (see step 0
+    // above) ONLY for an actual booking request, and ONLY when this
+    // message/recent-turns extraction didn't itself come up with a value —
+    // anything the diner does state now always wins and is never
+    // overridden by an older remembered value. This is what lets a bare
+    // "yes" to the assistant's own booking offer (see extractBookingIntent's
+    // prompt) skip straight to a seat suggestion using the diner's usual
+    // party size/seating, instead of asking again for something they
+    // already told BookiAI once before, possibly in a totally different
+    // conversation.
+    const effectivePartySize = bookingIntent.wantsToBook
+      ? bookingIntent.partySize ?? rememberedPartySize
+      : bookingIntent.partySize;
+    const effectiveSeatPreference = bookingIntent.wantsToBook
+      ? bookingIntent.seatPreference ?? rememberedSeatPreference
+      : bookingIntent.seatPreference;
+    // Whether either effective value was actually filled in FROM memory
+    // rather than stated just now — used below to let GPT mention it
+    // naturally ("since you usually like a window seat...") instead of
+    // silently using it with no acknowledgment.
+    const partySizeFromMemory = bookingIntent.wantsToBook &&
+      !bookingIntent.partySize && rememberedPartySize != null;
+    const seatPreferenceFromMemory = bookingIntent.wantsToBook &&
+      !bookingIntent.seatPreference && rememberedSeatPreference != null;
+
+    // Learn from whatever the diner explicitly stated THIS time (never
+    // from the remembered fallback itself, and never from a mere carried-
+    // forward echo — extractBookingIntent already only reports a value
+    // here when it's grounded in something actually said in this excerpt)
+    // so a future booking, in this chat or a brand new one, defaults to it
+    // automatically instead of asking again.
+    if (bookingIntent.wantsToBook) {
+      const profileUpdates: Record<string, unknown> = {};
+      if (
+        bookingIntent.partySize &&
+        bookingIntent.partySize !== rememberedPartySize
+      ) {
+        profileUpdates.usual_party_size = bookingIntent.partySize;
+      }
+      if (
+        bookingIntent.seatPreference &&
+        bookingIntent.seatPreference !== rememberedSeatPreference
+      ) {
+        profileUpdates.preferred_seat_type = bookingIntent.seatPreference;
+      }
+      if (Object.keys(profileUpdates).length > 0) {
+        await adminClient.from("profiles").update(profileUpdates).eq(
+          "id",
+          user.id,
+        );
+      }
+    }
+
     let explicitVenueId: string | null = null;
     let explicitVenueTitle: string | null = null;
     if (bookingIntent.venueName) {
@@ -706,7 +797,7 @@ serve(async (req) => {
     // not a recommendation at all — reads as if the AI already picked
     // somewhere, and it hasn't.
     const willAskForPartySize = bookingIntent.wantsToBook &&
-      !bookingIntent.partySize;
+      !effectivePartySize;
 
     // Venue CARDS (the client-facing recommendedVenues below) are shown
     // for every reply except the bare "still gathering basics" clarifying
@@ -884,7 +975,7 @@ serve(async (req) => {
       if (!targetVenueId || !targetVenueTitle) {
         bookingNote =
           "Could not determine which venue the diner wants to book — ask them which one.";
-      } else if (!bookingIntent.partySize) {
+      } else if (!effectivePartySize) {
         // Not enough to actually pick a seat with (capacity filtering
         // needs a real number) — ask instead of guessing a party size out
         // of thin air. Seating preference is a nice-to-have, worth asking
@@ -903,18 +994,18 @@ serve(async (req) => {
 
         let pool = candidateSeats ?? [];
         let matchedPreference = true;
-        if (bookingIntent.seatPreference) {
+        if (effectiveSeatPreference) {
           const preferred = pool.filter((s) =>
-            (s.seat_type ?? []).includes(bookingIntent.seatPreference)
+            (s.seat_type ?? []).includes(effectiveSeatPreference)
           );
           matchedPreference = preferred.length > 0;
           if (matchedPreference) pool = preferred;
         }
-        if (bookingIntent.partySize) {
+        if (effectivePartySize) {
           const fits = pool.filter(
             (s) =>
-              bookingIntent.partySize! >= s.capacity_min &&
-              bookingIntent.partySize! <= s.capacity_max,
+              effectivePartySize! >= s.capacity_min &&
+              effectivePartySize! <= s.capacity_max,
           );
           if (fits.length > 0) pool = fits;
         }
@@ -932,19 +1023,47 @@ serve(async (req) => {
             capacityMin: seat.capacity_min,
             capacityMax: seat.capacity_max,
             floor: seat.floor,
-            suggestedPartySize: bookingIntent.partySize ?? seat.capacity_min,
+            suggestedPartySize: effectivePartySize ?? seat.capacity_min,
           };
           const featureText = seat.seat_type?.length
             ? `, features: ${seat.seat_type.join(", ").replace(/_/g, " ")}`
             : "";
           const fallbackNote =
-            bookingIntent.seatPreference && !matchedPreference
-              ? ` No ${bookingIntent.seatPreference.replace(/_/g, " ")} seats were free, so this is the closest available option.`
+            effectiveSeatPreference && !matchedPreference
+              ? ` No ${effectiveSeatPreference.replace(/_/g, " ")} seats were free, so this is the closest available option.`
               : "";
+          // Only when a value wasn't restated this time and was instead
+          // pulled from what's remembered on the diner's profile — lets
+          // GPT weave in a light, natural acknowledgment ("since you
+          // usually go for a window seat...") rather than silently acting
+          // on something the diner never actually said this conversation.
+          const rememberedBits: string[] = [];
+          if (partySizeFromMemory) {
+            rememberedBits.push(`a party of ${effectivePartySize}`);
+          }
+          if (seatPreferenceFromMemory) {
+            rememberedBits.push(
+              `${effectiveSeatPreference!.replace(/_/g, " ")} seating`,
+            );
+          }
+          const memoryNote = rememberedBits.length > 0
+            ? ` (The diner didn't restate ${
+              rememberedBits.length > 1
+                ? "the party size or seating preference"
+                : partySizeFromMemory
+                ? "the party size"
+                : "the seating preference"
+            } this time — ${
+              rememberedBits.join(" and ")
+            } is remembered from a previous booking. Feel free to mention that naturally and briefly, e.g. "since you usually book for ${
+              rememberedBits.join(" with ")
+            }...", but don't make a big deal of it, and let them correct it if it's changed.)`
+            : "";
           bookingNote =
             `Found an available seat at ${targetVenueTitle}: ${seat.name ?? "a table"}, seats ${seat.capacity_min}-${seat.capacity_max}${featureText}.` +
             fallbackNote +
-            " A booking card with this seat is shown to the diner below your reply, where they can edit party size/time and confirm — do not claim you've already booked it.";
+            " A booking card with this seat is shown to the diner below your reply, where they can edit party size/time and confirm — do not claim you've already booked it." +
+            memoryNote;
         } else {
           bookingNote = `No available seats found at ${targetVenueTitle} right now — say so honestly, don't invent one.`;
         }
@@ -1008,7 +1127,7 @@ Rules you must follow:
 - Spaghetti Bolognese (23 GEL)
 **bold** and "- " bullet lines are the ONLY markdown the app renders — use both wherever the content genuinely supports them, and use nothing else (no #, no numbered lists, no _italics_, no links) since those would just show up as literal stray characters instead of being formatted
 - The app already shows each venue's own name as its own bold heading directly above whatever you write about it — so never open your description of a venue by restating its name (no "Venue Name is a cozy spot..." as the very first words); start straight into the actual description instead. Mentioning the name again naturally partway through, if it genuinely fits the sentence, is fine — just don't lead with it, since that would visually double up with the heading right above
-- End with a short, warm closing sentence inviting the diner to refine further if this isn't quite it yet — e.g. mention they can ask for something cozier, cheaper, quieter, closer, or with a different vibe. Skip this only when you're asking a clarifying question yourself, handling a booking, or found nothing to recommend at all
+- End with a short, warm closing sentence that covers two things when they apply: (1) inviting the diner to refine further if this isn't quite it yet — e.g. mention they can ask for something cozier, cheaper, quieter, closer, or with a different vibe — and (2) proactively offering to check for an available seat and get it booked for them right now, e.g. "Want me to see if there's a free table for you there?". Adapt the offer naturally to how many venues you just described: for one venue, offer directly; for several, ask which one they'd like you to check first rather than offering all at once. Skip this whole closing sentence only when you're asking a clarifying question yourself, already handling a booking (the booking-suggestion note below covers that case on its own), or found nothing to recommend at all
 - Only mention seat availability, capacity, or features (outdoor, near TV, private room, etc.) using the "Seating" info given for that venue below — never guess, assume, or imply a feature that venue's Seating line doesn't explicitly confirm, even if the venue otherwise seems like a perfect fit. If a venue has no Seating line at all, say nothing about its seating — don't fill the silence with a guess.
 - If a venue has "Verified diner feedback" listed, that's from people who actually dined there after booking through the app — a stronger signal than the general Rating. Weigh it accordingly, and feel free to mention it (e.g. "people who've actually eaten here rate it highly") when it supports the pick. Don't mention it if it's missing for a venue.
 - Budget math: if the user states a budget (per person or total, in GEL or any currency they name), use each venue's "Menu" line — real prices, not the general price_tier label — to actually calculate whether it fits, accounting for party size. When you total more than one item, write the addition out step by step right before the total (e.g. "22.5 + 14 + 14 + 14 = 64.5") and re-check it adds up — never state a total that doesn't match the sum of the individual prices you just listed. Build a genuinely complete order for the whole group where the budget allows (a drink for each person, not just one shared item for three people), not the smallest order that happens to fit. Name specific dishes that work within budget. Never recommend a venue whose menu clearly runs over what they said they want to spend, and if a listed venue doesn't fit, say so plainly instead of glossing over it — recommend the closest affordable option from the list instead, or be honest if none fit.

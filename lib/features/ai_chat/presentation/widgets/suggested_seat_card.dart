@@ -80,6 +80,7 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard>
       seat: info.toSeat(),
       existingBooking: existing,
       initialPartySize: info.suggestedPartySize,
+      initialTimeOfDay: info.requestedTimeOfDay,
       onBooked: (booking, _) {
         setState(() => _bookingId = booking.id);
       },

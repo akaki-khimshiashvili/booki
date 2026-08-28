@@ -150,4 +150,74 @@ void main() {
       },
     );
   });
+
+  group('nearestSlotToTimeOfDay', () {
+    test('picks the slot closest to the requested time', () {
+      final slots = [
+        DateTime(2026, 8, 23, 18, 30),
+        DateTime(2026, 8, 23, 19, 0),
+        DateTime(2026, 8, 23, 19, 30),
+        DateTime(2026, 8, 23, 20, 0),
+      ];
+      final result = nearestSlotToTimeOfDay(
+        slots,
+        hour: 19,
+        minute: 40,
+        now: DateTime(2026, 8, 23, 17, 0),
+      );
+      expect(result, DateTime(2026, 8, 23, 19, 30));
+    });
+
+    test('exact match returns that same slot', () {
+      final slots = [
+        DateTime(2026, 8, 23, 18, 30),
+        DateTime(2026, 8, 23, 19, 0),
+      ];
+      final result = nearestSlotToTimeOfDay(
+        slots,
+        hour: 19,
+        minute: 0,
+        now: DateTime(2026, 8, 23, 17, 0),
+      );
+      expect(result, DateTime(2026, 8, 23, 19, 0));
+    });
+
+    test('requested time before every slot -> earliest slot wins', () {
+      final slots = [
+        DateTime(2026, 8, 23, 21, 0),
+        DateTime(2026, 8, 23, 21, 30),
+      ];
+      final result = nearestSlotToTimeOfDay(
+        slots,
+        hour: 12,
+        minute: 0,
+        now: DateTime(2026, 8, 23, 17, 0),
+      );
+      expect(result, DateTime(2026, 8, 23, 21, 0));
+    });
+
+    test('requested time after every slot -> latest slot wins', () {
+      final slots = [
+        DateTime(2026, 8, 23, 18, 0),
+        DateTime(2026, 8, 23, 18, 30),
+      ];
+      final result = nearestSlotToTimeOfDay(
+        slots,
+        hour: 23,
+        minute: 0,
+        now: DateTime(2026, 8, 23, 17, 0),
+      );
+      expect(result, DateTime(2026, 8, 23, 18, 30));
+    });
+
+    test('no bookable slots -> null, never throws', () {
+      final result = nearestSlotToTimeOfDay(
+        const [],
+        hour: 20,
+        minute: 0,
+        now: DateTime(2026, 8, 23, 17, 0),
+      );
+      expect(result, isNull);
+    });
+  });
 }

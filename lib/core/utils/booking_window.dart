@@ -70,6 +70,31 @@ BookingWindow computeBookingWindow({
   );
 }
 
+/// The entry in [slots] closest to [hour]:[minute] today, or null if
+/// [slots] is empty — used to pre-select a time the diner mentioned in
+/// chat (e.g. "around 8pm") without ever letting it pick anything outside
+/// the already-valid bookable slots computed above (same-day, within the
+/// venue's hours and cutoff).
+DateTime? nearestSlotToTimeOfDay(
+  List<DateTime> slots, {
+  required int hour,
+  required int minute,
+  required DateTime now,
+}) {
+  if (slots.isEmpty) return null;
+  final target = DateTime(now.year, now.month, now.day, hour, minute);
+  var nearest = slots.first;
+  var nearestDiff = nearest.difference(target).abs();
+  for (final slot in slots.skip(1)) {
+    final diff = slot.difference(target).abs();
+    if (diff < nearestDiff) {
+      nearest = slot;
+      nearestDiff = diff;
+    }
+  }
+  return nearest;
+}
+
 DateTime _timeToday(DateTime now, String hhmmss) {
   final parts = hhmmss.split(':');
   final hour = int.tryParse(parts[0]) ?? 0;

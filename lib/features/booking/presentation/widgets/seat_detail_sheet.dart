@@ -104,12 +104,19 @@ Future<bool> confirmCancelBookingRequest(BuildContext context) async {
 /// that instead of the booking form. [initialPartySize] pre-fills the party
 /// size stepper (defaults to the seat's minimum capacity) — used by the AI
 /// chat to carry over a party size the diner already mentioned.
+/// [initialTimeOfDay] ("HH:MM", 24-hour, device-local) similarly carries
+/// over a same-day time the diner mentioned in chat (e.g. "around 8") —
+/// once the venue's bookable slots for today are known, the picker jumps to
+/// whichever one lands closest to it. Booking stays same-day only either
+/// way (see booking_window.dart), so this can only ever nudge which slot
+/// today starts selected, never smuggle in a future date.
 void showSeatDetailSheet(
   BuildContext context, {
   required Seat seat,
   BookingWithDetails? existingBooking,
   required void Function(Booking booking, String seatName) onBooked,
   int? initialPartySize,
+  String? initialTimeOfDay,
 }) {
   showModalBottomSheet(
     context: context,
@@ -122,6 +129,7 @@ void showSeatDetailSheet(
       existingBooking: existingBooking,
       onBooked: onBooked,
       initialPartySize: initialPartySize,
+      initialTimeOfDay: initialTimeOfDay,
     ),
   );
 }
@@ -131,6 +139,7 @@ class SeatDetailSheet extends ConsumerStatefulWidget {
   final BookingWithDetails? existingBooking;
   final void Function(Booking booking, String seatName) onBooked;
   final int? initialPartySize;
+  final String? initialTimeOfDay;
 
   const SeatDetailSheet({
     super.key,
@@ -138,6 +147,7 @@ class SeatDetailSheet extends ConsumerStatefulWidget {
     this.existingBooking,
     required this.onBooked,
     this.initialPartySize,
+    this.initialTimeOfDay,
   });
 
   @override
@@ -149,6 +159,11 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
   DateTime? _pickedTime;
   bool _submitting = false;
   String? _error;
+  // Guards the initialTimeOfDay auto-select below so it only ever fires
+  // once — otherwise every rebuild after the venue's hours load would keep
+  // snapping the wheel back, undoing a time the diner had since picked by
+  // hand.
+  bool _appliedInitialTime = false;
 
   @override
   void initState() {
@@ -157,6 +172,44 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
     _partySize = (initial != null && initial >= widget.seat.capacityMin)
         ? initial
         : widget.seat.capacityMin;
+  }
+
+  /// Once today's bookable slots are known (needs the venue's hours, hence
+  /// this living in a listener rather than initState), jumps the time
+  /// picker to whichever slot lands closest to [widget.initialTimeOfDay] —
+  /// a same-day time the diner mentioned in chat. Does nothing if there's
+  /// no such time, it's already been applied once, the diner has since
+  /// picked a time themselves, or no slots are bookable at all today.
+  void _applyInitialTimeIfNeeded(BookingWindow window) {
+    if (_appliedInitialTime) return;
+    final requested = widget.initialTimeOfDay;
+    if (requested == null || widget.existingBooking != null ||
+        !widget.seat.isAvailable) {
+      _appliedInitialTime = true;
+      return;
+    }
+    _appliedInitialTime = true;
+    final parts = requested.split(':');
+    final hour = parts.isNotEmpty ? int.tryParse(parts[0]) : null;
+    final minute = parts.length > 1 ? int.tryParse(parts[1]) : null;
+    if (hour == null || minute == null) return;
+
+    final slots = bookableTimeSlots(window, now: DateTime.now());
+    final nearest = nearestSlotToTimeOfDay(
+      slots,
+      hour: hour,
+      minute: minute,
+      now: DateTime.now(),
+    );
+    if (nearest == null) return;
+    if (_pickedTime == null) {
+      // Deferred a frame: this runs from within build() (_buildBookingForm
+      // calls it once the venue's hours resolve slots), and setState isn't
+      // allowed mid-build.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _pickedTime = nearest);
+      });
+    }
   }
 
   void _selectTime(DateTime? time) {
@@ -326,6 +379,7 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
     }
 
     final slots = bookableTimeSlots(window, now: DateTime.now());
+    _applyInitialTimeIfNeeded(window);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

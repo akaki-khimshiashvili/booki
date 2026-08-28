@@ -407,7 +407,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiGreeting.
   ///
   /// In en, this message translates to:
-  /// **'Hi! I\'m Booki\'s assistant. Tell me what you\'re in the mood for — cuisine, budget, party size, neighborhood — and I\'ll find the best spots for you.'**
+  /// **'Hi! I\'m Booki\'s assistant. Tell me what you\'re in the mood for — cuisine, budget, party size, neighborhood — and I\'ll find the best spots, then help you book a table right here in chat.'**
   String get aiGreeting;
 
   /// No description provided for @aiInputHint.
