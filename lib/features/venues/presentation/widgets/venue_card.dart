@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../../data/venue_model.dart';
 import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 
@@ -235,25 +236,13 @@ class _ClosedBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1D1D20).withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(999),
-      ),
+    return const PhotoGlassBadge(
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: const BoxDecoration(
-              color: Color(0xFFE85D5D),
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 6),
-          const Text(
+          _StatusDot(color: Color(0xFFE85D5D)),
+          SizedBox(width: 6),
+          Text(
             'Closed',
             style: TextStyle(
               color: Colors.white,
@@ -263,6 +252,21 @@ class _ClosedBadge extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _StatusDot extends StatelessWidget {
+  final Color color;
+
+  const _StatusDot({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 6,
+      height: 6,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
   }
 }
@@ -279,12 +283,8 @@ class _PriceBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return PhotoGlassBadge(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(999),
-      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

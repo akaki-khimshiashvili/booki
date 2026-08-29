@@ -186,6 +186,85 @@ class GlassBlurPanel extends StatelessWidget {
   }
 }
 
+/// A small glass badge for a pill floating over a photo — the venue card's
+/// price and open/closed badges, and any similar "chip on top of an image"
+/// spot. Fixed dark tint regardless of the app's light/dark theme (the
+/// photo's own scrim is what this sits on, not the page background), with
+/// a real backdrop blur — unlike [GlassSurface]'s chips, there's genuine
+/// varied photo content behind these worth refracting. Stays dark enough
+/// on average to guarantee the white text/icon convention these badges use
+/// reads clearly over any photo, bright or dark; the sheen is a thin catch
+/// of light near the top edge rather than a wash across the whole badge.
+class PhotoGlassBadge extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final BorderRadius borderRadius;
+  final double blurSigma;
+
+  const PhotoGlassBadge({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    this.borderRadius = const BorderRadius.all(Radius.circular(999)),
+    this.blurSigma = 14,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Colors.black.withValues(alpha: 0.42),
+                Colors.black.withValues(alpha: 0.55),
+                Colors.black.withValues(alpha: 0.62),
+              ],
+              stops: const [0.0, 0.5, 1.0],
+            ),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.25),
+              width: 1,
+            ),
+          ),
+          child: Stack(
+            children: [
+              // A thin catch of light along the top edge — not the wide
+              // wash [GlassSurface] uses, since this badge stays small and
+              // needs to hold its dark base under the text throughout.
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: borderRadius,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.16),
+                          Colors.white.withValues(alpha: 0),
+                        ],
+                        stops: const [0.0, 0.35],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(padding: padding, child: child),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A full-width, pill-shaped primary CTA in the app's glass material —
 /// the "Randomize" / "Show results" role. Same press-feedback dip as every
 /// other tappable surface in the app ([PressFeedback]), a floating soft
