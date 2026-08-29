@@ -716,6 +716,48 @@ abstract class AppLocalizations {
   /// **'Could not open navigation: {error}'**
   String directionsLaunchError(String error);
 
+  /// No description provided for @venueSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search venues or dishes...'**
+  String get venueSearchHint;
+
+  /// No description provided for @venueEmptyResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No venues match your filters'**
+  String get venueEmptyResults;
+
+  /// No description provided for @venueLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load venues: {error}'**
+  String venueLoadError(String error);
+
+  /// No description provided for @quickFilterTopRated.
+  ///
+  /// In en, this message translates to:
+  /// **'Top rated'**
+  String get quickFilterTopRated;
+
+  /// No description provided for @menuSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search this menu...'**
+  String get menuSearchHint;
+
+  /// No description provided for @menuSearchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No dishes match your search'**
+  String get menuSearchEmpty;
+
+  /// No description provided for @venueCardMoreDishes.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} more'**
+  String venueCardMoreDishes(int count);
+
   /// No description provided for @bookATable.
   ///
   /// In en, this message translates to:

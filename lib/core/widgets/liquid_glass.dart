@@ -352,6 +352,86 @@ class GlassButton extends StatelessWidget {
 /// instead of a full-width pill. Disabled state dims rather than
 /// disappearing, so the send affordance stays put while a message is in
 /// flight (apple-design §16 — predictability: nothing should jump).
+/// A glass-material search field with an animated accent focus ring
+/// (apple-design §1 — respond the instant it's touched, not just once a
+/// result comes back) — the single primitive behind every text search in
+/// the app (the venue list's search bar, a venue's own menu search), so
+/// they all look and behave identically instead of each screen rolling
+/// its own bordered `TextField`.
+class GlassSearchField extends StatefulWidget {
+  final String hintText;
+  final ValueChanged<String> onChanged;
+  final String? initialValue;
+  final bool autofocus;
+
+  const GlassSearchField({
+    super.key,
+    required this.hintText,
+    required this.onChanged,
+    this.initialValue,
+    this.autofocus = false,
+  });
+
+  @override
+  State<GlassSearchField> createState() => _GlassSearchFieldState();
+}
+
+class _GlassSearchFieldState extends State<GlassSearchField> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialValue,
+  );
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    return GlassSurface(
+      borderRadius: BorderRadius.circular(16),
+      borderColor: _focusNode.hasFocus
+          ? colorScheme.primary.withValues(alpha: isDark ? 0.6 : 0.5)
+          : null,
+      borderWidth: _focusNode.hasFocus ? 1.5 : 1,
+      child: TextField(
+        controller: _controller,
+        focusNode: _focusNode,
+        autofocus: widget.autofocus,
+        onChanged: widget.onChanged,
+        style: TextStyle(color: colorScheme.onSurface),
+        decoration: InputDecoration(
+          hintText: widget.hintText,
+          hintStyle: TextStyle(
+            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+          ),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            color: colorScheme.onSurfaceVariant,
+          ),
+          filled: false,
+          border: InputBorder.none,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+        ),
+      ),
+    );
+  }
+}
+
 class GlassIconButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget icon;

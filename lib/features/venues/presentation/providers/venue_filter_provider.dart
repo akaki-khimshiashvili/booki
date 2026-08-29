@@ -1,6 +1,8 @@
 // lib/features/venues/presentation/providers/venue_filter_provider.dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/venue_detail_model.dart';
 import '../../data/venue_model.dart';
+import 'filter_options_provider.dart';
 import 'venue_provider.dart';
 import 'package:flutter/material.dart';
 
@@ -159,55 +161,110 @@ class FilteredVenuesArgs {
   }
 }
 
+/// One row in the venue list. [matchedDishes] is non-empty only when the
+/// active search query matched this venue via one or more dishes on its
+/// menu rather than (or in addition to) its own title — e.g. "carbonara"
+/// matching three different carbonara dishes at the same venue.
+/// [VenueCard] uses it to surface those specific dishes on the card, so a
+/// food-name search doesn't just silently pull venues in; it shows
+/// *which* dishes it found.
+class VenueListItem {
+  final Venue venue;
+  final List<VenueDishMatch> matchedDishes;
+
+  const VenueListItem({required this.venue, this.matchedDishes = const []});
+}
+
+// Every dish matching the query, photo-bearing ones first — a richer set
+// to lead the card's (capped) display with — rather than just whatever
+// order the dish list happens to already be in.
+List<VenueDishMatch> _matchingDishes(
+  List<VenueDishMatch>? dishes,
+  String query,
+) {
+  if (dishes == null) return const [];
+  final matches = dishes
+      .where((dish) => dish.name.toLowerCase().contains(query))
+      .toList();
+  matches.sort((a, b) {
+    final aHasPhoto = a.photoUrl != null;
+    final bHasPhoto = b.photoUrl != null;
+    if (aHasPhoto == bHasPhoto) return 0;
+    return aHasPhoto ? -1 : 1;
+  });
+  return matches;
+}
+
 // Applies filters + category scoping to the full venue list
 final filteredVenuesProvider = Provider.family
-    .autoDispose<AsyncValue<List<Venue>>, FilteredVenuesArgs>((ref, args) {
+    .autoDispose<AsyncValue<List<VenueListItem>>, FilteredVenuesArgs>((
+      ref,
+      args,
+    ) {
       final venuesAsync = ref.watch(venuesProvider);
       final filters = ref.watch(venueFilterProvider(args.categoryKey));
+      // Loading/failing quietly falls back to an empty index rather than
+      // blocking the venue list on it — search still works on venue
+      // titles immediately and just gains food-name matching once this
+      // resolves (see venueDishIndexProvider's doc comment).
+      final dishIndex = ref.watch(venueDishIndexProvider).valueOrNull ?? const {};
 
       return venuesAsync.whenData((allVenues) {
-        var result = allVenues
+        final scoped = allVenues
             .where((v) => args.categories.contains(v.primaryCategory))
             .toList();
 
-        if (filters.searchQuery.isNotEmpty) {
+        List<VenueListItem> items;
+        if (filters.searchQuery.isEmpty) {
+          items = scoped.map((v) => VenueListItem(venue: v)).toList();
+        } else {
           final query = filters.searchQuery.toLowerCase();
-          result = result
-              .where((v) => v.title.toLowerCase().contains(query))
+          items = scoped
+              .map((v) {
+                final titleMatch = v.title.toLowerCase().contains(query);
+                final dishMatches = _matchingDishes(dishIndex[v.id], query);
+                if (!titleMatch && dishMatches.isEmpty) return null;
+                return VenueListItem(venue: v, matchedDishes: dishMatches);
+              })
+              .whereType<VenueListItem>()
               .toList();
         }
 
         if (filters.selectedCuisines.isNotEmpty) {
-          result = result
-              .where((v) => v.cuisines.any(filters.selectedCuisines.contains))
+          items = items
+              .where(
+                (item) =>
+                    item.venue.cuisines.any(filters.selectedCuisines.contains),
+              )
               .toList();
         }
 
         if (filters.selectedPriceTiers.isNotEmpty) {
-          result = result
+          items = items
               .where(
-                (v) =>
-                    v.priceTier != null &&
-                    filters.selectedPriceTiers.contains(v.priceTier),
+                (item) =>
+                    item.venue.priceTier != null &&
+                    filters.selectedPriceTiers.contains(item.venue.priceTier),
               )
               .toList();
         }
 
         if (filters.selectedDistrictIds.isNotEmpty) {
-          result = result
+          items = items
               .where(
-                (v) =>
-                    v.districtId != null &&
-                    filters.selectedDistrictIds.contains(v.districtId),
+                (item) =>
+                    item.venue.districtId != null &&
+                    filters.selectedDistrictIds.contains(item.venue.districtId),
               )
               .toList();
         }
 
         if (filters.hourlyRateRange != null) {
-          result = result.where((v) {
-            if (v.hourlyRate == null) return false;
-            return v.hourlyRate! >= filters.hourlyRateRange!.start &&
-                v.hourlyRate! <= filters.hourlyRateRange!.end;
+          items = items.where((item) {
+            final rate = item.venue.hourlyRate;
+            if (rate == null) return false;
+            return rate >= filters.hourlyRateRange!.start &&
+                rate <= filters.hourlyRateRange!.end;
           }).toList();
         }
 
@@ -239,10 +296,12 @@ final filteredVenuesProvider = Provider.family
           }
         }
 
-        result.sort((a, b) {
-          if (a.isOpen != b.isOpen) return a.isOpen ? -1 : 1;
-          return sortByOption(a, b);
+        items.sort((a, b) {
+          if (a.venue.isOpen != b.venue.isOpen) {
+            return a.venue.isOpen ? -1 : 1;
+          }
+          return sortByOption(a.venue, b.venue);
         });
-        return result;
+        return items;
       });
     });

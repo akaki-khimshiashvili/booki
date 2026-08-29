@@ -345,6 +345,31 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get venueSearchHint => 'Search venues or dishes...';
+
+  @override
+  String get venueEmptyResults => 'No venues match your filters';
+
+  @override
+  String venueLoadError(String error) {
+    return 'Failed to load venues: $error';
+  }
+
+  @override
+  String get quickFilterTopRated => 'Top rated';
+
+  @override
+  String get menuSearchHint => 'Search this menu...';
+
+  @override
+  String get menuSearchEmpty => 'No dishes match your search';
+
+  @override
+  String venueCardMoreDishes(int count) {
+    return '+$count more';
+  }
+
+  @override
   String get bookATable => 'Book a table';
 
   @override

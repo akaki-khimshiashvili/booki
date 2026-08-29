@@ -4,11 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/venue_provider.dart';
 import '../providers/venue_filter_provider.dart';
 import '../providers/filter_options_provider.dart';
+import '../../../../core/utils/cuisine_visuals.dart';
+import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/widgets/filter_chips.dart';
 import '../widgets/venue_card.dart';
 import '../widgets/venue_card_skeleton.dart';
 import '../widgets/venue_search_bar.dart';
 import '../widgets/restaurant_filter_sheet.dart';
 import '../widgets/gaming_hub_filter_sheet.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import 'venue_detail_screen.dart';
 import 'category_home_screen.dart';
 
@@ -46,8 +50,10 @@ class CategoryVenuesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final categoryKey = category.title;
-    final venuesAsync = ref.watch(venuesProvider);
     final filteredAsync = ref.watch(
       filteredVenuesProvider(
         FilteredVenuesArgs(
@@ -63,19 +69,29 @@ class CategoryVenuesScreen extends ConsumerWidget {
 
     final cuisinesAsync = ref.watch(allCuisinesProvider);
     final districtsAsync = ref.watch(districtsProvider);
+    final cuisines = cuisinesAsync.maybeWhen(
+      data: (c) => c,
+      orElse: () => <String>[],
+    );
 
     return Scaffold(
       appBar: AppBar(title: Text(category.title)),
       body: Column(
         children: [
+          if (category.subtitle.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Text(
+                category.subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           VenueSearchBar(
             initialValue: filters.searchQuery,
             onChanged: filterController.setSearchQuery,
             onFilterTap: () {
-              final cuisines = cuisinesAsync.maybeWhen(
-                data: (c) => c,
-                orElse: () => <String>[],
-              );
               final districts = districtsAsync.maybeWhen(
                 data: (d) => d,
                 orElse: () => <({String id, String name})>[],
@@ -89,36 +105,61 @@ class CategoryVenuesScreen extends ConsumerWidget {
             },
             activeFilterCount: filters.activeCount,
           ),
+          // Common path first (apple-design §16 — simplicity): the sort
+          // toggle and cuisine picks most venue-browsing sessions actually
+          // reach for, one tap away instead of buried behind the full
+          // filter sheet. Everything else (price tier, district, other
+          // sort options) stays one level deeper in that sheet. Gaming
+          // Hub has no cuisines to offer here, so it skips this row.
+          if (!_isGamingHub && cuisines.isNotEmpty)
+            _QuickFilterRow(
+              l10n: l10n,
+              filters: filters,
+              cuisines: cuisines,
+              controller: filterController,
+            ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () async => ref.invalidate(venuesProvider),
               child: filteredAsync.when(
-                data: (venues) {
-                  if (venues.isEmpty) {
+                data: (items) {
+                  if (items.isEmpty) {
                     return ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      children: const [
+                      children: [
                         Padding(
-                          padding: EdgeInsets.only(top: 80),
-                          child: Center(
-                            child: Text('No venues match your filters'),
-                          ),
+                          padding: const EdgeInsets.only(top: 80),
+                          child: Center(child: Text(l10n.venueEmptyResults)),
                         ),
                       ],
                     );
                   }
                   return ListView.builder(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    itemCount: venues.length,
+                    itemCount: items.length,
                     itemBuilder: (context, index) {
-                      final venue = venues[index];
+                      final item = items[index];
+                      final venue = item.venue;
+                      // Tapping a card that matched via a dish (not just
+                      // its title) goes straight to that venue's Menu tab
+                      // with the same search already typed into it — the
+                      // whole reason this card was in these results, one
+                      // tap deep, instead of landing on the Overview tab
+                      // and making the diner search the menu all over
+                      // again for something they already found once.
+                      final matchedByDish = item.matchedDishes.isNotEmpty;
                       return VenueCard(
                         venue: venue,
+                        matchedDishes: item.matchedDishes,
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  VenueDetailScreen(venueId: venue.id),
+                              builder: (_) => VenueDetailScreen(
+                                venueId: venue.id,
+                                initialMenuSearch: matchedByDish
+                                    ? filters.searchQuery
+                                    : null,
+                              ),
                             ),
                           );
                         },
@@ -132,13 +173,68 @@ class CategoryVenuesScreen extends ConsumerWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(top: 80),
-                      child: Center(child: Text('Failed to load venues: $err')),
+                      child: Center(
+                        child: Text(l10n.venueLoadError('$err')),
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A single-line, horizontally scrolling row of the venue list's
+/// highest-value filters — reuses the exact [FilterOptionChip]/glass
+/// language from the full filter sheet, so a chip picked here and one
+/// picked in the sheet are visually and behaviorally the same control,
+/// not two different-looking pickers for the same state.
+class _QuickFilterRow extends StatelessWidget {
+  final AppLocalizations l10n;
+  final VenueFilters filters;
+  final List<String> cuisines;
+  final VenueFilterController controller;
+
+  const _QuickFilterRow({
+    required this.l10n,
+    required this.filters,
+    required this.cuisines,
+    required this.controller,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final topRated = filters.sortOption == VenueSortOption.ratingHighToLow;
+
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        children: [
+          FilterOptionChip(
+            label: l10n.quickFilterTopRated,
+            icon: Icons.star_rounded,
+            iconColor: Colors.amber,
+            selected: topRated,
+            onTap: () => controller.setSortOption(
+              topRated ? VenueSortOption.recommended : VenueSortOption.ratingHighToLow,
+            ),
+          ),
+          for (final cuisine in cuisines) ...[
+            const SizedBox(width: 8),
+            FilterOptionChip(
+              label: formatEnumLabel(cuisine),
+              icon: cuisineVisualFor(cuisine).icon,
+              iconColor: cuisineVisualFor(cuisine).tint,
+              selected: filters.selectedCuisines.contains(cuisine),
+              onTap: () => controller.toggleCuisine(cuisine),
+            ),
+          ],
         ],
       ),
     );

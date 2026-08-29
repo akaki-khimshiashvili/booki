@@ -2,8 +2,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/services/haptics_service.dart';
+import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/venue_detail_model.dart';
 import 'dish_detail_card.dart';
 import 'fullscreen_gallery.dart';
@@ -25,17 +27,54 @@ const int _kPreviewLimit = 4;
 /// stay aligned whether or not every dish has been photographed), the
 /// name and a short description in the middle, and price plus average
 /// prep time at the end.
-class FullMenuSection extends StatelessWidget {
+///
+/// [showSearch] adds a [GlassSearchField] above the list, filtering rows
+/// by name/description as it's typed — a real menu can run to dozens of
+/// items, and scanning all of them for one dish doesn't scale the way a
+/// short list does. Off by default so the AI chat preview panel's compact
+/// menu (see [VenuePreviewPage]) is unaffected; the venue detail page's
+/// Menu tab turns it on. [initialSearchQuery] seeds that field already
+/// typed in — used when a diner arrives here straight from a food-name
+/// match on the venue list, so the menu is already filtered to the same
+/// dish they searched for instead of landing blank.
+class FullMenuSection extends StatefulWidget {
   final AsyncValue<List<VenueDish>> dishesAsync;
+  final bool showSearch;
+  final String? initialSearchQuery;
 
-  const FullMenuSection({super.key, required this.dishesAsync});
+  const FullMenuSection({
+    super.key,
+    required this.dishesAsync,
+    this.showSearch = false,
+    this.initialSearchQuery,
+  });
+
+  @override
+  State<FullMenuSection> createState() => _FullMenuSectionState();
+}
+
+class _FullMenuSectionState extends State<FullMenuSection> {
+  late String _query = widget.initialSearchQuery ?? '';
 
   @override
   Widget build(BuildContext context) {
-    return dishesAsync.maybeWhen(
+    final l10n = AppLocalizations.of(context)!;
+
+    return widget.dishesAsync.maybeWhen(
       data: (dishes) {
         if (dishes.isEmpty) return const SizedBox.shrink();
-        final groups = _groupDishesByCategory(dishes);
+
+        final query = _query.trim().toLowerCase();
+        final visibleDishes = query.isEmpty
+            ? dishes
+            : dishes.where((dish) {
+                if (dish.name.toLowerCase().contains(query)) return true;
+                final description = dish.description;
+                return description != null &&
+                    description.toLowerCase().contains(query);
+              }).toList();
+
+        final groups = _groupDishesByCategory(visibleDishes);
         // Most venues haven't set up categories yet — in that case
         // there's exactly one group and it's the uncategorized bucket, so
         // fall back to the original flat list (no "Other" header) rather
@@ -54,8 +93,28 @@ class FullMenuSection extends StatelessWidget {
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),
               ),
             ),
-            for (final group in groups)
-              _MenuCategoryGroup(group: group, showHeader: !isFlat),
+            if (widget.showSearch)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                child: GlassSearchField(
+                  hintText: l10n.menuSearchHint,
+                  initialValue: _query,
+                  onChanged: (value) => setState(() => _query = value),
+                ),
+              ),
+            if (visibleDishes.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                child: Text(
+                  l10n.menuSearchEmpty,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              )
+            else
+              for (final group in groups)
+                _MenuCategoryGroup(group: group, showHeader: !isFlat),
           ],
         );
       },

@@ -169,3 +169,28 @@ class VenueDish {
     return SupabaseConfig.client.storage.from('venue-media').getPublicUrl(path);
   }
 }
+
+/// A dish found while searching the venue list for a food name — just
+/// enough (which venue, a name, an optional photo) to show *which* dish
+/// matched right on that venue's card, without the full [VenueDish] shape
+/// (price, description, category, prep time, ...) a venue's own menu
+/// needs. See `venueDishIndexProvider` / `filteredVenuesProvider`.
+class VenueDishMatch {
+  final String venueId;
+  final String id;
+  final String name;
+  final String? photoPath;
+
+  VenueDishMatch({
+    required this.venueId,
+    required this.id,
+    required this.name,
+    this.photoPath,
+  });
+
+  String? get photoUrl {
+    final path = photoPath;
+    if (path == null || path.isEmpty) return null;
+    return SupabaseConfig.client.storage.from('venue-media').getPublicUrl(path);
+  }
+}

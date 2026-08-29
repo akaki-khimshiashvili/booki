@@ -1,10 +1,12 @@
 // lib/features/venues/presentation/widgets/venue_card.dart
 import 'package:flutter/material.dart';
+import '../../data/venue_detail_model.dart';
 import '../../data/venue_model.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 // Price tier as an ordinal 1-4 (rather than a rendered "$$$" string) so it
 // can drive a level indicator instead of stacked glyphs.
@@ -14,6 +16,11 @@ const _priceTierLevels = {
   'upscale': 3,
   'luxury': 4,
 };
+
+// How many matched-dish badges show before the rest collapse into a
+// "+N more" chip — enough to prove the match without the photo's bottom
+// text block turning into a second menu.
+const _kMaxMatchedDishesShown = 2;
 
 // Desaturates the cover photo for closed venues — a quieter, more editorial
 // "unavailable" cue than blacking the image out entirely. Identity matrix
@@ -35,8 +42,18 @@ const _greyscaleMatrix = <double>[
 class VenueCard extends StatelessWidget {
   final Venue venue;
   final VoidCallback onTap;
+  // Non-empty only when this venue matched an active food-name search via
+  // one or more dishes on its menu rather than (or in addition to) its
+  // own title — see VenueListItem. Surfaces *which* dishes it found,
+  // right on the photo.
+  final List<VenueDishMatch> matchedDishes;
 
-  const VenueCard({super.key, required this.venue, required this.onTap});
+  const VenueCard({
+    super.key,
+    required this.venue,
+    required this.onTap,
+    this.matchedDishes = const [],
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -146,6 +163,31 @@ class VenueCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        // Leads the text block, not trails it — this is
+                        // *why* the card is in these results at all, so
+                        // it reads before the venue's own name (same
+                        // narrative a "matches your search" cue anywhere
+                        // else uses: reason first, then the result).
+                        if (matchedDishes.isNotEmpty) ...[
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final dish in matchedDishes.take(
+                                _kMaxMatchedDishesShown,
+                              ))
+                                _MatchedDishBadge(dish: dish),
+                              if (matchedDishes.length >
+                                  _kMaxMatchedDishesShown)
+                                _MoreDishesBadge(
+                                  count:
+                                      matchedDishes.length -
+                                      _kMaxMatchedDishesShown,
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                        ],
                         Text(
                           venue.title,
                           maxLines: 1,
@@ -251,6 +293,102 @@ class _ClosedBadge extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Surfaces the specific dish that matched a food-name search, right on
+/// the card's own photo — a round thumbnail of the dish (when it has one)
+/// plus its name, in the same photo-glass language as the price/closed
+/// badges. Searching "khinkali" doesn't just quietly pull in venues that
+/// happen to serve it; this shows *which* khinkali it found.
+class _MatchedDishBadge extends StatelessWidget {
+  final VenueDishMatch dish;
+
+  const _MatchedDishBadge({required this.dish});
+
+  @override
+  Widget build(BuildContext context) {
+    final photoUrl = dish.photoUrl;
+
+    return PhotoGlassBadge(
+      padding: const EdgeInsets.only(left: 4, right: 12, top: 4, bottom: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ClipOval(
+            child: SizedBox(
+              width: 24,
+              height: 24,
+              child: photoUrl != null
+                  ? Image.network(
+                      photoUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const _DishFallbackIcon(),
+                    )
+                  : const _DishFallbackIcon(),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              dish.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The overflow chip for a search that matched more dishes at this venue
+/// than the card has room to show individually — "khinkali" matching
+/// three dishes shows two [_MatchedDishBadge]s plus this "+1 more"
+/// instead of either cramming a third badge in or silently dropping it.
+class _MoreDishesBadge extends StatelessWidget {
+  final int count;
+
+  const _MoreDishesBadge({required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return PhotoGlassBadge(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      child: Text(
+        l10n.venueCardMoreDishes(count),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _DishFallbackIcon extends StatelessWidget {
+  const _DishFallbackIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white.withValues(alpha: 0.16),
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.restaurant_rounded,
+        size: 13,
+        color: Colors.white,
       ),
     );
   }

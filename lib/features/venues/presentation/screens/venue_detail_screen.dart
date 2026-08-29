@@ -25,19 +25,33 @@ const double _kHeaderHeight = 335;
 class VenueDetailScreen extends ConsumerWidget {
   final String venueId;
 
-  const VenueDetailScreen({super.key, required this.venueId});
+  // Set when this screen was reached by tapping a venue card that matched
+  // a food-name search — jumps straight to the Menu tab with this text
+  // already typed into its own search field, instead of landing on
+  // Overview and making the diner search the menu all over again for
+  // something they already found once (see CategoryVenuesScreen).
+  final String? initialMenuSearch;
+
+  const VenueDetailScreen({
+    super.key,
+    required this.venueId,
+    this.initialMenuSearch,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detailAsync = ref.watch(venueDetailProvider(venueId));
     final mediaAsync = ref.watch(venueMediaProvider(venueId));
     final dishesAsync = ref.watch(venueDishesProvider(venueId));
+    final openOnMenuTab =
+        initialMenuSearch != null && initialMenuSearch!.isNotEmpty;
 
     return Scaffold(
       body: detailAsync.when(
         data: (venue) {
           return DefaultTabController(
             length: 3,
+            initialIndex: openOnMenuTab ? 1 : 0,
             child: ScrollConfiguration(
               behavior: const _NoGlowScrollBehavior(),
               child: NestedScrollView(
@@ -90,7 +104,11 @@ class VenueDetailScreen extends ConsumerWidget {
                 body: TabBarView(
                   children: [
                     _OverviewTab(venue: venue, mediaAsync: mediaAsync),
-                    _MenuTab(mediaAsync: mediaAsync, dishesAsync: dishesAsync),
+                    _MenuTab(
+                      mediaAsync: mediaAsync,
+                      dishesAsync: dishesAsync,
+                      initialSearchQuery: initialMenuSearch,
+                    ),
                     _AboutTab(venue: venue),
                   ],
                 ),
@@ -552,8 +570,13 @@ class _OverviewTab extends StatelessWidget {
 class _MenuTab extends StatelessWidget {
   final AsyncValue<List<VenueMediaItem>> mediaAsync;
   final AsyncValue<List<VenueDish>> dishesAsync;
+  final String? initialSearchQuery;
 
-  const _MenuTab({required this.mediaAsync, required this.dishesAsync});
+  const _MenuTab({
+    required this.mediaAsync,
+    required this.dishesAsync,
+    this.initialSearchQuery,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -578,7 +601,11 @@ class _MenuTab extends StatelessWidget {
                   // non-empty even when there are no raw menu/food photo
                   // uploads, so it's shown regardless of the branch below.
                   SliverToBoxAdapter(
-                    child: FullMenuSection(dishesAsync: dishesAsync),
+                    child: FullMenuSection(
+                      dishesAsync: dishesAsync,
+                      showSearch: true,
+                      initialSearchQuery: initialSearchQuery,
+                    ),
                   ),
                   const SliverFillRemaining(
                     hasScrollBody: false,
@@ -596,7 +623,11 @@ class _MenuTab extends StatelessWidget {
                   ),
                 ),
                 SliverToBoxAdapter(
-                  child: FullMenuSection(dishesAsync: dishesAsync),
+                  child: FullMenuSection(
+                      dishesAsync: dishesAsync,
+                      showSearch: true,
+                      initialSearchQuery: initialSearchQuery,
+                    ),
                 ),
                 SliverPadding(
                   padding: const EdgeInsets.all(20),

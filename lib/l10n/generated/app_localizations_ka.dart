@@ -348,6 +348,31 @@ class AppLocalizationsKa extends AppLocalizations {
   }
 
   @override
+  String get venueSearchHint => 'მოძებნეთ ადგილები ან კერძები...';
+
+  @override
+  String get venueEmptyResults => 'ფილტრებს ვერცერთი ადგილი ვერ ერგება';
+
+  @override
+  String venueLoadError(String error) {
+    return 'ადგილების ჩატვირთვა ვერ მოხერხდა: $error';
+  }
+
+  @override
+  String get quickFilterTopRated => 'საუკეთესო შეფასების';
+
+  @override
+  String get menuSearchHint => 'მოძებნეთ მენიუში...';
+
+  @override
+  String get menuSearchEmpty => 'კერძები ვერ მოიძებნა';
+
+  @override
+  String venueCardMoreDishes(int count) {
+    return '+$count სხვა';
+  }
+
+  @override
   String get bookATable => 'მაგიდის დაჯავშნა';
 
   @override

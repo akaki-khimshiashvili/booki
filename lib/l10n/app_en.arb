@@ -133,6 +133,23 @@
       "error": {"type": "String"}
     }
   },
+  "venueSearchHint": "Search venues or dishes...",
+  "venueEmptyResults": "No venues match your filters",
+  "venueLoadError": "Failed to load venues: {error}",
+  "@venueLoadError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "quickFilterTopRated": "Top rated",
+  "menuSearchHint": "Search this menu...",
+  "menuSearchEmpty": "No dishes match your search",
+  "venueCardMoreDishes": "+{count} more",
+  "@venueCardMoreDishes": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "bookATable": "Book a table",
   "seeFullDetails": "See full details",
   "bookingScreenTitle": "Book a table · {venueTitle}",

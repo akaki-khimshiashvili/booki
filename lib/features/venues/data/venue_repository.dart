@@ -142,6 +142,33 @@ class VenueRepository {
     }
   }
 
+  /// Every dish across the whole catalog — just enough (which venue, a
+  /// name, an optional photo) to let the venue list's search bar match on
+  /// a food name ("khinkali") and then actually show which dish it found
+  /// on the matching card, without fetching each venue's full menu
+  /// (price, description, prep time, ...) up front. Same `venue_dishes`
+  /// table/RLS as [fetchVenueDishes].
+  Future<List<VenueDishMatch>> fetchAllDishSummaries() async {
+    try {
+      final data = await _client
+          .from('venue_dishes')
+          .select('id, venue_id, name, photo_path');
+      return (data as List)
+          .map(
+            (row) => VenueDishMatch(
+              venueId: row['venue_id'] as String,
+              id: row['id'] as String,
+              name: row['name'] as String? ?? '',
+              photoPath: row['photo_path'] as String?,
+            ),
+          )
+          .where((dish) => dish.name.isNotEmpty)
+          .toList();
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
   Future<List<VenueReview>> fetchVenueReviews(String venueId) async {
     try {
       final data = await _client.rpc(
