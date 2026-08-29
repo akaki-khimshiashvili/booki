@@ -12,6 +12,8 @@ import '../widgets/fullscreen_gallery.dart';
 import '../widgets/venue_photo_sections.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../widgets/social_contact_button.dart';
+import '../../../../core/utils/cuisine_visuals.dart';
+import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/open_status_badge.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../core/services/haptics_service.dart';
@@ -20,7 +22,21 @@ import '../../../booking/presentation/screens/booking_screen.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../favorites/presentation/widgets/favorite_button.dart';
 
-const double _kHeaderHeight = 335;
+// Only the cover photo's own height — nothing text-dependent. The old
+// single _VenueHeader bundled the title/rating/cuisine-pill text block
+// into this same fixed-height sliver too, sized by a hand-tuned constant
+// (335) that assumed one specific text scale and a short cuisine list.
+// Any longer venue title/cuisine list, a bigger OS font-size setting, or
+// just a different device's font metrics could all push that text block
+// taller than its allotted space — a classic "RenderFlex overflowed by
+// N pixels" bug that only shows up on some devices/settings, exactly
+// because it depended on unrelated content instead of its own fixed
+// content (a photo). Splitting them fixes the whole bug class instead of
+// re-guessing a bigger magic number: the photo gets a real fixed-height
+// sliver (safe, since a photo genuinely has one), and the text block
+// becomes a plain SliverToBoxAdapter that sizes itself to whatever it
+// actually contains, on any device, at any text scale, forever.
+const double _kPhotoHeaderHeight = 220;
 
 class VenueDetailScreen extends ConsumerWidget {
   final String venueId;
@@ -68,7 +84,7 @@ class VenueDetailScreen extends ConsumerWidget {
                         automaticallyImplyLeading: false,
                         toolbarHeight: 0,
                         collapsedHeight: 0,
-                        expandedHeight: _kHeaderHeight,
+                        expandedHeight: _kPhotoHeaderHeight,
                         backgroundColor: Theme.of(
                           context,
                         ).scaffoldBackgroundColor,
@@ -76,13 +92,18 @@ class VenueDetailScreen extends ConsumerWidget {
                         elevation: 0,
                         scrolledUnderElevation: 0,
                         flexibleSpace: FlexibleSpaceBar(
-                          background: _VenueHeader(
+                          background: _VenuePhotoHeader(
                             venue: venue,
                             mediaAsync: mediaAsync,
                           ),
                         ),
                       ),
                     ),
+                    // Title/status/rating/cuisine pills — naturally
+                    // sized (no expandedHeight to overflow), shared
+                    // across all three tabs the same way the photo is,
+                    // via NestedScrollView's headerSliverBuilder.
+                    SliverToBoxAdapter(child: _VenueInfoSection(venue: venue)),
                     SliverPersistentHeader(
                       pinned: true,
                       delegate: _TabBarDelegate(
@@ -124,153 +145,141 @@ class VenueDetailScreen extends ConsumerWidget {
 }
 
 // ---------------------------------------------------------------------
-// Header: cover photo + back button + title/rating/cuisine chips.
-// Fixed height (_kHeaderHeight) so it matches expandedHeight exactly —
-// no runtime measurement, no async-font timing issues.
+// Header photo — cover image + back/favorite buttons. Fixed height
+// (_kPhotoHeaderHeight) is safe here specifically because nothing in
+// this widget depends on text/font metrics.
 // ---------------------------------------------------------------------
-class _VenueHeader extends ConsumerWidget {
+class _VenuePhotoHeader extends StatelessWidget {
   final VenueDetail venue;
   final AsyncValue<List<VenueMediaItem>> mediaAsync;
 
-  const _VenueHeader({required this.venue, required this.mediaAsync});
+  const _VenuePhotoHeader({required this.venue, required this.mediaAsync});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Cap how many cuisine chips render, so the header's height stays
-    // predictable even for venues tagged with many cuisines
-    const maxCuisinesShown = 3;
-    final displayedCuisines = venue.cuisines.take(maxCuisinesShown).toList();
-    final remainingCount = venue.cuisines.length - displayedCuisines.length;
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: _kPhotoHeaderHeight,
+      width: double.infinity,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          mediaAsync.when(
+            data: (mediaList) {
+              final cover = mediaList.isNotEmpty ? mediaList.first.url : null;
+              return cover != null
+                  ? Image.network(
+                      cover,
+                      fit: BoxFit.cover,
+                      loadingBuilder: (context, child, progress) {
+                        if (progress == null) return child;
+                        return AppShimmer(
+                          child: Container(color: Colors.grey.shade300),
+                        );
+                      },
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        color: Colors.grey.shade300,
+                        child: const Icon(Icons.image_not_supported_outlined),
+                      ),
+                    )
+                  : Container(color: Colors.grey.shade300);
+            },
+            loading: () =>
+                AppShimmer(child: Container(color: Colors.grey.shade200)),
+            error: (error, stackTrace) =>
+                Container(color: Colors.grey.shade300),
+          ),
+          Positioned(
+            top: 8,
+            left: 8,
+            child: SafeArea(
+              bottom: false,
+              child: PressFeedback(
+                child: CircleAvatar(
+                  backgroundColor: Colors.black.withValues(alpha: 0.5),
+                  child: IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 8,
+            right: 8,
+            child: SafeArea(
+              bottom: false,
+              child: FavoriteButton(venueId: venue.id),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 220,
-          width: double.infinity,
-          child: Stack(
-            fit: StackFit.expand,
+// ---------------------------------------------------------------------
+// Title/status/rating/cuisine pills, below the photo. No fixed height
+// anywhere in here — it sizes to whatever it actually contains, so a
+// long title, a big OS font-size setting, or a longer cuisine list can
+// never overflow it the way the old fixed-height header could.
+// ---------------------------------------------------------------------
+class _VenueInfoSection extends StatelessWidget {
+  final VenueDetail venue;
+
+  const _VenueInfoSection({required this.venue});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            venue.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 6),
+          OpenStatusBadge(
+            isOpen: venue.isOpen,
+            nextOpenDay: venue.nextOpenDay,
+            nextOpenTime: venue.nextOpenTime,
+          ),
+          const SizedBox(height: 6),
+          Row(
             children: [
-              mediaAsync.when(
-                data: (mediaList) {
-                  final cover = mediaList.isNotEmpty
-                      ? mediaList.first.url
-                      : null;
-                  return cover != null
-                      ? Image.network(
-                          cover,
-                          fit: BoxFit.cover,
-                          loadingBuilder: (context, child, progress) {
-                            if (progress == null) return child;
-                            return AppShimmer(
-                              child: Container(color: Colors.grey.shade300),
-                            );
-                          },
-                          errorBuilder: (_, __, ___) => Container(
-                            color: Colors.grey.shade300,
-                            child: const Icon(
-                              Icons.image_not_supported_outlined,
-                            ),
-                          ),
-                        )
-                      : Container(color: Colors.grey.shade300);
-                },
-                loading: () =>
-                    AppShimmer(child: Container(color: Colors.grey.shade200)),
-                error: (_, __) => Container(color: Colors.grey.shade300),
-              ),
-              Positioned(
-                top: 8,
-                left: 8,
-                child: SafeArea(
-                  bottom: false,
-                  child: PressFeedback(
-                    child: CircleAvatar(
-                      backgroundColor: Colors.black.withValues(alpha: 0.5),
-                      child: IconButton(
-                        icon: const Icon(Icons.arrow_back, color: Colors.white),
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 8,
-                right: 8,
-                child: SafeArea(
-                  bottom: false,
-                  child: FavoriteButton(venueId: venue.id),
+              ..._buildStars(venue.ratingAvg),
+              const SizedBox(width: 8),
+              // A long rating count ("12,345 reviews") on a narrow phone
+              // is exactly the kind of content this Row used to have no
+              // give for — 5 fixed-size star icons plus unbounded text
+              // in a plain Row overflows horizontally the moment the
+              // text is wider than what's left. Flexible + ellipsis lets
+              // it shrink and truncate instead.
+              Flexible(
+                child: Text(
+                  '${venue.ratingAvg.toStringAsFixed(1)} (${venue.ratingCount} reviews)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium,
                 ),
               ),
             ],
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                venue.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 6),
-              OpenStatusBadge(
-                isOpen: venue.isOpen,
-                nextOpenDay: venue.nextOpenDay,
-                nextOpenTime: venue.nextOpenTime,
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  ..._buildStars(venue.ratingAvg),
-                  const SizedBox(width: 8),
-                  Text(
-                    '${venue.ratingAvg.toStringAsFixed(1)} (${venue.ratingCount} reviews)',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-              if (displayedCuisines.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                SizedBox(
-                  height: 32, // one line of chips, always — never wraps
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      ...displayedCuisines.map(
-                        (c) => Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: Chip(
-                            label: Text(formatEnumLabel(c)),
-                            visualDensity: VisualDensity.compact,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                          ),
-                        ),
-                      ),
-                      if (remainingCount > 0)
-                        Chip(
-                          label: Text('+$remainingCount more'),
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
+          if (venue.cuisines.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _CuisinePillRow(cuisines: venue.cuisines),
+          ],
+        ],
+      ),
     );
   }
 
@@ -283,6 +292,84 @@ class _VenueHeader extends ConsumerWidget {
         color: Colors.amber,
       );
     });
+  }
+}
+
+/// The venue's cuisine tags, redesigned as the app's own glass pills
+/// (icon + tint from [cuisineVisualFor], the same identity used for
+/// cuisine chips everywhere else — filter sheets, the venue list's quick
+/// filters) instead of a stock Material [Chip] with no icon or color.
+/// `SingleChildScrollView` + `Row` — not a fixed-height `ListView` — so
+/// the row sizes to its tallest pill naturally at any text scale instead
+/// of clipping it. Purely a display of what the venue serves, so pills
+/// aren't wrapped in [PressFeedback]/`InkWell` — nothing here is tappable
+/// (a ripple that leads nowhere is a broken affordance, not a nicety).
+class _CuisinePillRow extends StatelessWidget {
+  final List<String> cuisines;
+
+  const _CuisinePillRow({required this.cuisines});
+
+  @override
+  Widget build(BuildContext context) {
+    // Caps how many pills render, so a venue tagged with a dozen
+    // cuisines still reads as a quick scan, not a wall of pills.
+    const maxCuisinesShown = 3;
+    final shown = cuisines.take(maxCuisinesShown).toList();
+    final remaining = cuisines.length - shown.length;
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final cuisine in shown) ...[
+            _CuisinePill(
+              label: formatEnumLabel(cuisine),
+              icon: cuisineVisualFor(cuisine).icon,
+              iconColor: cuisineVisualFor(cuisine).tint,
+            ),
+            const SizedBox(width: 6),
+          ],
+          if (remaining > 0) _CuisinePill(label: '+$remaining more'),
+        ],
+      ),
+    );
+  }
+}
+
+class _CuisinePill extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final Color? iconColor;
+
+  const _CuisinePill({required this.label, this.icon, this.iconColor});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return GlassSurface(
+      borderRadius: BorderRadius.circular(999),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 14, color: iconColor ?? colorScheme.onSurface),
+              const SizedBox(width: 5),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                color: colorScheme.onSurface,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
