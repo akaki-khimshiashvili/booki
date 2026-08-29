@@ -5,6 +5,7 @@ import '../providers/venue_filter_provider.dart';
 import '../../../../core/utils/cuisine_visuals.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../../../../core/widgets/filter_chips.dart';
+import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
 
 const priceTierLabels = {
@@ -136,11 +137,9 @@ class RestaurantFilterSheet extends ConsumerWidget {
               ),
 
               const SizedBox(height: 28),
-              PressFeedback(
-                child: FilledButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Show results'),
-                ),
+              GlassButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Show results'),
               ),
               const SizedBox(height: 24),
             ],

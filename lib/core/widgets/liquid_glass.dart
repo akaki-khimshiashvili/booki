@@ -1,0 +1,254 @@
+// lib/core/widgets/liquid_glass.dart
+//
+// Shared "liquid glass" material for pills, chips, and buttons — the same
+// glossy, hairline-bordered language introduced on the floating bottom nav
+// bar (see AppBottomNav._GlossyPill): a soft diagonal gloss and a bright
+// specular sheen along the top edge, like light catching curved glass.
+// Pulled out here so filter chips, the segmented pill tab bar, and primary
+// CTA buttons all read as the same material instead of each rolling its
+// own flat Material fill.
+//
+// Deliberately opaque, not translucent — [tinted]/neutral fills stay at
+// (near-)full alpha; the glass identity comes from the sheen + border +
+// gradient, not from washing out contrast against whatever happens to sit
+// behind them. That matters here because these are small, standalone
+// surfaces (chips scattered in a Wrap, a CTA button inline in a sheet) with
+// nothing worth backdrop-blurring behind them — unlike the nav bar, which
+// genuinely floats over scrolling content. See `GlassBlurPanel` below for
+// the real-backdrop-blur variant, for surfaces that do float over content.
+import 'dart:ui';
+
+import 'package:flutter/material.dart';
+
+import 'press_feedback.dart';
+
+class GlassSurface extends StatelessWidget {
+  final Widget child;
+
+  /// Neutral glass (a glossy `surfaceContainerHigh`) when false; accent
+  /// glass (a glossy `colorScheme.primary`) when true — the
+  /// "selected/active" state for a chip, or the fill for a primary CTA.
+  final bool tinted;
+  final BorderRadius borderRadius;
+  final List<BoxShadow>? boxShadow;
+
+  const GlassSurface({
+    super.key,
+    required this.child,
+    this.tinted = false,
+    this.borderRadius = const BorderRadius.all(Radius.circular(999)),
+    this.boxShadow,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    final base = tinted ? colorScheme.primary : colorScheme.surfaceContainerHigh;
+
+    // Diagonal gloss: a touch lighter at the top-left "catch light"
+    // corner, a touch deeper at the bottom-right. Purely a lightness
+    // shift on top of a fully opaque base, so it never costs contrast —
+    // unlike the nav bar's pill, this surface carries its own text/icon
+    // directly with no blurred backdrop underneath to cushion it.
+    final fillColors = [
+      Color.lerp(base, Colors.white, isDark ? 0.08 : (tinted ? 0.10 : 0.12))!,
+      base,
+      Color.lerp(base, Colors.black, isDark ? (tinted ? 0.10 : 0.10) : (tinted ? 0.06 : 0.03))!,
+    ];
+
+    final borderColor = tinted
+        ? (isDark
+              ? Colors.white.withValues(alpha: 0.42)
+              : Colors.white.withValues(alpha: 0.55))
+        : (isDark
+              ? Colors.white.withValues(alpha: 0.12)
+              : colorScheme.outline.withValues(alpha: 0.6));
+
+    final sheenAlpha = tinted
+        ? (isDark ? 0.18 : 0.24)
+        : (isDark ? 0.05 : 0.16);
+
+    Widget glass = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: fillColors,
+          stops: const [0.0, 0.5, 1.0],
+        ),
+        border: Border.all(color: borderColor, width: 1),
+      ),
+      child: Stack(
+        children: [
+          // Specular highlight hugging the top edge, fading out by
+          // mid-height — the "glossy shine" on top of the glass.
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: borderRadius,
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.white.withValues(alpha: sheenAlpha),
+                      Colors.white.withValues(alpha: 0),
+                    ],
+                    stops: const [0.0, 0.55],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          child,
+        ],
+      ),
+    );
+
+    glass = ClipRRect(borderRadius: borderRadius, child: glass);
+
+    if (boxShadow != null) {
+      glass = DecoratedBox(
+        decoration: BoxDecoration(borderRadius: borderRadius, boxShadow: boxShadow),
+        child: glass,
+      );
+    }
+
+    return glass;
+  }
+}
+
+/// The real-backdrop-blur variant of the glass material — for surfaces
+/// that genuinely float over other content (see [AppBottomNav]'s track).
+/// Kept separate from [GlassSurface] since `BackdropFilter` saves an extra
+/// compositing layer per instance: worth it once per screen for something
+/// that floats over scrolling content, wasteful (and visually a no-op,
+/// since there's only flat sheet background behind it) for a chip in a
+/// `Wrap` or a button sitting inline in a list.
+class GlassBlurPanel extends StatelessWidget {
+  final Widget child;
+  final bool tinted;
+  final BorderRadius borderRadius;
+  final double blurSigma;
+  final List<BoxShadow>? boxShadow;
+
+  const GlassBlurPanel({
+    super.key,
+    required this.child,
+    this.tinted = false,
+    this.borderRadius = const BorderRadius.all(Radius.circular(999)),
+    this.blurSigma = 18,
+    this.boxShadow,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    final tint = tinted
+        ? colorScheme.primary.withValues(alpha: isDark ? 0.30 : 0.20)
+        : (isDark
+              ? colorScheme.surface.withValues(alpha: 0.32)
+              : colorScheme.surfaceContainerHigh.withValues(alpha: 0.88));
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : colorScheme.outline.withValues(alpha: 0.6);
+
+    Widget glass = ClipRRect(
+      borderRadius: borderRadius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            color: tint,
+            border: Border.all(color: borderColor, width: 1),
+          ),
+          child: child,
+        ),
+      ),
+    );
+
+    if (boxShadow != null) {
+      glass = DecoratedBox(
+        decoration: BoxDecoration(borderRadius: borderRadius, boxShadow: boxShadow),
+        child: glass,
+      );
+    }
+
+    return glass;
+  }
+}
+
+/// A full-width, pill-shaped primary CTA in the app's glass material —
+/// the "Randomize" / "Show results" role. Same press-feedback dip as every
+/// other tappable surface in the app ([PressFeedback]), a floating soft
+/// shadow (bigger, more prominent surfaces read as thicker — apple-design
+/// §12), and an accent glass fill instead of `FilledButton`'s flat one.
+class GlassButton extends StatelessWidget {
+  final VoidCallback? onPressed;
+  final Widget child;
+  final double height;
+
+  const GlassButton({
+    super.key,
+    required this.onPressed,
+    required this.child,
+    this.height = 52,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final enabled = onPressed != null;
+
+    return PressFeedback(
+      child: AnimatedOpacity(
+        opacity: enabled ? 1 : 0.5,
+        duration: const Duration(milliseconds: 150),
+        child: GlassSurface(
+          tinted: true,
+          borderRadius: BorderRadius.circular(height / 2),
+          boxShadow: [
+            BoxShadow(
+              color: colorScheme.primary.withValues(alpha: isDark ? 0.32 : 0.22),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onPressed,
+              child: SizedBox(
+                height: height,
+                width: double.infinity,
+                child: Center(
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(
+                      color: colorScheme.onPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                    ),
+                    child: IconTheme.merge(
+                      data: IconThemeData(color: colorScheme.onPrimary),
+                      child: child,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

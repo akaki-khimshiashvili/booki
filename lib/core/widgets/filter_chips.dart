@@ -9,13 +9,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
 import '../utils/apple_spring.dart';
+import 'liquid_glass.dart';
 import 'press_feedback.dart';
 
 /// Segmented pill switcher — e.g. "Cuisine" / "District" — with a glass
 /// capsule that *slides* from one segment to the other on a critically
 /// damped spring (apple-design §3–4), the same physics driving the sliding
 /// highlight on the app's bottom nav, instead of each segment cross-fading
-/// its own background in place.
+/// its own background in place. The track and the sliding segment are both
+/// [GlassSurface] — a neutral glass track with an accent glass capsule
+/// gliding inside it, the same liquid-glass material used everywhere else
+/// on this screen.
 class PillTabBar extends StatelessWidget {
   final List<String> labels;
   final int activeIndex;
@@ -32,48 +36,49 @@ class PillTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final segmentWidth = constraints.maxWidth / labels.length;
-          return Stack(
-            children: [
-              _SlidingSegment(index: activeIndex, segmentWidth: segmentWidth),
-              Row(
-                children: List.generate(labels.length, (i) {
-                  final active = i == activeIndex;
-                  return Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onChanged(i),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Center(
-                          child: AnimatedDefaultTextStyle(
-                            duration: const Duration(milliseconds: 150),
-                            style: TextStyle(
-                              color: active
-                                  ? colorScheme.onPrimary
-                                  : colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
+    return GlassSurface(
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final segmentWidth = constraints.maxWidth / labels.length;
+            return Stack(
+              children: [
+                _SlidingSegment(
+                  index: activeIndex,
+                  segmentWidth: segmentWidth,
+                ),
+                Row(
+                  children: List.generate(labels.length, (i) {
+                    final active = i == activeIndex;
+                    return Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onChanged(i),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Center(
+                            child: AnimatedDefaultTextStyle(
+                              duration: const Duration(milliseconds: 150),
+                              style: TextStyle(
+                                color: active
+                                    ? colorScheme.onPrimary
+                                    : colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                              child: Text(labels[i]),
                             ),
-                            child: Text(labels[i]),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                }),
-              ),
-            ],
-          );
-        },
+                    );
+                  }),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -130,7 +135,6 @@ class _SlidingSegmentState extends State<_SlidingSegment>
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
@@ -142,12 +146,7 @@ class _SlidingSegmentState extends State<_SlidingSegment>
           child: child!,
         );
       },
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colorScheme.primary,
-          borderRadius: BorderRadius.circular(999),
-        ),
-      ),
+      child: const GlassSurface(tinted: true, child: SizedBox.shrink()),
     );
   }
 }
@@ -182,36 +181,38 @@ class FilterOptionChip extends StatelessWidget {
     final labelColor = selected ? colorScheme.onPrimary : colorScheme.onSurface;
 
     return PressFeedback(
-      child: Material(
-        color: selected
-            ? colorScheme.primary
-            : colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[
-                  Icon(
-                    icon,
-                    size: 16,
-                    color: selected ? labelColor : (iconColor ?? labelColor),
+      child: GlassSurface(
+        tinted: selected,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 9,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(
+                      icon,
+                      size: 16,
+                      color: selected ? labelColor : (iconColor ?? labelColor),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: labelColor,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
                   ),
-                  const SizedBox(width: 6),
                 ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: labelColor,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -243,41 +244,42 @@ class RemovableFilterChip extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return PressFeedback(
-      child: Material(
-        color: colorScheme.primary,
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: onRemove,
-          child: Padding(
-            padding: const EdgeInsets.only(
-              left: 12,
-              right: 8,
-              top: 6,
-              bottom: 6,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 15, color: colorScheme.onPrimary),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: colorScheme.onPrimary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
+      child: GlassSurface(
+        tinted: true,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onRemove,
+            child: Padding(
+              padding: const EdgeInsets.only(
+                left: 12,
+                right: 8,
+                top: 6,
+                bottom: 6,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 15, color: colorScheme.onPrimary),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: colorScheme.onPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 2),
-                Icon(
-                  Icons.close_rounded,
-                  size: 16,
-                  color: colorScheme.onPrimary,
-                ),
-              ],
+                  const SizedBox(width: 2),
+                  Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: colorScheme.onPrimary,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/venue_filter_provider.dart';
 import '../../../../core/widgets/filter_chips.dart';
+import '../../../../core/widgets/liquid_glass.dart';
 
 class GamingHubFilterSheet extends ConsumerWidget {
   final String categoryKey;
@@ -90,7 +91,7 @@ class GamingHubFilterSheet extends ConsumerWidget {
               ),
 
               const SizedBox(height: 24),
-              FilledButton(
+              GlassButton(
                 onPressed: () => Navigator.of(context).pop(),
                 child: const Text('Show results'),
               ),

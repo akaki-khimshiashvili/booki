@@ -11,6 +11,7 @@ import '../../../settings/presentation/providers/profile_provider.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/widgets/filter_chips.dart';
+import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -342,11 +343,8 @@ class _RandomizeButtonState extends State<_RandomizeButton>
 
   @override
   Widget build(BuildContext context) {
-    return FilledButton(
+    return GlassButton(
       onPressed: _submitting ? null : _handleTap,
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(double.infinity, 52),
-      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
