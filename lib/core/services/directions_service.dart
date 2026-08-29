@@ -4,7 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:url_launcher/url_launcher.dart';
 
-enum NavApp { googleMaps, appleMaps, waze }
+enum NavApp { googleMaps, appleMaps }
 
 class DirectionsService {
   static Future<void> launchDirections({
@@ -31,11 +31,6 @@ class DirectionsService {
           'https://maps.apple.com/?'
           '${originLat != null && originLng != null ? 'saddr=$originLat,$originLng&' : ''}'
           'daddr=$destLat,$destLng&dirflg=d',
-        );
-        break;
-      case NavApp.waze:
-        uri = Uri.parse(
-          'https://waze.com/ul?ll=$destLat,$destLng&navigate=yes',
         );
         break;
       case NavApp.googleMaps:

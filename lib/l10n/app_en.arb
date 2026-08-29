@@ -57,7 +57,7 @@
   "hapticFeedback": "Haptic feedback",
   "logOut": "Log out",
   "aiGreeting": "Hi! I'm Booki's assistant. Tell me what you're in the mood for — cuisine, budget, party size, neighborhood — and I'll find the best spots, then help you book a table right here in chat.",
-  "aiInputHint": "e.g. \"party of 3, good burgers in Saburtalo\"",
+  "aiInputHint": "Message Booki AI",
   "aiHomeInputPlaceholder": "Ask Booki AI anything...",
   "aiHomeTip": "Tap to start chatting",
   "deleteChat": "Delete chat",
@@ -66,6 +66,29 @@
   "chatDeleted": "Chat deleted",
   "cancel": "Cancel",
   "delete": "Delete",
+  "chatHistoryTitle": "Chats",
+  "newChat": "New chat",
+  "noChatsYet": "No previous chats yet",
+  "noChatsYetHint": "Start a conversation with Booki AI and it'll show up here.",
+  "chatTimeJustNow": "Just now",
+  "chatTimeMinutesAgo": "{minutes}m ago",
+  "@chatTimeMinutesAgo": {
+    "placeholders": {
+      "minutes": {"type": "int"}
+    }
+  },
+  "chatTimeHoursAgo": "{hours}h ago",
+  "@chatTimeHoursAgo": {
+    "placeholders": {
+      "hours": {"type": "int"}
+    }
+  },
+  "chatTimeDaysAgo": "{days}d ago",
+  "@chatTimeDaysAgo": {
+    "placeholders": {
+      "days": {"type": "int"}
+    }
+  },
   "aiHomeDescription": "Tell Booki AI what you're craving, your budget, or who you're with — we'll find the perfect spot for you.",
 "aiTryAsking": "Try asking",
 "aiSamplePrompt1": "Find me the best place nearby for burgers, we have a company of 3",
@@ -93,8 +116,23 @@
   "passwordResetSuccess": "Password updated. Please log in.",
   "backToLogin": "Back to login",
   "chatHelpTitle": "How to use Booki AI",
-  "chatHelpBody": "Just tell me what you're looking for — cuisine, budget, how many people, or the neighborhood you're in.\n\nTry things like:\n• “Best burgers nearby for 3 people”\n• “Cheap sushi in Vake”\n• “Romantic dinner spot for 2”\n\nTap any suggested place to see more details, get directions, or check how far it is from you. You can keep chatting anytime to refine your search.",
+  "chatHelpIntro": "Just tell me what you're looking for — cuisine, budget, how many people, or the neighborhood you're in.",
+  "chatHelpExamplesLabel": "Try tapping one to get started",
+  "chatHelpExample1": "Best burgers nearby for 3 people",
+  "chatHelpExample2": "Best sushi place in Vake",
+  "chatHelpExample3": "Romantic dinner with my partner",
+  "chatHelpOutro": "Tap any suggested place to see more details, get directions, or check how far it is from you. You can keep chatting anytime to refine your search.",
   "gotIt": "Got it",
+  "directionsDialogTitle": "Get directions",
+  "directionsDialogSubtitle": "Choose a maps app",
+  "googleMapsLabel": "Google Maps",
+  "appleMapsLabel": "Apple Maps",
+  "directionsLaunchError": "Could not open navigation: {error}",
+  "@directionsLaunchError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "bookATable": "Book a table",
   "seeFullDetails": "See full details",
   "bookingScreenTitle": "Book a table · {venueTitle}",

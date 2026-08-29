@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/chat_provider.dart';
 import '../widgets/booking_request_placeholder_card.dart';
 import '../widgets/chat_formatted_text.dart';
+import '../widgets/chat_help_sheet.dart';
 import '../widgets/chat_history_drawer.dart';
 import '../widgets/chat_message_segments.dart';
 import '../widgets/chat_venue_card.dart';
@@ -12,6 +13,7 @@ import '../widgets/suggested_seat_card.dart';
 import '../widgets/typing_indicator.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/utils/apple_spring.dart';
+import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/chat_models.dart';
@@ -69,16 +71,35 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  // Drives the composer's focus ring and the send button's enabled state —
+  // both need to react the instant focus/text changes, not just on send
+  // (apple-design §1 — respond on the input itself, not just its result).
+  final FocusNode _inputFocusNode = FocusNode();
 
   String? _conversationId;
   final List<ChatMessage> _messages = [];
   bool _sending = false;
   bool _greetingAdded = false;
   bool _initialMessageSent = false;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _inputFocusNode.addListener(() => setState(() {}));
+    _controller.addListener(_handleTextChanged);
+  }
+
+  void _handleTextChanged() {
+    final hasText = _controller.text.trim().isNotEmpty;
+    if (hasText != _hasText) setState(() => _hasText = hasText);
+  }
 
   @override
   void dispose() {
+    _controller.removeListener(_handleTextChanged);
     _controller.dispose();
+    _inputFocusNode.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -163,20 +184,16 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     });
   }
 
-  void _showHelpDialog(BuildContext context, AppLocalizations l10n) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.chatHelpTitle),
-        content: SingleChildScrollView(child: Text(l10n.chatHelpBody)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.gotIt),
-          ),
-        ],
-      ),
-    );
+  /// Mirrors [_openRandomizer]'s contract exactly: the tips sheet only
+  /// ever hands back a prompt when the diner tapped one of its worked
+  /// examples (closing it any other way resolves null), so that example
+  /// lands in this same conversation as a real, sent message instead of
+  /// staying inert instructional text.
+  Future<void> _openChatHelp() async {
+    final prompt = await showChatHelpSheet(context);
+    if (prompt == null || !mounted) return;
+    _controller.text = prompt;
+    await _sendMessage();
   }
 
   /// The randomizer popup only composes a request — BookiAI does the
@@ -278,6 +295,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
 
     final conversationsAsync = ref.watch(conversationsProvider);
     final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -320,7 +340,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
             child: IconButton(
               icon: const Icon(Icons.tips_and_updates_outlined),
               tooltip: l10n.chatHelpTitle,
-              onPressed: () => _showHelpDialog(context, l10n),
+              onPressed: _openChatHelp,
             ),
           ),
           PressFeedback(
@@ -371,35 +391,42 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
-                    child: Container(
-                      constraints: const BoxConstraints(maxHeight: 120),
-                      // Filled, borderless — a soft surface instead of a
-                      // hard outline, in keeping with the lighter, less
-                      // linear feel used elsewhere now.
-                      decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      child: SingleChildScrollView(
-                        reverse: true,
-                        child: TextField(
-                          controller: _controller,
-                          minLines: 1,
-                          maxLines: null,
-                          keyboardType: TextInputType.multiline,
-                          textInputAction: TextInputAction.newline,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: l10n.aiInputHint,
-                            filled: false,
-                            border: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 12,
+                    child: GlassSurface(
+                      borderRadius: BorderRadius.circular(24),
+                      // A quiet accent ring the instant the field is
+                      // focused — the composer's own "respond on
+                      // touch-down" cue, animated rather than popping (see
+                      // GlassSurface.borderAnimationDuration).
+                      borderColor: _inputFocusNode.hasFocus
+                          ? colorScheme.primary.withValues(
+                              alpha: isDark ? 0.6 : 0.5,
+                            )
+                          : null,
+                      borderWidth: _inputFocusNode.hasFocus ? 1.5 : 1,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 120),
+                        child: SingleChildScrollView(
+                          reverse: true,
+                          child: TextField(
+                            controller: _controller,
+                            focusNode: _inputFocusNode,
+                            minLines: 1,
+                            maxLines: null,
+                            keyboardType: TextInputType.multiline,
+                            textInputAction: TextInputAction.newline,
+                            style: TextStyle(color: colorScheme.onSurface),
+                            decoration: InputDecoration(
+                              hintText: l10n.aiInputHint,
+                              hintStyle: TextStyle(
+                                color: colorScheme.onSurfaceVariant
+                                    .withValues(alpha: 0.8),
+                              ),
+                              filled: false,
+                              border: InputBorder.none,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 12,
+                              ),
                             ),
                           ),
                         ),
@@ -412,14 +439,12 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                   // frequency gate puts that at "near-imperceptible only,"
                   // so this stays a plain instant press dip, not a
                   // flourish like the Randomizer's one-shot dice roll.
-                  PressFeedback(
-                    child: IconButton.filled(
-                      style: IconButton.styleFrom(
-                        visualDensity: VisualDensity.comfortable,
-                      ),
-                      onPressed: _sending ? null : _sendMessage,
-                      icon: const Icon(Icons.arrow_upward),
-                    ),
+                  // Disabled (dimmed, not hidden — apple-design §16,
+                  // nothing should jump) until there's actually something
+                  // to send.
+                  GlassIconButton(
+                    onPressed: (_sending || !_hasText) ? null : _sendMessage,
+                    icon: const Icon(Icons.arrow_upward_rounded),
                   ),
                 ],
               ),

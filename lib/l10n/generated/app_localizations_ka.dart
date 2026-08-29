@@ -175,7 +175,7 @@ class AppLocalizationsKa extends AppLocalizations {
       'გამარჯობა! მე ვარ Booki-ს ასისტენტი. მითხარით რას ეძებთ — სამზარეულოს ტიპი, ბიუჯეტი, კომპანიის ზომა, უბანი — და მოგიძებნით საუკეთესო ადგილებს, ასევე დაგეხმარებით მაგიდის დაჯავშნაშიც, პირდაპირ აქვე ჩატში.';
 
   @override
-  String get aiInputHint => 'მაგ. \"3 კაცი, კარგი ბურგერები საბურთალოზე\"';
+  String get aiInputHint => 'მისწერეთ Booki AI-ს';
 
   @override
   String get aiHomeInputPlaceholder =>
@@ -202,6 +202,37 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get delete => 'წაშლა';
+
+  @override
+  String get chatHistoryTitle => 'საუბრები';
+
+  @override
+  String get newChat => 'ახალი საუბარი';
+
+  @override
+  String get noChatsYet => 'წინა საუბრები არ არის';
+
+  @override
+  String get noChatsYetHint =>
+      'დაიწყეთ საუბარი Booki AI-სთან და ის აქ გამოჩნდება.';
+
+  @override
+  String get chatTimeJustNow => 'ახლახანს';
+
+  @override
+  String chatTimeMinutesAgo(int minutes) {
+    return '$minutes წთ წინ';
+  }
+
+  @override
+  String chatTimeHoursAgo(int hours) {
+    return '$hours სთ წინ';
+  }
+
+  @override
+  String chatTimeDaysAgo(int days) {
+    return '$days დღის წინ';
+  }
 
   @override
   String get aiHomeDescription =>
@@ -277,11 +308,44 @@ class AppLocalizationsKa extends AppLocalizations {
   String get chatHelpTitle => 'როგორ გამოვიყენო Booki AI';
 
   @override
-  String get chatHelpBody =>
-      'უბრალოდ მითხარით რას ეძებთ — სამზარეულოს ტიპი, ბიუჯეტი, რამდენი ხართ, ან რომელ უბანში ხართ.\n\nსცადეთ მაგალითად:\n• „საუკეთესო ბურგერები 3 კაცისთვის ახლოს“\n• „იაფი სუში ვაკეში“\n• „რომანტიული ვახშამი 2 კაცისთვის“\n\nდააჭირეთ ნებისმიერ შემოთავაზებულ ადგილს დეტალების სანახავად, მარშრუტის ასაღებად ან იმის გასაგებად, რამდენად შორს არის თქვენგან.';
+  String get chatHelpIntro =>
+      'უბრალოდ მითხარით რას ეძებთ — სამზარეულოს ტიპი, ბიუჯეტი, რამდენი ხართ, ან რომელ უბანში ხართ.';
+
+  @override
+  String get chatHelpExamplesLabel => 'სცადეთ ერთ-ერთი მათგანი';
+
+  @override
+  String get chatHelpExample1 => 'საუკეთესო ბურგერები 3 კაცისთვის ახლოს';
+
+  @override
+  String get chatHelpExample2 => 'საუკეთესო სუშის ადგილი ვაკეში';
+
+  @override
+  String get chatHelpExample3 => 'რომანტიული ვახშამი პარტნიორთან ერთად';
+
+  @override
+  String get chatHelpOutro =>
+      'დააჭირეთ ნებისმიერ შემოთავაზებულ ადგილს დეტალების სანახავად, მარშრუტის ასაღებად ან იმის გასაგებად, რამდენად შორს არის თქვენგან.';
 
   @override
   String get gotIt => 'გასაგებია';
+
+  @override
+  String get directionsDialogTitle => 'მარშრუტი';
+
+  @override
+  String get directionsDialogSubtitle => 'აირჩიეთ რუკების აპლიკაცია';
+
+  @override
+  String get googleMapsLabel => 'Google Maps';
+
+  @override
+  String get appleMapsLabel => 'Apple Maps';
+
+  @override
+  String directionsLaunchError(String error) {
+    return 'ნავიგაციის გახსნა ვერ მოხერხდა: $error';
+  }
 
   @override
   String get bookATable => 'მაგიდის დაჯავშნა';

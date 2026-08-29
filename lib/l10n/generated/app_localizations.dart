@@ -413,7 +413,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiInputHint.
   ///
   /// In en, this message translates to:
-  /// **'e.g. \"party of 3, good burgers in Saburtalo\"'**
+  /// **'Message Booki AI'**
   String get aiInputHint;
 
   /// No description provided for @aiHomeInputPlaceholder.
@@ -463,6 +463,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete'**
   String get delete;
+
+  /// No description provided for @chatHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get chatHistoryTitle;
+
+  /// No description provided for @newChat.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get newChat;
+
+  /// No description provided for @noChatsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No previous chats yet'**
+  String get noChatsYet;
+
+  /// No description provided for @noChatsYetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a conversation with Booki AI and it\'ll show up here.'**
+  String get noChatsYetHint;
+
+  /// No description provided for @chatTimeJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Just now'**
+  String get chatTimeJustNow;
+
+  /// No description provided for @chatTimeMinutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m ago'**
+  String chatTimeMinutesAgo(int minutes);
+
+  /// No description provided for @chatTimeHoursAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h ago'**
+  String chatTimeHoursAgo(int hours);
+
+  /// No description provided for @chatTimeDaysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{days}d ago'**
+  String chatTimeDaysAgo(int days);
 
   /// No description provided for @aiHomeDescription.
   ///
@@ -596,17 +644,77 @@ abstract class AppLocalizations {
   /// **'How to use Booki AI'**
   String get chatHelpTitle;
 
-  /// No description provided for @chatHelpBody.
+  /// No description provided for @chatHelpIntro.
   ///
   /// In en, this message translates to:
-  /// **'Just tell me what you\'re looking for — cuisine, budget, how many people, or the neighborhood you\'re in.\n\nTry things like:\n• “Best burgers nearby for 3 people”\n• “Cheap sushi in Vake”\n• “Romantic dinner spot for 2”\n\nTap any suggested place to see more details, get directions, or check how far it is from you. You can keep chatting anytime to refine your search.'**
-  String get chatHelpBody;
+  /// **'Just tell me what you\'re looking for — cuisine, budget, how many people, or the neighborhood you\'re in.'**
+  String get chatHelpIntro;
+
+  /// No description provided for @chatHelpExamplesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Try tapping one to get started'**
+  String get chatHelpExamplesLabel;
+
+  /// No description provided for @chatHelpExample1.
+  ///
+  /// In en, this message translates to:
+  /// **'Best burgers nearby for 3 people'**
+  String get chatHelpExample1;
+
+  /// No description provided for @chatHelpExample2.
+  ///
+  /// In en, this message translates to:
+  /// **'Best sushi place in Vake'**
+  String get chatHelpExample2;
+
+  /// No description provided for @chatHelpExample3.
+  ///
+  /// In en, this message translates to:
+  /// **'Romantic dinner with my partner'**
+  String get chatHelpExample3;
+
+  /// No description provided for @chatHelpOutro.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap any suggested place to see more details, get directions, or check how far it is from you. You can keep chatting anytime to refine your search.'**
+  String get chatHelpOutro;
 
   /// No description provided for @gotIt.
   ///
   /// In en, this message translates to:
   /// **'Got it'**
   String get gotIt;
+
+  /// No description provided for @directionsDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get directions'**
+  String get directionsDialogTitle;
+
+  /// No description provided for @directionsDialogSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a maps app'**
+  String get directionsDialogSubtitle;
+
+  /// No description provided for @googleMapsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Maps'**
+  String get googleMapsLabel;
+
+  /// No description provided for @appleMapsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple Maps'**
+  String get appleMapsLabel;
+
+  /// No description provided for @directionsLaunchError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open navigation: {error}'**
+  String directionsLaunchError(String error);
 
   /// No description provided for @bookATable.
   ///

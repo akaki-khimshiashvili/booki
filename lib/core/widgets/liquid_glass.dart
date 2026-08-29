@@ -32,12 +32,23 @@ class GlassSurface extends StatelessWidget {
   final BorderRadius borderRadius;
   final List<BoxShadow>? boxShadow;
 
+  /// Overrides the computed hairline border — e.g. an accent ring while a
+  /// composer beneath this surface has focus. Animates in over
+  /// [borderAnimationDuration] rather than popping (apple-design §1/§14 —
+  /// no instant state changes), same as every other state change in the app.
+  final Color? borderColor;
+  final double borderWidth;
+  final Duration borderAnimationDuration;
+
   const GlassSurface({
     super.key,
     required this.child,
     this.tinted = false,
     this.borderRadius = const BorderRadius.all(Radius.circular(999)),
     this.boxShadow,
+    this.borderColor,
+    this.borderWidth = 1,
+    this.borderAnimationDuration = const Duration(milliseconds: 180),
   });
 
   @override
@@ -59,19 +70,22 @@ class GlassSurface extends StatelessWidget {
       Color.lerp(base, Colors.black, isDark ? (tinted ? 0.10 : 0.10) : (tinted ? 0.06 : 0.03))!,
     ];
 
-    final borderColor = tinted
+    final defaultBorderColor = tinted
         ? (isDark
               ? Colors.white.withValues(alpha: 0.42)
               : Colors.white.withValues(alpha: 0.55))
         : (isDark
               ? Colors.white.withValues(alpha: 0.12)
               : colorScheme.outline.withValues(alpha: 0.6));
+    final resolvedBorderColor = borderColor ?? defaultBorderColor;
 
     final sheenAlpha = tinted
         ? (isDark ? 0.18 : 0.24)
         : (isDark ? 0.05 : 0.16);
 
-    Widget glass = DecoratedBox(
+    Widget glass = AnimatedContainer(
+      duration: borderAnimationDuration,
+      curve: Curves.easeOut,
       decoration: BoxDecoration(
         borderRadius: borderRadius,
         gradient: LinearGradient(
@@ -80,7 +94,7 @@ class GlassSurface extends StatelessWidget {
           colors: fillColors,
           stops: const [0.0, 0.5, 1.0],
         ),
-        border: Border.all(color: borderColor, width: 1),
+        border: Border.all(color: resolvedBorderColor, width: borderWidth),
       ),
       child: Stack(
         children: [
@@ -321,6 +335,68 @@ class GlassButton extends StatelessWidget {
                       data: IconThemeData(color: colorScheme.onPrimary),
                       child: child,
                     ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small circular glass button for a single icon action — the AI chat
+/// composer's send button. Same tinted accent glass, press-feedback dip,
+/// and floating shadow as [GlassButton], sized down to a compact circle
+/// instead of a full-width pill. Disabled state dims rather than
+/// disappearing, so the send affordance stays put while a message is in
+/// flight (apple-design §16 — predictability: nothing should jump).
+class GlassIconButton extends StatelessWidget {
+  final VoidCallback? onPressed;
+  final Widget icon;
+  final double size;
+
+  const GlassIconButton({
+    super.key,
+    required this.onPressed,
+    required this.icon,
+    this.size = 44,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final enabled = onPressed != null;
+
+    return PressFeedback(
+      child: AnimatedOpacity(
+        opacity: enabled ? 1 : 0.5,
+        duration: const Duration(milliseconds: 150),
+        child: GlassSurface(
+          tinted: true,
+          borderRadius: BorderRadius.circular(size / 2),
+          boxShadow: [
+            BoxShadow(
+              color: colorScheme.primary.withValues(alpha: isDark ? 0.32 : 0.22),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onPressed,
+              customBorder: const CircleBorder(),
+              child: SizedBox(
+                width: size,
+                height: size,
+                child: Center(
+                  child: IconTheme.merge(
+                    data: IconThemeData(color: colorScheme.onPrimary, size: 20),
+                    child: icon,
                   ),
                 ),
               ),

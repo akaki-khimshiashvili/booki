@@ -175,7 +175,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Hi! I\'m Booki\'s assistant. Tell me what you\'re in the mood for — cuisine, budget, party size, neighborhood — and I\'ll find the best spots, then help you book a table right here in chat.';
 
   @override
-  String get aiInputHint => 'e.g. \"party of 3, good burgers in Saburtalo\"';
+  String get aiInputHint => 'Message Booki AI';
 
   @override
   String get aiHomeInputPlaceholder => 'Ask Booki AI anything...';
@@ -201,6 +201,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get delete => 'Delete';
+
+  @override
+  String get chatHistoryTitle => 'Chats';
+
+  @override
+  String get newChat => 'New chat';
+
+  @override
+  String get noChatsYet => 'No previous chats yet';
+
+  @override
+  String get noChatsYetHint =>
+      'Start a conversation with Booki AI and it\'ll show up here.';
+
+  @override
+  String get chatTimeJustNow => 'Just now';
+
+  @override
+  String chatTimeMinutesAgo(int minutes) {
+    return '${minutes}m ago';
+  }
+
+  @override
+  String chatTimeHoursAgo(int hours) {
+    return '${hours}h ago';
+  }
+
+  @override
+  String chatTimeDaysAgo(int days) {
+    return '${days}d ago';
+  }
 
   @override
   String get aiHomeDescription =>
@@ -274,11 +305,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatHelpTitle => 'How to use Booki AI';
 
   @override
-  String get chatHelpBody =>
-      'Just tell me what you\'re looking for — cuisine, budget, how many people, or the neighborhood you\'re in.\n\nTry things like:\n• “Best burgers nearby for 3 people”\n• “Cheap sushi in Vake”\n• “Romantic dinner spot for 2”\n\nTap any suggested place to see more details, get directions, or check how far it is from you. You can keep chatting anytime to refine your search.';
+  String get chatHelpIntro =>
+      'Just tell me what you\'re looking for — cuisine, budget, how many people, or the neighborhood you\'re in.';
+
+  @override
+  String get chatHelpExamplesLabel => 'Try tapping one to get started';
+
+  @override
+  String get chatHelpExample1 => 'Best burgers nearby for 3 people';
+
+  @override
+  String get chatHelpExample2 => 'Best sushi place in Vake';
+
+  @override
+  String get chatHelpExample3 => 'Romantic dinner with my partner';
+
+  @override
+  String get chatHelpOutro =>
+      'Tap any suggested place to see more details, get directions, or check how far it is from you. You can keep chatting anytime to refine your search.';
 
   @override
   String get gotIt => 'Got it';
+
+  @override
+  String get directionsDialogTitle => 'Get directions';
+
+  @override
+  String get directionsDialogSubtitle => 'Choose a maps app';
+
+  @override
+  String get googleMapsLabel => 'Google Maps';
+
+  @override
+  String get appleMapsLabel => 'Apple Maps';
+
+  @override
+  String directionsLaunchError(String error) {
+    return 'Could not open navigation: $error';
+  }
 
   @override
   String get bookATable => 'Book a table';
