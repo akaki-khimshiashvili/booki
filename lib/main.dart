@@ -5,6 +5,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/config/supabase_config.dart';
 import 'core/providers/locale_provider.dart';
+import 'core/providers/onboarding_provider.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
@@ -17,6 +18,7 @@ import 'core/theme/app_theme.dart';
 import 'core/providers/theme_provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'features/onboarding/presentation/screens/cuisine_interest_screen.dart';
+import 'features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'features/settings/presentation/providers/profile_provider.dart';
 
 Future<void> main() async {
@@ -58,7 +60,56 @@ class BookiApp extends ConsumerWidget {
         }
         return const Locale('en');
       },
-      home: const AuthGate(),
+      home: const OnboardingGate(),
+    );
+  }
+}
+
+/// Sits in front of [AuthGate]: shows the first-run welcome flow when
+/// there's no session yet and it hasn't been seen on this device, then
+/// hands off to the normal login/app gating either way. A session found on
+/// launch (already logged in, e.g. app relaunch) skips straight past
+/// onboarding regardless of the stored flag — onboarding is a pre-login
+/// intro, not something a signed-in user should ever see.
+class OnboardingGate extends ConsumerStatefulWidget {
+  const OnboardingGate({super.key});
+
+  @override
+  ConsumerState<OnboardingGate> createState() => _OnboardingGateState();
+}
+
+class _OnboardingGateState extends ConsumerState<OnboardingGate> {
+  // Only "Get started" (not Skip, not the "log in instead" link) should
+  // land the following LoginScreen in sign-up mode — captured here so it
+  // can be threaded through once onboarding flips to seen and this widget
+  // rebuilds into the login branch below.
+  bool _startInSignUp = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final authState = ref.watch(authStateProvider);
+    final onboardingSeen = ref.watch(onboardingSeenProvider);
+
+    return authState.when(
+      data: (state) {
+        if (state.session != null) return const AuthGate();
+        if (onboardingSeen == null) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        if (!onboardingSeen) {
+          return OnboardingScreen(
+            onFinished: ({required bool startInSignUp}) {
+              setState(() => _startInSignUp = startInSignUp);
+              ref.read(onboardingSeenProvider.notifier).markSeen();
+            },
+          );
+        }
+        return LoginScreen(initialSignUp: _startInSignUp);
+      },
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
+      error: (err, _) =>
+          Scaffold(body: Center(child: Text('Something went wrong: $err'))),
     );
   }
 }

@@ -217,5 +217,19 @@
   "randomizerPromptDistricts": "{districts}-ში",
   "randomizerPromptJoinOr": "ან",
   "randomizerPromptVenueFoodSuffix": "და მითხარი რა შემიძლია იქ ვჭამო!",
-  "randomizerPromptFoodAtVenue": "მივდივარ {venueTitle}-ში — გამაკვირვე რამე კარგი საჭმლით იქ!"
+  "randomizerPromptFoodAtVenue": "მივდივარ {venueTitle}-ში — გამაკვირვე რამე კარგი საჭმლით იქ!",
+  "onboardingWelcomeTitle": "კეთილი იყოს თქვენი მობრძანება Booki-ში",
+  "onboardingWelcomeSubtitle": "შენი მაგიდა — წამებში ნაპოვნი.",
+  "onboardingAboutTitle": "საუკეთესო საკვები, მარტივად ნაპოვნი",
+  "onboardingAboutSubtitle": "Booki აერთიანებს რესტორნებს, კაფეებს და შენს პირად AI კონსიერჟს ერთ სივრცეში — რომ კარგი ადგილის პოვნა არასდროს იყოს რთული.",
+  "onboardingSearchTitle": "უბრალოდ უთხარი Booki AI-ს",
+  "onboardingSearchSubtitle": "სამზარეულო, ბიუჯეტი, გუნება თუ კომპანია — უთხარი რა გინდა და Booki AI შენთვის შესაფერის ადგილებს იპოვის.",
+  "onboardingCatalogTitle": "დაათვალიერე და დაჯავშენი წამებში",
+  "onboardingCatalogSubtitle": "დაათვალიერე ყველა ობიექტი და თავად აირჩიე მაგიდა — ან უბრალოდ უთხარი Booki AI-ს რომ გინდა მაგიდის დაჯავშნა და ის ჩატშივე დაგიჯავშნის. ზარების და ლოდინის გარეშე.",
+  "onboardingGetStartedTitle": "მზად ხარ დასაწყებად",
+  "onboardingGetStartedSubtitle": "შექმენი ანგარიში და დაიწყე შენი ქალაქის საუკეთესო ადგილების აღმოჩენა.",
+  "onboardingSkip": "გამოტოვება",
+  "onboardingNext": "შემდეგი",
+  "onboardingGetStarted": "დაწყება",
+  "replayOnboarding": "მისალმების ტურის თავიდან ნახვა"
 }

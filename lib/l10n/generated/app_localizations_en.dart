@@ -724,4 +724,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String randomizerPromptFoodAtVenue(String venueTitle) {
     return 'I\'m heading to $venueTitle — surprise me with something good to eat there!';
   }
+
+  @override
+  String get onboardingWelcomeTitle => 'Welcome to Booki';
+
+  @override
+  String get onboardingWelcomeSubtitle => 'Your table, found in seconds.';
+
+  @override
+  String get onboardingAboutTitle => 'Great food, effortlessly found';
+
+  @override
+  String get onboardingAboutSubtitle =>
+      'Booki brings restaurants, cafés, and your own AI concierge together in one place, so finding somewhere great to eat is never a chore.';
+
+  @override
+  String get onboardingSearchTitle => 'Just tell Booki AI';
+
+  @override
+  String get onboardingSearchSubtitle =>
+      'Cuisine, budget, mood, or who you\'re with — describe what you\'re craving and Booki AI finds the spots that fit.';
+
+  @override
+  String get onboardingCatalogTitle => 'Browse & book in taps';
+
+  @override
+  String get onboardingCatalogSubtitle =>
+      'Explore the full venue catalog and pick your own table — or just tell Booki AI you\'d like to reserve a seat, and it\'ll book it for you right there in the chat. No calls, no waiting.';
+
+  @override
+  String get onboardingGetStartedTitle => 'Ready when you are';
+
+  @override
+  String get onboardingGetStartedSubtitle =>
+      'Create your account and start discovering your city\'s best tables.';
+
+  @override
+  String get onboardingSkip => 'Skip';
+
+  @override
+  String get onboardingNext => 'Next';
+
+  @override
+  String get onboardingGetStarted => 'Get started';
+
+  @override
+  String get replayOnboarding => 'Replay welcome tour';
 }

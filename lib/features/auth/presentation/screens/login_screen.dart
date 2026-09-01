@@ -5,12 +5,19 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../providers/auth_provider.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/services/haptics_service.dart';
 import '../../../../core/widgets/language_switcher.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../onboarding/presentation/screens/onboarding_screen.dart';
 import 'forgot_password_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  /// Lands the form in sign-up mode instead of the default log-in mode —
+  /// set when onboarding's "Get started" hands off here, since that button
+  /// explicitly means "create an account", not "I already have one".
+  final bool initialSignUp;
+
+  const LoginScreen({super.key, this.initialSignUp = false});
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -21,7 +28,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  bool _isSignUp = false;
+  late bool _isSignUp = widget.initialSignUp;
   bool _obscurePassword = true;
 
   @override
@@ -54,6 +61,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  /// Onboarding only ever shows once per device (OnboardingGate in
+  /// main.dart) — this is the one way back to it for anyone who's already
+  /// past that, logged-out visitors included, so it lives right here on
+  /// the screen onboarding hands off to, not buried anywhere else. A
+  /// plain push, not a route swap: closing it (any of its three exits)
+  /// just returns to this same screen, switching into sign-up mode first
+  /// if that's the exit that was tapped.
+  Future<void> _replayOnboarding() async {
+    HapticsService.tap();
+    final startInSignUp = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => OnboardingScreen(
+          onFinished: ({required bool startInSignUp}) =>
+              Navigator.of(context).pop(startInSignUp),
+        ),
+      ),
+    );
+    if (startInSignUp == true && mounted) {
+      setState(() => _isSignUp = true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -82,8 +112,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         automaticallyImplyLeading: false,
         backgroundColor: Colors.transparent,
         elevation: 0,
-        actions: const [
-          Padding(
+        actions: [
+          IconButton(
+            tooltip: l10n.replayOnboarding,
+            icon: const Icon(Icons.tour_rounded),
+            onPressed: _replayOnboarding,
+          ),
+          const Padding(
             padding: EdgeInsets.only(right: 8),
             child: LanguageSwitcher(),
           ),

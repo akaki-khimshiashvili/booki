@@ -342,5 +342,19 @@
     "placeholders": {
       "venueTitle": {"type": "String"}
     }
-  }
+  },
+  "onboardingWelcomeTitle": "Welcome to Booki",
+  "onboardingWelcomeSubtitle": "Your table, found in seconds.",
+  "onboardingAboutTitle": "Great food, effortlessly found",
+  "onboardingAboutSubtitle": "Booki brings restaurants, cafés, and your own AI concierge together in one place, so finding somewhere great to eat is never a chore.",
+  "onboardingSearchTitle": "Just tell Booki AI",
+  "onboardingSearchSubtitle": "Cuisine, budget, mood, or who you're with — describe what you're craving and Booki AI finds the spots that fit.",
+  "onboardingCatalogTitle": "Browse & book in taps",
+  "onboardingCatalogSubtitle": "Explore the full venue catalog and pick your own table — or just tell Booki AI you'd like to reserve a seat, and it'll book it for you right there in the chat. No calls, no waiting.",
+  "onboardingGetStartedTitle": "Ready when you are",
+  "onboardingGetStartedSubtitle": "Create your account and start discovering your city's best tables.",
+  "onboardingSkip": "Skip",
+  "onboardingNext": "Next",
+  "onboardingGetStarted": "Get started",
+  "replayOnboarding": "Replay welcome tour"
 }

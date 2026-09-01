@@ -729,4 +729,50 @@ class AppLocalizationsKa extends AppLocalizations {
   String randomizerPromptFoodAtVenue(String venueTitle) {
     return 'მივდივარ $venueTitle-ში — გამაკვირვე რამე კარგი საჭმლით იქ!';
   }
+
+  @override
+  String get onboardingWelcomeTitle => 'კეთილი იყოს თქვენი მობრძანება Booki-ში';
+
+  @override
+  String get onboardingWelcomeSubtitle => 'შენი მაგიდა — წამებში ნაპოვნი.';
+
+  @override
+  String get onboardingAboutTitle => 'საუკეთესო საკვები, მარტივად ნაპოვნი';
+
+  @override
+  String get onboardingAboutSubtitle =>
+      'Booki აერთიანებს რესტორნებს, კაფეებს და შენს პირად AI კონსიერჟს ერთ სივრცეში — რომ კარგი ადგილის პოვნა არასდროს იყოს რთული.';
+
+  @override
+  String get onboardingSearchTitle => 'უბრალოდ უთხარი Booki AI-ს';
+
+  @override
+  String get onboardingSearchSubtitle =>
+      'სამზარეულო, ბიუჯეტი, გუნება თუ კომპანია — უთხარი რა გინდა და Booki AI შენთვის შესაფერის ადგილებს იპოვის.';
+
+  @override
+  String get onboardingCatalogTitle => 'დაათვალიერე და დაჯავშენი წამებში';
+
+  @override
+  String get onboardingCatalogSubtitle =>
+      'დაათვალიერე ყველა ობიექტი და თავად აირჩიე მაგიდა — ან უბრალოდ უთხარი Booki AI-ს რომ გინდა მაგიდის დაჯავშნა და ის ჩატშივე დაგიჯავშნის. ზარების და ლოდინის გარეშე.';
+
+  @override
+  String get onboardingGetStartedTitle => 'მზად ხარ დასაწყებად';
+
+  @override
+  String get onboardingGetStartedSubtitle =>
+      'შექმენი ანგარიში და დაიწყე შენი ქალაქის საუკეთესო ადგილების აღმოჩენა.';
+
+  @override
+  String get onboardingSkip => 'გამოტოვება';
+
+  @override
+  String get onboardingNext => 'შემდეგი';
+
+  @override
+  String get onboardingGetStarted => 'დაწყება';
+
+  @override
+  String get replayOnboarding => 'მისალმების ტურის თავიდან ნახვა';
 }

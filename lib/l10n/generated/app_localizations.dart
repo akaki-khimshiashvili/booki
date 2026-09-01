@@ -1375,6 +1375,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'I\'m heading to {venueTitle} — surprise me with something good to eat there!'**
   String randomizerPromptFoodAtVenue(String venueTitle);
+
+  /// No description provided for @onboardingWelcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Booki'**
+  String get onboardingWelcomeTitle;
+
+  /// No description provided for @onboardingWelcomeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your table, found in seconds.'**
+  String get onboardingWelcomeSubtitle;
+
+  /// No description provided for @onboardingAboutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Great food, effortlessly found'**
+  String get onboardingAboutTitle;
+
+  /// No description provided for @onboardingAboutSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Booki brings restaurants, cafés, and your own AI concierge together in one place, so finding somewhere great to eat is never a chore.'**
+  String get onboardingAboutSubtitle;
+
+  /// No description provided for @onboardingSearchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Just tell Booki AI'**
+  String get onboardingSearchTitle;
+
+  /// No description provided for @onboardingSearchSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cuisine, budget, mood, or who you\'re with — describe what you\'re craving and Booki AI finds the spots that fit.'**
+  String get onboardingSearchSubtitle;
+
+  /// No description provided for @onboardingCatalogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse & book in taps'**
+  String get onboardingCatalogTitle;
+
+  /// No description provided for @onboardingCatalogSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore the full venue catalog and pick your own table — or just tell Booki AI you\'d like to reserve a seat, and it\'ll book it for you right there in the chat. No calls, no waiting.'**
+  String get onboardingCatalogSubtitle;
+
+  /// No description provided for @onboardingGetStartedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready when you are'**
+  String get onboardingGetStartedTitle;
+
+  /// No description provided for @onboardingGetStartedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create your account and start discovering your city\'s best tables.'**
+  String get onboardingGetStartedSubtitle;
+
+  /// No description provided for @onboardingSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get onboardingSkip;
+
+  /// No description provided for @onboardingNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get onboardingNext;
+
+  /// No description provided for @onboardingGetStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Get started'**
+  String get onboardingGetStarted;
+
+  /// No description provided for @replayOnboarding.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay welcome tour'**
+  String get replayOnboarding;
 }
 
 class _AppLocalizationsDelegate

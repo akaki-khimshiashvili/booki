@@ -12,6 +12,7 @@ import '../../../../core/widgets/press_feedback.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../onboarding/presentation/screens/cuisine_interest_screen.dart';
+import '../../../onboarding/presentation/screens/onboarding_screen.dart';
 import '../providers/profile_provider.dart';
 import '../widgets/delete_account_dialog.dart';
 
@@ -171,6 +172,39 @@ class SettingsScreen extends ConsumerWidget {
                   .read(hapticsControllerProvider.notifier)
                   .setEnabled(value),
             ),
+          ),
+
+          // Lets anyone re-see the pre-login welcome flow on demand — it
+          // only ever shows once per device otherwise (OnboardingGate in
+          // main.dart), so without this there'd be no way back to it at
+          // all. Just a normal push, same as LoginScreen's own replay
+          // icon — no sign-out needed, since this is only ever a replay,
+          // never the real first-run gating flow.
+          _SettingsSection(
+            child: _SettingsRows([
+              PressFeedback(
+                child: ListTile(
+                  leading: const Icon(Icons.tour_rounded),
+                  title: Text(l10n.replayOnboarding),
+                  onTap: () {
+                    HapticsService.tap();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        fullscreenDialog: true,
+                        builder: (_) => OnboardingScreen(
+                          // Sign-up mode only means something on the login
+                          // screen this flow doesn't lead to from here —
+                          // every exit (Skip, Get started, or the log-in
+                          // link) just closes the replay and returns here.
+                          onFinished: ({required bool startInSignUp}) =>
+                              Navigator.of(context).pop(),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ]),
           ),
 
           // No header on the destructive group — its red tint already
