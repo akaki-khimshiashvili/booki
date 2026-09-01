@@ -371,6 +371,17 @@ authorization_url_path = "/oauth/consent"
 # Allow dynamic client registration
 allow_dynamic_registration = false
 
+# generate-venue-embedding accepts two auth paths: an authenticated
+# admin/owner (unchanged — verified inside the function itself via
+# Supabase auth), or a trusted internal caller using a shared secret
+# (process_pending_venue_embeddings, called by pg_cron — see the
+# 20260901120000 migration). The platform's own JWT gate would reject the
+# second path before the function's code ever runs, since that call has
+# no user session at all — so it's disabled here, and the function does
+# its own equivalent-or-stricter check on every request instead.
+[functions.generate-venue-embedding]
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

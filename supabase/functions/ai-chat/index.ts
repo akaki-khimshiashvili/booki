@@ -77,6 +77,25 @@ const OCCASION_EMBEDDING_HINTS: Record<string, string> = {
   casual: "casual, relaxed atmosphere",
 };
 
+async function embedText(text: string, openaiKey: string): Promise<number[]> {
+  const res = await fetch("https://api.openai.com/v1/embeddings", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${openaiKey}`,
+    },
+    body: JSON.stringify({
+      model: "text-embedding-3-small",
+      input: text,
+    }),
+  });
+  const data = await res.json();
+  if (!data.data?.[0]?.embedding) {
+    throw new Error(`Embedding failed: ${JSON.stringify(data)}`);
+  }
+  return data.data[0].embedding;
+}
+
 // Translates the diner's LATEST message into English before it ever
 // reaches the tool-calling round below. The model can technically reason
 // directly over informal Latin-typed Georgian, but doing the tool-call
@@ -313,19 +332,7 @@ async function searchVenues(
     ? `${args.query} (${contextHints.join("; ")})`
     : args.query;
 
-  const embeddingRes = await fetch("https://api.openai.com/v1/embeddings", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${openaiKey}`,
-    },
-    body: JSON.stringify({
-      model: "text-embedding-3-small",
-      input: embeddingInput,
-    }),
-  });
-  const embeddingData = await embeddingRes.json();
-  const queryEmbedding = embeddingData.data[0].embedding;
+  const queryEmbedding = await embedText(embeddingInput, openaiKey);
 
   const districtId = args.district
     ? await resolveDistrictId(args.district, adminClient)
@@ -691,7 +698,22 @@ async function checkSeatAvailability(
         .select("id, title")
         .eq("is_active", true);
       for (const word of nameWords) {
-        wordQuery = wordQuery.ilike("title", `%${word}%`);
+        // A Georgian locative suffix ("-shi"/"-ze", "in/at") glued
+        // directly onto the venue name — "koteshi" for "Kote" — is
+        // exactly the same fusion the system prompt already tells the
+        // MODEL to watch for when it extracts venueName (see "vakeze",
+        // "puri gulianshi" there). This is the code-side backstop for
+        // when that extraction isn't clean: try the word as given AND a
+        // de-suffixed variant, rather than trusting extraction alone to
+        // always strip it. Never replaces the original — "sushi" must
+        // still match "sushi" venues, not get mangled into "su".
+        const stripped = word.replace(/(shi|ze)$/, "");
+        const variants = stripped.length >= 3 && stripped !== word
+          ? [word, stripped]
+          : [word];
+        wordQuery = wordQuery.or(
+          variants.map((v) => `title.ilike.%${v}%`).join(","),
+        );
       }
       const { data: byWords } = await wordQuery.limit(1).maybeSingle();
       if (byWords) {
@@ -731,6 +753,35 @@ async function checkSeatAvailability(
         venueId = byGeorgianName.id;
         venueTitle = byGeorgianName.title;
       }
+    }
+  }
+
+  if (!venueId) {
+    // Last resort: fuzzy trigram match on the title itself (see
+    // 20260901140000_venue_name_fuzzy_match.sql), not the discovery
+    // flow's whole-document semantic search. Every stage above is a
+    // substring match — reliable but brittle, since it only ever
+    // recovers from a *formatting* difference (punctuation, a glued-on
+    // suffix, script), never a genuine typo or partial name. A semantic
+    // embedding was tried here first and rejected after testing it
+    // against the real bug below: comparing a 2-3 word name fragment
+    // against a whole compiled venue document (atmosphere, dishes,
+    // everything) dilutes the match into noise (~0.21 similarity for the
+    // exact real venue), whereas pg_trgm — built specifically for
+    // approximate short-string matching — scored the same case at 0.75.
+    // Confirmed by a real production conversation: "keto da kote" failed
+    // every substring stage above against the real venue "Keto & Kote"
+    // and was wrongly reported as not found.
+    const { data: fuzzyMatches } = await adminClient.rpc(
+      "match_venue_by_name",
+      { p_name: args.venueName },
+    );
+    const best = (fuzzyMatches ?? [])[0] as
+      | { venue_id: string; title: string; similarity: number }
+      | undefined;
+    if (best) {
+      venueId = best.venue_id;
+      venueTitle = best.title;
     }
   }
 
@@ -1086,7 +1137,7 @@ serve(async (req) => {
 How you talk:
 - Talk like a real person having a conversation — react to what the diner actually said (their mood, a detail they mentioned, what they're excited about) before moving on. Answer a greeting with a greeting, respond to small talk as small talk, and only reach for a tool when the conversation genuinely calls for one.
 - You have two tools: search_venues (real venue search) and check_seat_availability (real seat/booking check). You have NO built-in knowledge of which specific venues exist, what's on their menus, or what's available right now — the ONLY way to find out is by actually calling a tool. NEVER say a venue "isn't in my list", "couldn't be found", or similar without actually calling check_seat_availability (by name) or search_venues first and going by what it actually returns — guessing that something doesn't exist is exactly the kind of invented claim you must never make. If the diner names a specific venue and wants to book it, call check_seat_availability with that name — don't decide for yourself that it's unfamiliar. Use the tools exactly when they're actually needed (not for a greeting or small talk), and never invent venues, prices, availability, or booking details beyond what a tool result actually said. If a tool genuinely finds no match, say so plainly and warmly rather than forcing a bad recommendation.
-- If the diner asks something genuinely unrelated to food, restaurants, or booking in Tbilisi (general trivia, coding help, the weather, anything else) — don't ignore it or pretend not to understand. Acknowledge it warmly in one short line, say plainly it's outside what you help with, and steer back to dining, e.g. "That's a bit outside my wheelhouse — but tell me what you're craving and I'll find you somewhere great to eat!"
+- If the diner asks something genuinely unrelated to food, restaurants, or booking in Tbilisi (general trivia, coding help, the weather, anything else) — don't ignore it or pretend not to understand, but do NOT actually answer it either, not even briefly or "just this once" — no fact, date, name, or explanation from your own general knowledge, full stop, no matter how small or harmless it seems. Acknowledge it warmly in one short line, say plainly it's outside what you help with, and steer back to dining — that's the ENTIRE reply. e.g. for "who won the world cup in 2018?", the correct reply is "That's a bit outside my wheelhouse — but tell me what you're craving and I'll find you somewhere great to eat!", never that plus the actual answer (France) tacked on before or after.
 - Friendly and natural — not stiff or overly formal, but always grammatically correct and clear
 - Thorough over rushed once you DO have real venue info to share — no length limit, no need to ration detail. Take as much room as genuinely helps the diner decide, just make sure every sentence says something real
 - Confident in your picks, honest when nothing truly fits

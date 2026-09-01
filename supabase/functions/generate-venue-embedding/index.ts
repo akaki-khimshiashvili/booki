@@ -5,9 +5,22 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-internal-secret",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+
+// Below this many verified post-booking reviews, a venue's document stays
+// exactly as it was — a handful of reviews (good or bad) is too easy for
+// one outlier diner to skew, and mixing genuinely thin feedback into a
+// venue's embedded description would make its semantic match *less*
+// reliable, not more.
+const MIN_REVIEWS_FOR_EMBEDDING = 100;
+// Caps how many individual comments get quoted into the document — real
+// signal to fold into the embedding, not the venue's entire review
+// history verbatim, which would both bloat the embedding input and dilute
+// it with repetition. Most recent first (see the query below), so the
+// document reflects how the venue is doing lately.
+const MAX_REVIEW_COMMENTS_IN_DOCUMENT = 40;
 
 async function embedText(text: string, openaiKey: string): Promise<number[]> {
   const res = await fetch("https://api.openai.com/v1/embeddings", {
@@ -60,6 +73,18 @@ function compileVenueDocument(venue: {
     description: string | null;
     approx_capacity: number | null;
   }[];
+  // Real diner sentiment, once there's enough of it to be a reliable
+  // signal rather than one or two outlier opinions — see
+  // MIN_REVIEWS_FOR_EMBEDDING. Sourced from post-booking feedback
+  // (ratings.is_hidden with a booking_id), not the public review list —
+  // that's the verified-diner channel this app already trusts more for
+  // re-ranking search results (see ai-chat's searchVenues), so it's the
+  // right one to trust for grounding the document's own text too.
+  reviewSummary: {
+    count: number;
+    avgRating: number;
+    comments: string[];
+  } | null;
 }): string {
   const lines: string[] = [];
 
@@ -129,6 +154,18 @@ function compileVenueDocument(venue: {
   }
   if (venue.parking_info) lines.push(`Parking: ${venue.parking_info}`);
 
+  if (venue.reviewSummary) {
+    const { count, avgRating, comments } = venue.reviewSummary;
+    lines.push(
+      `\nDiner feedback (${count} verified post-visit reviews, average ${
+        avgRating.toFixed(1)
+      }/5):`,
+    );
+    for (const comment of comments) {
+      lines.push(`- "${comment}"`);
+    }
+  }
+
   return lines.join("\n");
 }
 
@@ -138,81 +175,112 @@ serve(async (req) => {
   }
 
   try {
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: "Missing authorization" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const userClient = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY")!,
-      { global: { headers: { Authorization: authHeader } } },
-    );
-
-    const {
-      data: { user },
-      error: userError,
-    } = await userClient.auth.getUser();
-    if (userError || !user) {
-      return new Response(JSON.stringify({ error: "Invalid session" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
     const { venueId, allVenues } = await req.json();
 
-    // Permission check:
-    // - allVenues (bulk regen): admin only, since it touches every venue
-    //   and costs real OpenAI usage across the whole catalog
-    // - single venueId: allowed for admins OR that venue's own owner
-    if (allVenues) {
-      const { data: profile } = await userClient
-        .from("profiles")
-        .select("role")
-        .eq("id", user.id)
-        .single();
-      if (profile?.role !== "admin") {
-        return new Response(JSON.stringify({ error: "Forbidden" }), {
-          status: 403,
+    // Two ways in:
+    // - The internal path: process_pending_venue_embeddings() (a Postgres
+    //   trigger-fed queue, see the 20260901120000 migration) calls this
+    //   via pg_net whenever a venue's profile, menu, seating, or review
+    //   count actually changes — no user session exists for that call, so
+    //   it authenticates with a narrow shared secret instead of a JWT.
+    //   Always exactly one venueId, never allVenues — an automated
+    //   trigger should never be able to kick off a whole-catalog re-embed.
+    // - The external path (unchanged): an authenticated admin or the
+    //   venue's own owner, calling this directly — e.g. the admin panel's
+    //   "regenerate all" bulk action, or a manual one-off regen.
+    const internalSecret = req.headers.get("X-Internal-Secret");
+    const expectedInternalSecret = Deno.env.get("INTERNAL_EMBEDDING_SECRET");
+    const isInternalCall = !!internalSecret && !!expectedInternalSecret &&
+      internalSecret === expectedInternalSecret;
+
+    if (isInternalCall) {
+      if (!venueId || allVenues) {
+        return new Response(
+          JSON.stringify({ error: "Internal calls must provide a single venueId" }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
+        );
+      }
+    } else {
+      const authHeader = req.headers.get("Authorization");
+      if (!authHeader) {
+        return new Response(
+          JSON.stringify({ error: "Missing authorization" }),
+          {
+            status: 401,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
+        );
+      }
+
+      const userClient = createClient(
+        Deno.env.get("SUPABASE_URL")!,
+        Deno.env.get("SUPABASE_ANON_KEY")!,
+        { global: { headers: { Authorization: authHeader } } },
+      );
+
+      const {
+        data: { user },
+        error: userError,
+      } = await userClient.auth.getUser();
+      if (userError || !user) {
+        return new Response(JSON.stringify({ error: "Invalid session" }), {
+          status: 401,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-    } else if (venueId) {
-      const { data: profile } = await userClient
-        .from("profiles")
-        .select("role")
-        .eq("id", user.id)
-        .single();
 
-      const isAdmin = profile?.role === "admin";
-
-      if (!isAdmin) {
-        const { data: staffRow } = await userClient
-          .from("venue_staff")
+      // Permission check:
+      // - allVenues (bulk regen): admin only, since it touches every venue
+      //   and costs real OpenAI usage across the whole catalog
+      // - single venueId: allowed for admins OR that venue's own owner
+      if (allVenues) {
+        const { data: profile } = await userClient
+          .from("profiles")
           .select("role")
-          .eq("venue_id", venueId)
-          .eq("user_id", user.id)
+          .eq("id", user.id)
           .single();
-
-        if (!staffRow || staffRow.role !== "owner") {
+        if (profile?.role !== "admin") {
           return new Response(JSON.stringify({ error: "Forbidden" }), {
             status: 403,
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
         }
+      } else if (venueId) {
+        const { data: profile } = await userClient
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .single();
+
+        const isAdmin = profile?.role === "admin";
+
+        if (!isAdmin) {
+          const { data: staffRow } = await userClient
+            .from("venue_staff")
+            .select("role")
+            .eq("venue_id", venueId)
+            .eq("user_id", user.id)
+            .single();
+
+          if (!staffRow || staffRow.role !== "owner") {
+            return new Response(JSON.stringify({ error: "Forbidden" }), {
+              status: 403,
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            });
+          }
+        }
+      } else {
+        return new Response(
+          JSON.stringify({ error: "Provide venueId or allVenues: true" }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
+        );
       }
-    } else {
-      return new Response(
-        JSON.stringify({ error: "Provide venueId or allVenues: true" }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
     }
 
     const openaiKey = Deno.env.get("OPENAI_API_KEY")!;
@@ -287,6 +355,36 @@ serve(async (req) => {
           .eq("venue_id", id)
           .order("sort_order");
 
+        // Verified post-booking feedback only (is_hidden + a booking_id —
+        // see 20260805120000_booking_feedback.sql), not the public review
+        // list: that's the channel this app already trusts more for
+        // re-ranking search results, so it's the right one to fold into
+        // the document's own text too. Re-checked on every run regardless
+        // of *why* this venue is being re-embedded right now, so a venue
+        // that crossed the threshold keeps its "diner feedback" section
+        // even when the actual trigger for this run was an unrelated
+        // profile edit, not the review milestone itself.
+        const { data: reviewRows } = await adminClient
+          .from("ratings")
+          .select("rating, comment")
+          .eq("venue_id", id)
+          .eq("is_hidden", true)
+          .not("booking_id", "is", null)
+          .order("created_at", { ascending: false });
+        const qualifyingReviews = reviewRows ?? [];
+        const reviewSummary = qualifyingReviews.length >= MIN_REVIEWS_FOR_EMBEDDING
+          ? {
+            count: qualifyingReviews.length,
+            avgRating:
+              qualifyingReviews.reduce((sum: number, r: { rating: number }) =>
+                sum + r.rating, 0) / qualifyingReviews.length,
+            comments: qualifyingReviews
+              .map((r: { comment: string | null }) => r.comment?.trim())
+              .filter((c): c is string => !!c)
+              .slice(0, MAX_REVIEW_COMMENTS_IN_DOCUMENT),
+          }
+          : null;
+
         const districtName = Array.isArray(venue.regions)
           ? venue.regions[0]?.name
           : (venue.regions as { name: string } | null)?.name;
@@ -314,6 +412,7 @@ serve(async (req) => {
           audience_tags: audienceTags,
           dishes: dishes ?? [],
           seating_areas: seatingAreas ?? [],
+          reviewSummary,
         });
 
         const embedding = await embedText(documentText, openaiKey);
