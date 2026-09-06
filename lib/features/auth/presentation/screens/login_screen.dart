@@ -517,7 +517,7 @@ class _GoldButton extends StatelessWidget {
 }
 
 class _SocialButton extends StatelessWidget {
-  final IconData icon;
+  final FaIconData icon;
   final Color iconColor;
   final String tooltip;
   final bool enabled;

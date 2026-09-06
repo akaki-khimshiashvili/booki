@@ -916,7 +916,7 @@ class _AboutTab extends StatelessWidget {
 }
 
 class _ContactButton extends StatelessWidget {
-  final IconData icon;
+  final FaIconData icon;
   final String label;
   final VoidCallback onTap;
 
