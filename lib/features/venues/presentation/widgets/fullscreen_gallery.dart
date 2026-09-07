@@ -122,7 +122,7 @@ class _FullscreenGalleryState extends State<FullscreenGallery> {
                           child: Image.network(
                             widget.items[index].url,
                             fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const Icon(
+                            errorBuilder: (_, _, _) => const Icon(
                               Icons.broken_image_outlined,
                               color: Colors.white54,
                               size: 48,

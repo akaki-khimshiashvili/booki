@@ -270,7 +270,7 @@ class _MenuRow extends StatelessWidget {
                               ),
                             );
                           },
-                          errorBuilder: (_, __, ___) =>
+                          errorBuilder: (_, _, _) =>
                               _MenuRow._placeholderThumb(colorScheme),
                         )
                       : _MenuRow._placeholderThumb(colorScheme),
@@ -428,7 +428,7 @@ class MenuPhotosSection extends StatelessWidget {
         padding: EdgeInsets.symmetric(vertical: 24),
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (_, __) => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
     );
   }
 }
@@ -517,7 +517,7 @@ class _MenuPhotoTile extends StatelessWidget {
                       ),
                     );
                   },
-                  errorBuilder: (_, __, ___) => Container(
+                  errorBuilder: (_, _, _) => Container(
                     color: Colors.grey.shade300,
                     child: const Icon(Icons.broken_image_outlined),
                   ),

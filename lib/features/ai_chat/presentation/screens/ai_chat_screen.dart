@@ -321,7 +321,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
           width: 300,
           child: Center(child: CircularProgressIndicator()),
         ),
-        error: (_, __) => const Drawer(
+        error: (_, _) => const Drawer(
           width: 300,
           child: Center(child: Text('Failed to load chats')),
         ),

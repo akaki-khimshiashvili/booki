@@ -14,7 +14,6 @@ Check these off as you go:
 - [ ] **Xcode** (free, from the Mac App Store)
 - [ ] **Homebrew** (a package manager for Mac)
 - [ ] **Flutter SDK**
-- [ ] **CocoaPods** (installed via Homebrew below)
 - [ ] **Git**
 - [ ] A code editor — [VS Code](https://code.visualstudio.com/) or Android Studio, either works
 - [ ] A free **Supabase** account, invited to the project's Supabase organization
@@ -67,13 +66,10 @@ flutter doctor
 
 ---
 
-## 5. Install CocoaPods
+## 5. Native iOS dependencies
 
-CocoaPods manages the native iOS libraries the app depends on.
-
-```bash
-brew install cocoapods
-```
+This project uses Flutter's Swift Package Manager integration. Xcode resolves
+the native iOS packages automatically; CocoaPods is not required.
 
 ---
 
@@ -172,18 +168,61 @@ The app reads its Supabase connection details from a `.env` file in the project 
 
 ### Option B — A real iPhone
 
-1. Plug your iPhone into your Mac with a USB (or USB-C) cable.
-2. Unlock the phone. If prompted "Trust This Computer?", tap **Trust**.
-3. Open the project in Xcode:
+Repeat these steps for each iPhone you want to install the development build
+on. Keep the phone connected and unlocked until the first launch succeeds.
+
+1. Plug the iPhone into the Mac with a USB or USB-C cable. Unlock it and tap
+   **Trust** if asked to trust the computer.
+2. Check whether Flutter can see it:
+   ```bash
+   flutter devices
+   ```
+3. If Flutter reports that the phone is unpaired, list the Xcode device record
+   and pair it. Replace `<PAIRING_DEVICE_ID>` with the identifier printed by
+   the first command, then approve any prompt on the phone:
+   ```bash
+   xcrun devicectl list devices
+   xcrun devicectl manage pair --device <PAIRING_DEVICE_ID> --timeout 60
+   flutter devices
+   ```
+4. On the iPhone, enable **Settings → Privacy & Security → Developer Mode**.
+   The phone will restart; unlock it and confirm **Turn On Developer Mode**.
+5. Open the project in Xcode:
    ```bash
    open ios/Runner.xcworkspace
    ```
-4. In Xcode, select the **Runner** project in the left sidebar → **Signing & Capabilities** tab → under **Team**, choose your Apple ID (add one via **Xcode → Settings → Accounts** if you haven't).
-5. Close Xcode (or leave it open, it's not required after this) and run:
+6. In Xcode, select **Runner** under **TARGETS**, then open **Signing &
+   Capabilities**. Enable **Automatically manage signing**, select your Apple
+   ID's **Personal Team**, and use a unique bundle identifier such as
+   `com.yourname.booki`. Add your Apple ID first under **Xcode → Settings →
+   Apple Accounts** if necessary.
+7. Re-run `flutter devices`, copy the iPhone's Flutter device ID, and install a
+   signed release build. Replace `<FLUTTER_DEVICE_ID>` below:
    ```bash
-   flutter run
+   flutter run --release --no-resident -d <FLUTTER_DEVICE_ID>
    ```
-6. The first time, your iPhone may show an "Untrusted Developer" warning. On the phone, go to **Settings → General → VPN & Device Management**, tap your Apple ID/developer profile, and tap **Trust**.
+8. If iOS blocks the first launch, open **Settings → General → VPN & Device
+   Management**, select your Apple ID under **Developer App**, and tap
+   **Trust**. Internet access may be required to verify the certificate.
+
+If Flutter builds successfully but its combined install/launch step fails,
+install the already-built app directly. Replace both placeholders; the bundle
+identifier must match **Runner → Signing & Capabilities** in Xcode:
+
+```bash
+flutter build ios --release
+xcrun devicectl device install app \
+  --device <FLUTTER_DEVICE_ID> \
+  build/ios/iphoneos/Runner.app
+xcrun devicectl device process launch \
+  --device <FLUTTER_DEVICE_ID> \
+  <BUNDLE_IDENTIFIER>
+```
+
+After the app launches once, it remains installed when the cable is unplugged.
+A build signed with a free Personal Team usually expires after about seven
+days, after which it must be installed again. A paid Apple Developer account
+supports longer-lived distribution options.
 
 If everything is set up correctly, the app will build and launch on your device or the Simulator.
 
@@ -206,13 +245,10 @@ If everything is set up correctly, the app will build and launch on your device 
 
 ## 12. Troubleshooting
 
-**"CocoaPods not installed" or pod-related build errors**
-```bash
-cd ios
-pod install --repo-update
-cd ..
-flutter run
-```
+**Swift Package Manager dependency errors**
+
+Open `ios/Runner.xcworkspace` in Xcode and select **File → Packages → Resolve
+Package Versions**, then retry `flutter run`.
 
 **`flutter doctor` shows an issue with Xcode license**
 ```bash
@@ -232,7 +268,6 @@ Make sure you picked a **Team** under Signing & Capabilities in Xcode (step 10, 
 ```bash
 flutter clean
 flutter pub get
-cd ios && pod install --repo-update && cd ..
 flutter run
 ```
 

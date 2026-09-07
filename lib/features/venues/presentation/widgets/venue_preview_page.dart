@@ -345,7 +345,7 @@ class _CoverPhoto extends StatelessWidget {
                       child: Container(color: Colors.grey.shade300),
                     );
                   },
-                  errorBuilder: (_, __, ___) => Container(
+                  errorBuilder: (_, _, _) => Container(
                     color: Colors.grey.shade300,
                     child: const Icon(Icons.image_not_supported_outlined),
                   ),
@@ -355,7 +355,7 @@ class _CoverPhoto extends StatelessWidget {
           },
           loading: () =>
               AppShimmer(child: Container(color: Colors.grey.shade200)),
-          error: (_, __) => Container(color: Colors.grey.shade300),
+          error: (_, _) => Container(color: Colors.grey.shade300),
         ),
       ),
     );

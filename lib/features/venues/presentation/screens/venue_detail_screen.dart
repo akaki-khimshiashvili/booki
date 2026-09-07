@@ -11,7 +11,6 @@ import '../widgets/venue_location_section.dart';
 import '../widgets/fullscreen_gallery.dart';
 import '../widgets/venue_photo_sections.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import '../widgets/social_contact_button.dart';
 import '../../../../core/utils/cuisine_visuals.dart';
 import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/open_status_badge.dart';
@@ -524,7 +523,7 @@ class _OverviewTab extends StatelessWidget {
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: highlights.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    separatorBuilder: (_, _) => const SizedBox(width: 10),
                     itemBuilder: (context, index) {
                       return PressFeedback(
                         scale: 0.97,
@@ -554,7 +553,7 @@ class _OverviewTab extends StatelessWidget {
                                     ),
                                   );
                                 },
-                                errorBuilder: (_, __, ___) => Container(
+                                errorBuilder: (_, _, _) => Container(
                                   width: 220,
                                   height: 180,
                                   color: Colors.grey.shade300,
@@ -578,7 +577,7 @@ class _OverviewTab extends StatelessWidget {
           padding: EdgeInsets.only(top: 24),
           child: Center(child: CircularProgressIndicator()),
         ),
-        error: (_, __) => const SizedBox.shrink(),
+        error: (_, _) => const SizedBox.shrink(),
       ),
     ];
   }
@@ -748,7 +747,7 @@ class _MenuTab extends StatelessWidget {
               ),
             ],
           ),
-          error: (_, __) => CustomScrollView(
+          error: (_, _) => CustomScrollView(
             slivers: [
               SliverOverlapInjector(
                 handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
@@ -821,7 +820,7 @@ class _PhotoGrid extends StatelessWidget {
                           ),
                         );
                       },
-                      errorBuilder: (_, __, ___) => Container(
+                      errorBuilder: (_, _, _) => Container(
                         color: Colors.grey.shade300,
                         child: const Icon(Icons.broken_image_outlined),
                       ),

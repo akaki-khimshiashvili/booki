@@ -126,8 +126,8 @@ class ChatRepository {
         body: {
           'message': message,
           'languageCode': languageCode,
-          if (conversationId != null) 'conversationId': conversationId,
-          if (maxResults != null) 'maxResults': maxResults,
+          'conversationId': ?conversationId,
+          'maxResults': ?maxResults,
         },
       );
 

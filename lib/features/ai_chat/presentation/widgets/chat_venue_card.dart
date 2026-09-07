@@ -68,7 +68,7 @@ class ChatVenueCard extends ConsumerWidget {
                               child: Container(color: Colors.grey.shade300),
                             );
                           },
-                          errorBuilder: (_, __, ___) => Container(
+                          errorBuilder: (_, _, _) => Container(
                             color: Colors.grey.shade300,
                             child: const Icon(Icons.storefront_outlined),
                           ),
@@ -192,7 +192,7 @@ class ChatVenueCard extends ConsumerWidget {
                                         );
                                       },
                                       loading: () => const SizedBox.shrink(),
-                                      error: (_, __) => const SizedBox.shrink(),
+                                      error: (_, _) => const SizedBox.shrink(),
                                     ),
                                 ],
                               ),

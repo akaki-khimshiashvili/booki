@@ -67,7 +67,7 @@ class DishDetailCard extends StatelessWidget {
                                     ),
                                   );
                                 },
-                                errorBuilder: (_, __, ___) =>
+                                errorBuilder: (_, _, _) =>
                                     _placeholder(colorScheme),
                               )
                             : _placeholder(colorScheme),
