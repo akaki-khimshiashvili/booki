@@ -47,3 +47,4 @@ app.*.map.json
 /design-system
 
 .env
+/android/build/
