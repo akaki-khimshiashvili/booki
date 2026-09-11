@@ -220,4 +220,61 @@ void main() {
       expect(result, isNull);
     });
   });
+
+  group('isBookingSlotAvailable', () {
+    // Matches the worked example the turnover rule is built from: a seat
+    // booked 2pm-5pm. The very next bookable start is 5pm (back to back,
+    // zero gap); anything landing in a nonzero-but-short gap before 8pm
+    // (one bookingDuration after 5pm) is refused.
+    final existing = [(DateTime(2026, 9, 11, 14, 0), DateTime(2026, 9, 11, 17, 0))];
+
+    test('no existing bookings -> always available', () {
+      expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 12, 0), const []), isTrue);
+    });
+
+    test('starting exactly when the existing one ends -> available (back to back)', () {
+      expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 17, 0), existing), isTrue);
+    });
+
+    test('starting inside the existing booking -> overlap, refused', () {
+      expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 15, 0), existing), isFalse);
+    });
+
+    test('would end inside the existing booking -> overlap, refused', () {
+      expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 12, 30), existing), isFalse);
+    });
+
+    test('1-hour gap after the existing booking (5pm-6pm) -> too short, refused', () {
+      expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 18, 0), existing), isFalse);
+    });
+
+    test('exactly a full bookingDuration gap after (8pm) -> available', () {
+      expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 20, 0), existing), isTrue);
+    });
+
+    test('well after, plenty of gap -> available', () {
+      expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 22, 0), existing), isTrue);
+    });
+
+    test('candidate ends at noon, 2-hour gap before the 2pm booking -> too short, refused', () {
+      expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 9, 0), existing), isFalse);
+    });
+
+    test('candidate ends at 11am, a full bookingDuration gap before the 2pm booking -> available', () {
+      expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 8, 0), existing), isTrue);
+    });
+
+    test('back to back before the existing booking (11am, ends exactly at 2pm) -> available', () {
+      expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 11, 0), existing), isTrue);
+    });
+
+    test('sandwiched between two existing bookings with only a 1-hour total gap -> refused', () {
+      final twoBookings = [
+        (DateTime(2026, 9, 11, 10, 0), DateTime(2026, 9, 11, 13, 0)),
+        (DateTime(2026, 9, 11, 14, 0), DateTime(2026, 9, 11, 17, 0)),
+      ];
+      // Nothing can fit in the 1-hour 1pm-2pm gap between them.
+      expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 13, 0), twoBookings), isFalse);
+    });
+  });
 }

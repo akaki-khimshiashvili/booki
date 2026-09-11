@@ -6,6 +6,7 @@ import '../../data/seat_model.dart';
 import '../providers/booking_provider.dart';
 import '../widgets/seat_detail_sheet.dart';
 import '../../../../core/services/haptics_service.dart';
+import '../../../../core/utils/tbilisi_time.dart';
 import '../../../../core/widgets/filter_chips.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
@@ -84,6 +85,24 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         if (b.booking.venueId == widget.venueId && !b.booking.isResolved)
           b.booking.seatId: b.booking,
     };
+    // Other diners' in-flight requests -- see seatBookingWindowsProvider.
+    // Shown on a seat tile so nobody wastes their own request on a seat
+    // that's already spoken for, even though it still reads as
+    // "available" (only a *confirmed* booking flips a seat's own status).
+    // Reduced to just the pending windows' soonest start per seat --
+    // confirmed ones already show through the seat's own status/color, so
+    // this badge stays scoped to the one thing that status can't reflect.
+    final allWindowsBySeatId =
+        ref.watch(seatBookingWindowsProvider(widget.venueId)).valueOrNull ??
+        const <String, List<SeatBookingWindow>>{};
+    final pendingWindowsBySeatId = <String, DateTime>{
+      for (final entry in allWindowsBySeatId.entries)
+        if (entry.value.any((w) => w.status == 'pending'))
+          entry.key: entry.value
+              .where((w) => w.status == 'pending')
+              .map((w) => w.start)
+              .reduce((a, b) => a.isBefore(b) ? a : b),
+    };
 
     if (_activeBookingId != null) {
       ref.listen(bookingStatusProvider(_activeBookingId!), (previous, next) {
@@ -104,6 +123,11 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             BookingStatusBanner(
               bookingId: _activeBookingId!,
               seatName: _activeBookingSeatName,
+              onCancelled: () => setState(() {
+                _activeBookingId = null;
+                _activeBookingSeatName = null;
+                _lastKnownStatus = null;
+              }),
             ),
           Expanded(
             child: seatsAsync.when(
@@ -152,6 +176,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                               seats: filteredSeats,
                               onTap: _openSeatDetail,
                               myBookingsBySeatId: myBookingsBySeatId,
+                              pendingWindowsBySeatId: pendingWindowsBySeatId,
                             ),
                     ),
                   ],
@@ -189,11 +214,13 @@ class _SeatGrid extends StatelessWidget {
   final List<Seat> seats;
   final ValueChanged<Seat> onTap;
   final Map<String, Booking> myBookingsBySeatId;
+  final Map<String, DateTime> pendingWindowsBySeatId;
 
   const _SeatGrid({
     required this.seats,
     required this.onTap,
     required this.myBookingsBySeatId,
+    required this.pendingWindowsBySeatId,
   });
 
   List<_SeatGroup> _groupSeats() {
@@ -264,6 +291,7 @@ class _SeatGrid extends StatelessWidget {
               seats: group.indoor,
               onTap: onTap,
               myBookingsBySeatId: myBookingsBySeatId,
+              pendingWindowsBySeatId: pendingWindowsBySeatId,
             ),
           if (group.outdoor.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -278,6 +306,7 @@ class _SeatGrid extends StatelessWidget {
               seats: group.outdoor,
               onTap: onTap,
               myBookingsBySeatId: myBookingsBySeatId,
+              pendingWindowsBySeatId: pendingWindowsBySeatId,
             ),
           ],
           const SizedBox(height: 16),
@@ -352,11 +381,13 @@ class _SeatTiles extends StatelessWidget {
   final List<Seat> seats;
   final ValueChanged<Seat> onTap;
   final Map<String, Booking> myBookingsBySeatId;
+  final Map<String, DateTime> pendingWindowsBySeatId;
 
   const _SeatTiles({
     required this.seats,
     required this.onTap,
     required this.myBookingsBySeatId,
+    required this.pendingWindowsBySeatId,
   });
 
   @override
@@ -380,8 +411,16 @@ class _SeatTiles extends StatelessWidget {
         // so it reads as "yours" at a glance instead of just "available" /
         // "occupied" from the venue's perspective.
         final isMine = myBooking != null;
+        // Someone else's in-flight request for this seat -- only worth
+        // flagging while the seat still otherwise reads as available
+        // (once it's actually confirmed/reserved that's already the
+        // stronger, more definite signal).
+        final pendingWindow = !isMine ? pendingWindowsBySeatId[seat.id] : null;
+        final showPending = pendingWindow != null && seat.isAvailable;
         final color = isMine
             ? _myBookingColor(myBooking.status)
+            : showPending
+            ? Colors.amber.shade700
             : _statusColor(seat.status);
         return InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -421,12 +460,14 @@ class _SeatTiles extends StatelessWidget {
                       Text(
                         isMine
                             ? l10n.reservedByYouLabel
+                            : showPending
+                            ? l10n.seatPendingLabel(formatTbilisiClock(pendingWindow))
                             : seatStatusLabel(l10n, seat.status),
                         textAlign: TextAlign.center,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: isMine ? 9 : 10,
+                          fontSize: isMine || showPending ? 9 : 10,
                           color: color,
                           fontWeight: FontWeight.w600,
                         ),

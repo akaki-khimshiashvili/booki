@@ -452,6 +452,9 @@ class AppLocalizationsKa extends AppLocalizations {
   }
 
   @override
+  String get seatReservedTimesTitle => 'ეს ადგილი დაჯავშნილია შემდეგ დროებზე';
+
+  @override
   String get partySizeLabel => 'კომპანიის ზომა';
 
   @override
@@ -490,6 +493,75 @@ class AppLocalizationsKa extends AppLocalizations {
   String get requestThisSeatButton => 'ამ ადგილის მოთხოვნა';
 
   @override
+  String get addFoodToBookingLabel => 'გსურთ კვების დამატება ჯავშანზე?';
+
+  @override
+  String get addDishesFromMenuButton => 'მენიუდან კერძების დამატება';
+
+  @override
+  String foodOrderSummaryLabel(int count, String total) {
+    return 'დამატებულია $count · $total GEL';
+  }
+
+  @override
+  String get editFoodOrderButton => 'რედაქტირება';
+
+  @override
+  String orderedDishesSummary(int count, String total) {
+    return 'შეკვეთილია: $count · $total GEL';
+  }
+
+  @override
+  String get addToOrderButton => 'შეკვეთაში დამატება';
+
+  @override
+  String get yourOrderTitle => 'თქვენი შეკვეთა';
+
+  @override
+  String get cartEmptyMessage =>
+      'ჯერ არაფერია დამატებული — მენიუში კერძზე დააჭირეთ + ნიშანს, რომ აქ დაამატოთ.';
+
+  @override
+  String get orderTotalLabel => 'სულ';
+
+  @override
+  String get cartDoneButton => 'დასრულდა';
+
+  @override
+  String dishPriceEachLabel(String price) {
+    return '$price GEL თითო';
+  }
+
+  @override
+  String foodOrderCountLabel(int count) {
+    return 'დამატებულია $count';
+  }
+
+  @override
+  String viewOrderButton(String total) {
+    return '$total GEL · შეკვეთის ნახვა';
+  }
+
+  @override
+  String get reviewBookingTitle => 'გადაამოწმეთ თქვენი ჯავშანი';
+
+  @override
+  String get reviewBookingWhereLabel => 'სად';
+
+  @override
+  String get reviewFoodOrderLabel => 'კვების შეკვეთა';
+
+  @override
+  String get reviewNoFoodAddedMessage =>
+      'საკვები არ არის დამატებული — მხოლოდ მაგიდა';
+
+  @override
+  String get reviewBackButton => 'უკან';
+
+  @override
+  String get confirmBookingButton => 'ჯავშნის დადასტურება';
+
+  @override
   String get aiSeatSuggestionLabel => 'შემოთავაზებული მაგიდა';
 
   @override
@@ -513,6 +585,43 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get bookingDeclinedMessage =>
       'უარყოფილია — ვენიუმ ვერ დააკმაყოფილა ეს მოთხოვნა.';
+
+  @override
+  String get bookingDeniedDialogTitle => 'ჯავშნის მოთხოვნა უარყოფილია';
+
+  @override
+  String get bookingDeniedGenericMessage =>
+      'თქვენი ჯავშნის მოთხოვნა უარყოფილია.';
+
+  @override
+  String bookingDeniedFoodUnavailableMessage(String dishes) {
+    return 'თქვენი მოთხოვნა უარყოფილია, რადგან $dishes არ იყო ხელმისაწვდომი.';
+  }
+
+  @override
+  String get bookingDeniedSeatConflictMessage => 'ეს ადგილი უკვე დაჯავშნილია.';
+
+  @override
+  String get tryAnotherOptionButton => 'სცადეთ სხვა ვარიანტი';
+
+  @override
+  String get okButton => 'კარგი';
+
+  @override
+  String seatPendingLabel(String time) {
+    return 'ჯავშნდება — $time';
+  }
+
+  @override
+  String get seatPendingNotice =>
+      'ვიღაცამ უკვე მოითხოვა ეს ადგილი დაახლოებით ამ დროისთვის — შეგიძლიათ სხვა დრო აირჩიოთ.';
+
+  @override
+  String get seatReservedSlotLabel => 'დაკავებულია';
+
+  @override
+  String get seatSlotUnavailableMessage =>
+      'ეს დრო არ არის ხელმისაწვდომი ამ ადგილისთვის — აირჩიეთ სხვა.';
 
   @override
   String bookingCompletedMessage(String seat) {
@@ -626,6 +735,10 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get feedbackSubmitFailedMessage =>
       'შეფასების გაგზავნა ვერ მოხერხდა — სცადეთ თავიდან';
+
+  @override
+  String get cancelBookingFailedMessage =>
+      'ჯავშნის გაუქმება ვერ მოხერხდა — სცადეთ თავიდან';
 
   @override
   String get randomizerHomeTitle => 'სცადე იღბალი';

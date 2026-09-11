@@ -10,6 +10,17 @@ class Booking {
   final DateTime? endTime;
   final String status;
   final DateTime? feedbackPromptedAt;
+  /// Set together with status='cancelled' by whoever declined this --
+  /// 'food_unavailable' (staff had flagged dish(es) unavailable; see
+  /// [declineNote] for which), 'seat_conflict' (a different pending
+  /// request on the same seat/overlapping time got accepted first,
+  /// declined automatically rather than by a staff choice), or null/other
+  /// for a plain decline with no specific reason given. See
+  /// BookingOutcomeListener for where this actually gets shown.
+  final String? declineReason;
+  /// Only meaningful when [declineReason] is 'food_unavailable' -- the
+  /// comma-joined names of the dish(es) staff marked unavailable.
+  final String? declineNote;
 
   const Booking({
     required this.id,
@@ -20,6 +31,8 @@ class Booking {
     this.endTime,
     required this.status,
     this.feedbackPromptedAt,
+    this.declineReason,
+    this.declineNote,
   });
 
   bool get isPending => status == 'pending';
@@ -66,6 +79,8 @@ class Booking {
       feedbackPromptedAt: json['feedback_prompted_at'] != null
           ? DateTime.parse(json['feedback_prompted_at'] as String)
           : null,
+      declineReason: json['decline_reason'] as String?,
+      declineNote: json['decline_note'] as String?,
     );
   }
 }

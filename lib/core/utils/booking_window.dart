@@ -9,6 +9,71 @@
 /// currently a flat policy value, not per-venue.
 const bookingCutoffBeforeClose = Duration(hours: 1);
 
+/// How long a single booking occupies its seat for, and — see
+/// [isBookingSlotAvailable] — also the minimum gap a diner must leave
+/// between two *different* bookings on the same seat. A seat can carry
+/// several bookings across a day (a table turns over), but any gap left
+/// between consecutive ones must be either zero (the next diner is
+/// seated the moment the last one's slot ends) or at least a full
+/// [bookingDuration] long — long enough for a third diner to actually
+/// book it. Anything shorter would just be dead, unbookable time on the
+/// seat, so a request that would create one is refused outright rather
+/// than silently wasting it.
+const bookingDuration = Duration(hours: 3);
+
+/// Whether requesting [start] (for [duration], a fixed [bookingDuration]
+/// by default) is allowed against [existingWindows] — every other
+/// pending/confirmed booking already on this same seat, as (start, end)
+/// pairs (see BookingRepository.fetchSeatBookingWindows). Two rules:
+///  1. No overlap with anything existing.
+///  2. Whatever gap this leaves against the nearest existing booking on
+///     either side must be zero or at least [duration] — see
+///     [bookingDuration]'s doc comment for why.
+bool isBookingSlotAvailable(
+  DateTime start,
+  List<(DateTime start, DateTime end)> existingWindows, {
+  Duration duration = bookingDuration,
+}) {
+  final end = start.add(duration);
+  DateTime? prevEnd;
+  DateTime? nextStart;
+
+  for (final window in existingWindows) {
+    final existingStart = window.$1;
+    final existingEnd = window.$2;
+
+    // Half-open interval overlap: [start, end) intersects [existingStart,
+    // existingEnd) unless one entirely precedes the other.
+    if (start.isBefore(existingEnd) && end.isAfter(existingStart)) {
+      return false;
+    }
+    // A candidate for "the booking immediately before ours" -- the
+    // latest-ending one that still ends at or before our start.
+    if (!existingEnd.isAfter(start)) {
+      if (prevEnd == null || existingEnd.isAfter(prevEnd)) {
+        prevEnd = existingEnd;
+      }
+    }
+    // A candidate for "the booking immediately after ours" -- the
+    // earliest-starting one that still starts at or after our end.
+    if (!existingStart.isBefore(end)) {
+      if (nextStart == null || existingStart.isBefore(nextStart)) {
+        nextStart = existingStart;
+      }
+    }
+  }
+
+  if (prevEnd != null) {
+    final gap = start.difference(prevEnd);
+    if (gap > Duration.zero && gap < duration) return false;
+  }
+  if (nextStart != null) {
+    final gap = nextStart.difference(end);
+    if (gap > Duration.zero && gap < duration) return false;
+  }
+  return true;
+}
+
 /// Whether/when a diner can start a booking today, derived from the
 /// venue's hours for today (see get_venue_open_status / get_venue_detail).
 class BookingWindow {

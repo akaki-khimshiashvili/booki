@@ -6,6 +6,9 @@ import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../booking/data/cart_item.dart';
+import '../../../booking/presentation/providers/cart_provider.dart';
+import '../../../booking/presentation/widgets/cart_review_sheet.dart';
 import '../../data/venue_detail_model.dart';
 import 'dish_detail_card.dart';
 import 'fullscreen_gallery.dart';
@@ -38,12 +41,14 @@ const int _kPreviewLimit = 4;
 /// match on the venue list, so the menu is already filtered to the same
 /// dish they searched for instead of landing blank.
 class FullMenuSection extends StatefulWidget {
+  final String venueId;
   final AsyncValue<List<VenueDish>> dishesAsync;
   final bool showSearch;
   final String? initialSearchQuery;
 
   const FullMenuSection({
     super.key,
+    required this.venueId,
     required this.dishesAsync,
     this.showSearch = false,
     this.initialSearchQuery,
@@ -86,11 +91,17 @@ class _FullMenuSectionState extends State<FullMenuSection> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
-              child: Text(
-                'Menu',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Menu',
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                  _CartButton(venueId: widget.venueId),
+                ],
               ),
             ),
             if (widget.showSearch)
@@ -114,7 +125,11 @@ class _FullMenuSectionState extends State<FullMenuSection> {
               )
             else
               for (final group in groups)
-                _MenuCategoryGroup(group: group, showHeader: !isFlat),
+                _MenuCategoryGroup(
+                  venueId: widget.venueId,
+                  group: group,
+                  showHeader: !isFlat,
+                ),
           ],
         );
       },
@@ -179,10 +194,15 @@ List<_DishGroup> _groupDishesByCategory(List<VenueDish> dishes) {
 }
 
 class _MenuCategoryGroup extends StatelessWidget {
+  final String venueId;
   final _DishGroup group;
   final bool showHeader;
 
-  const _MenuCategoryGroup({required this.group, required this.showHeader});
+  const _MenuCategoryGroup({
+    required this.venueId,
+    required this.group,
+    required this.showHeader,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -211,7 +231,8 @@ class _MenuCategoryGroup extends StatelessWidget {
             height: 1,
             color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
           ),
-          itemBuilder: (context, index) => _MenuRow(dish: group.dishes[index]),
+          itemBuilder: (context, index) =>
+              _MenuRow(venueId: venueId, dish: group.dishes[index]),
         ),
       ],
     );
@@ -219,9 +240,10 @@ class _MenuCategoryGroup extends StatelessWidget {
 }
 
 class _MenuRow extends StatelessWidget {
+  final String venueId;
   final VenueDish dish;
 
-  const _MenuRow({required this.dish});
+  const _MenuRow({required this.venueId, required this.dish});
 
   void _open(BuildContext context) {
     // Anchors the popup to this row's own on-screen center (not the exact
@@ -230,7 +252,7 @@ class _MenuRow extends StatelessWidget {
     final box = context.findRenderObject() as RenderBox;
     final origin = box.localToGlobal(box.size.center(Offset.zero));
     HapticsService.tap();
-    showDishDetailCard(context, dish: dish, origin: origin);
+    showDishDetailCard(context, venueId: venueId, dish: dish, origin: origin);
   }
 
   @override
@@ -335,6 +357,8 @@ class _MenuRow extends StatelessWidget {
                     ],
                   ],
                 ),
+                const SizedBox(width: 8),
+                _AddToCartButton(venueId: venueId, dish: dish),
               ],
             ),
           ),
@@ -352,6 +376,112 @@ class _MenuRow extends StatelessWidget {
         Icons.restaurant_outlined,
         size: 22,
         color: colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+/// The "add this dish to my order" button on every menu row — tapping it
+/// adds one of [dish] to [venueId]'s cart (see cart_provider.dart),
+/// topping up the quantity rather than duplicating the line if it's
+/// already in there, so ordering "2 carbonaras" is just two taps here.
+/// Sits inside the row's own InkWell (see _MenuRow) but, being its own
+/// tappable widget, captures the tap itself instead of also opening the
+/// dish detail card underneath it.
+class _AddToCartButton extends ConsumerWidget {
+  final String venueId;
+  final VenueDish dish;
+
+  const _AddToCartButton({required this.venueId, required this.dish});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return PressFeedback(
+      child: Material(
+        color: colorScheme.primary,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () {
+            HapticsService.tap();
+            ref.read(cartProvider(venueId).notifier).add(dish);
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Icon(Icons.add, size: 18, color: colorScheme.onPrimary),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens the current venue's cart (see cart_review_sheet.dart) from the
+/// menu header — an icon alone when empty, a small badge with the running
+/// item count once something's been added, so "you have an order started"
+/// stays visible while scrolling the rest of the menu.
+class _CartButton extends ConsumerWidget {
+  final String venueId;
+
+  const _CartButton({required this.venueId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cart = ref.watch(cartProvider(venueId));
+    final colorScheme = Theme.of(context).colorScheme;
+    final count = cart.totalQuantity;
+
+    return PressFeedback(
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () {
+            HapticsService.tap();
+            showCartReviewSheet(context, venueId: venueId);
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  Icons.shopping_bag_outlined,
+                  color: count > 0
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
+                ),
+                if (count > 0)
+                  Positioned(
+                    right: -4,
+                    top: -4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      constraints: const BoxConstraints(minWidth: 16),
+                      child: Text(
+                        '$count',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: colorScheme.onPrimary,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -449,6 +449,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get seatReservedTimesTitle => 'This seat is reserved at these times';
+
+  @override
   String get partySizeLabel => 'Party size';
 
   @override
@@ -487,6 +490,74 @@ class AppLocalizationsEn extends AppLocalizations {
   String get requestThisSeatButton => 'Request this seat';
 
   @override
+  String get addFoodToBookingLabel => 'Add food to your booking?';
+
+  @override
+  String get addDishesFromMenuButton => 'Add dishes from the menu';
+
+  @override
+  String foodOrderSummaryLabel(int count, String total) {
+    return '$count added · $total GEL';
+  }
+
+  @override
+  String get editFoodOrderButton => 'Edit';
+
+  @override
+  String orderedDishesSummary(int count, String total) {
+    return 'Ordered: $count · $total GEL';
+  }
+
+  @override
+  String get addToOrderButton => 'Add to order';
+
+  @override
+  String get yourOrderTitle => 'Your order';
+
+  @override
+  String get cartEmptyMessage =>
+      'Nothing added yet — tap + on a dish in the menu to add it here.';
+
+  @override
+  String get orderTotalLabel => 'Total';
+
+  @override
+  String get cartDoneButton => 'Done';
+
+  @override
+  String dishPriceEachLabel(String price) {
+    return '$price GEL each';
+  }
+
+  @override
+  String foodOrderCountLabel(int count) {
+    return '$count added';
+  }
+
+  @override
+  String viewOrderButton(String total) {
+    return '$total GEL · View order';
+  }
+
+  @override
+  String get reviewBookingTitle => 'Review your booking';
+
+  @override
+  String get reviewBookingWhereLabel => 'Where';
+
+  @override
+  String get reviewFoodOrderLabel => 'Food order';
+
+  @override
+  String get reviewNoFoodAddedMessage => 'No food added — just the table';
+
+  @override
+  String get reviewBackButton => 'Back';
+
+  @override
+  String get confirmBookingButton => 'Confirm booking';
+
+  @override
   String get aiSeatSuggestionLabel => 'Suggested table';
 
   @override
@@ -510,6 +581,43 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get bookingDeclinedMessage =>
       'Declined — the venue couldn\'t accommodate this request.';
+
+  @override
+  String get bookingDeniedDialogTitle => 'Booking request denied';
+
+  @override
+  String get bookingDeniedGenericMessage => 'Your booking request was denied.';
+
+  @override
+  String bookingDeniedFoodUnavailableMessage(String dishes) {
+    return 'Your request was denied because $dishes was unavailable.';
+  }
+
+  @override
+  String get bookingDeniedSeatConflictMessage =>
+      'This place got already reserved.';
+
+  @override
+  String get tryAnotherOptionButton => 'Try another option';
+
+  @override
+  String get okButton => 'OK';
+
+  @override
+  String seatPendingLabel(String time) {
+    return 'Reserving for $time';
+  }
+
+  @override
+  String get seatPendingNotice =>
+      'Someone else already requested this seat for around this time — you can still pick a different time.';
+
+  @override
+  String get seatReservedSlotLabel => 'Reserved';
+
+  @override
+  String get seatSlotUnavailableMessage =>
+      'That time isn\'t available for this seat — pick another.';
 
   @override
   String bookingCompletedMessage(String seat) {
@@ -622,6 +730,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get feedbackSubmitFailedMessage =>
       'Couldn\'t submit your feedback — please try again';
+
+  @override
+  String get cancelBookingFailedMessage =>
+      'Couldn\'t cancel your booking — please try again';
 
   @override
   String get randomizerHomeTitle => 'Feeling lucky?';

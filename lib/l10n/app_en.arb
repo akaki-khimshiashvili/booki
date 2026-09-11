@@ -199,6 +199,7 @@
       "status": {"type": "String"}
     }
   },
+  "seatReservedTimesTitle": "This seat is reserved at these times",
   "partySizeLabel": "Party size",
   "whenLabel": "When",
   "nowLabel": "Now",
@@ -230,6 +231,52 @@
     }
   },
   "requestThisSeatButton": "Request this seat",
+  "addFoodToBookingLabel": "Add food to your booking?",
+  "addDishesFromMenuButton": "Add dishes from the menu",
+  "foodOrderSummaryLabel": "{count} added · {total} GEL",
+  "@foodOrderSummaryLabel": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "total": {"type": "String"}
+    }
+  },
+  "editFoodOrderButton": "Edit",
+  "orderedDishesSummary": "Ordered: {count} · {total} GEL",
+  "@orderedDishesSummary": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "total": {"type": "String"}
+    }
+  },
+  "addToOrderButton": "Add to order",
+  "yourOrderTitle": "Your order",
+  "cartEmptyMessage": "Nothing added yet — tap + on a dish in the menu to add it here.",
+  "orderTotalLabel": "Total",
+  "cartDoneButton": "Done",
+  "dishPriceEachLabel": "{price} GEL each",
+  "@dishPriceEachLabel": {
+    "placeholders": {
+      "price": {"type": "String"}
+    }
+  },
+  "foodOrderCountLabel": "{count} added",
+  "@foodOrderCountLabel": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "viewOrderButton": "{total} GEL · View order",
+  "@viewOrderButton": {
+    "placeholders": {
+      "total": {"type": "String"}
+    }
+  },
+  "reviewBookingTitle": "Review your booking",
+  "reviewBookingWhereLabel": "Where",
+  "reviewFoodOrderLabel": "Food order",
+  "reviewNoFoodAddedMessage": "No food added — just the table",
+  "reviewBackButton": "Back",
+  "confirmBookingButton": "Confirm booking",
   "aiSeatSuggestionLabel": "Suggested table",
   "aiSeatSuggestionButton": "Review & book",
   "browseAllSeatsButton": "Find seat myself",
@@ -242,6 +289,26 @@
     }
   },
   "bookingDeclinedMessage": "Declined — the venue couldn't accommodate this request.",
+  "bookingDeniedDialogTitle": "Booking request denied",
+  "bookingDeniedGenericMessage": "Your booking request was denied.",
+  "bookingDeniedFoodUnavailableMessage": "Your request was denied because {dishes} was unavailable.",
+  "@bookingDeniedFoodUnavailableMessage": {
+    "placeholders": {
+      "dishes": {"type": "String"}
+    }
+  },
+  "bookingDeniedSeatConflictMessage": "This place got already reserved.",
+  "tryAnotherOptionButton": "Try another option",
+  "okButton": "OK",
+  "seatPendingLabel": "Reserving for {time}",
+  "@seatPendingLabel": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "seatPendingNotice": "Someone else already requested this seat for around this time — you can still pick a different time.",
+  "seatReservedSlotLabel": "Reserved",
+  "seatSlotUnavailableMessage": "That time isn't available for this seat — pick another.",
   "bookingCompletedMessage": "{seat} is complete.",
   "@bookingCompletedMessage": {
     "placeholders": {
@@ -298,6 +365,7 @@
   "feedbackThankYouMessage": "Thanks for the feedback!",
   "feedbackRatingRequiredMessage": "Please rate the venue first",
   "feedbackSubmitFailedMessage": "Couldn't submit your feedback — please try again",
+  "cancelBookingFailedMessage": "Couldn't cancel your booking — please try again",
   "randomizerHomeTitle": "Feeling lucky?",
   "randomizerHomeSubtitle": "Ask BookiAI to surprise you",
   "randomizerTooltip": "Surprise me",

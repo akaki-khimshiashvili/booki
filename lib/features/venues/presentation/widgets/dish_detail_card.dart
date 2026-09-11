@@ -1,9 +1,13 @@
 // lib/features/venues/presentation/widgets/dish_detail_card.dart
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/venue_detail_model.dart';
+import '../../../booking/presentation/providers/cart_provider.dart';
+import '../../../../core/services/haptics_service.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/reveal_from_point.dart';
 import '../../../../core/widgets/shimmer_box.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 /// Opens the dish's own detail card, grown out of [origin] — the tapped
 /// menu row's on-screen center — rather than sliding up as a bottom sheet.
@@ -11,13 +15,14 @@ import '../../../../core/widgets/shimmer_box.dart';
 /// the row the diner touched.
 Future<void> showDishDetailCard(
   BuildContext context, {
+  required String venueId,
   required VenueDish dish,
   required Offset origin,
 }) {
   return showRevealFromPoint<void>(
     context: context,
     origin: origin,
-    builder: (context) => DishDetailCard(dish: dish),
+    builder: (context) => DishDetailCard(venueId: venueId, dish: dish),
   );
 }
 
@@ -25,14 +30,35 @@ Future<void> showDishDetailCard(
 /// tapping through, so it leads full-bleed above everything else, with
 /// the name, description, and the price/wait-time facts following underneath
 /// — never the other way around (apple-design §16, craft: what earns top
-/// billing is deliberate, not incidental).
-class DishDetailCard extends StatelessWidget {
+/// billing is deliberate, not incidental). Ends with a quantity stepper and
+/// an "Add to order" button — the natural place to decide "I want more
+/// than one of this" once you've actually looked at the dish, rather than
+/// only being able to add one at a time from the menu row's + button.
+class DishDetailCard extends ConsumerStatefulWidget {
+  final String venueId;
   final VenueDish dish;
 
-  const DishDetailCard({super.key, required this.dish});
+  const DishDetailCard({super.key, required this.venueId, required this.dish});
+
+  @override
+  ConsumerState<DishDetailCard> createState() => _DishDetailCardState();
+}
+
+class _DishDetailCardState extends ConsumerState<DishDetailCard> {
+  int _quantity = 1;
+
+  void _add() {
+    HapticsService.tap();
+    ref
+        .read(cartProvider(widget.venueId).notifier)
+        .add(widget.dish, quantity: _quantity);
+    Navigator.of(context).pop();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final dish = widget.dish;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final photoUrl = dish.photoUrl;
@@ -147,6 +173,58 @@ class DishDetailCard extends StatelessWidget {
                             ],
                           ),
                         ],
+                        const SizedBox(height: 20),
+                        Row(
+                          children: [
+                            Container(
+                              decoration: BoxDecoration(
+                                color: colorScheme.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: _quantity > 1
+                                        ? () => setState(() => _quantity--)
+                                        : null,
+                                    icon: const Icon(
+                                      Icons.remove_circle_outline,
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    width: 22,
+                                    child: Text(
+                                      '$_quantity',
+                                      textAlign: TextAlign.center,
+                                      style: theme.textTheme.titleMedium,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: () =>
+                                        setState(() => _quantity++),
+                                    icon: const Icon(Icons.add_circle_outline),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: PressFeedback(
+                                child: FilledButton.icon(
+                                  onPressed: _add,
+                                  icon: const Icon(
+                                    Icons.add_shopping_cart_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(l10n.addToOrderButton),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
