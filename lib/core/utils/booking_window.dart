@@ -9,32 +9,44 @@
 /// currently a flat policy value, not per-venue.
 const bookingCutoffBeforeClose = Duration(hours: 1);
 
-/// How long a single booking occupies its seat for, and — see
-/// [isBookingSlotAvailable] — also the minimum gap a diner must leave
-/// between two *different* bookings on the same seat. A seat can carry
-/// several bookings across a day (a table turns over), but any gap left
-/// between consecutive ones must be either zero (the next diner is
-/// seated the moment the last one's slot ends) or at least a full
-/// [bookingDuration] long — long enough for a third diner to actually
-/// book it. Anything shorter would just be dead, unbookable time on the
-/// seat, so a request that would create one is refused outright rather
-/// than silently wasting it.
-const bookingDuration = Duration(hours: 3);
+/// The average time a party is assumed to actually take at a table —
+/// not a hard cap, just this app's best guess for "when might this seat
+/// plausibly free up again" absent anything else constraining it.
+/// Roughly the midpoint of a realistic 2-3 hour dining window. Used as
+/// the *earliest* a new booking can start once an existing one has
+/// begun (see [isBookingSlotAvailable]), and as a new booking's own
+/// default length (see [bookingEndTime]).
+const estimatedDiningDuration = Duration(hours: 2, minutes: 30);
 
-/// Whether requesting [start] (for [duration], a fixed [bookingDuration]
-/// by default) is allowed against [existingWindows] — every other
-/// pending/confirmed booking already on this same seat, as (start, end)
-/// pairs (see BookingRepository.fetchSeatBookingWindows). Two rules:
-///  1. No overlap with anything existing.
-///  2. Whatever gap this leaves against the nearest existing booking on
-///     either side must be zero or at least [duration] — see
-///     [bookingDuration]'s doc comment for why.
+/// The least time any party genuinely needs to sit down and eat —
+/// enforced as a hard minimum before the *next* real booking, regardless
+/// of the estimate above. Leaving less than this before the next booking
+/// isn't enough time to be worth seating someone for, so it's refused
+/// outright rather than squeezed in.
+const minimumDiningDuration = Duration(hours: 2);
+
+/// Whether requesting [start] is allowed against [existingWindows] —
+/// every other pending/confirmed booking already on this same seat, as
+/// their *actual stored* (start, end) windows (see
+/// BookingRepository.fetchSeatBookingWindows and [bookingEndTime] for how
+/// `end` gets computed — it's not always a plain
+/// start+[estimatedDiningDuration], since a booking squeezed into a gap
+/// gets its own end shortened to fit). Two bounds:
+///  1. Must start at or after the stored end of whichever existing
+///     booking precedes it — can't start before the seat's actually
+///     estimated to be free.
+///  2. Must leave at least [minimumDiningDuration] before whichever
+///     existing booking follows it — otherwise there's not enough time
+///     to seat anyone before the next party arrives.
+/// A gap between two existing bookings only actually admits a new one
+/// when both bounds leave a non-empty window — e.g. bookings at 1pm and
+/// 5pm leave [3:30pm, 3pm], which is empty (5pm − 2h is *before*
+/// 1pm + 2.5h), so nothing can be booked between them at all; bookings at
+/// 1pm and 8pm leave [3:30pm, 6pm], which is real.
 bool isBookingSlotAvailable(
   DateTime start,
-  List<(DateTime start, DateTime end)> existingWindows, {
-  Duration duration = bookingDuration,
-}) {
-  final end = start.add(duration);
+  List<(DateTime start, DateTime end)> existingWindows,
+) {
   DateTime? prevEnd;
   DateTime? nextStart;
 
@@ -42,36 +54,52 @@ bool isBookingSlotAvailable(
     final existingStart = window.$1;
     final existingEnd = window.$2;
 
-    // Half-open interval overlap: [start, end) intersects [existingStart,
-    // existingEnd) unless one entirely precedes the other.
-    if (start.isBefore(existingEnd) && end.isAfter(existingStart)) {
-      return false;
-    }
-    // A candidate for "the booking immediately before ours" -- the
-    // latest-ending one that still ends at or before our start.
-    if (!existingEnd.isAfter(start)) {
+    if (!existingStart.isAfter(start)) {
+      // Existing booking starts at or before ours -- a candidate for
+      // "comes right before us". Its own stored end (not a fresh
+      // start+estimate recompute) is what actually governs when the
+      // seat's free, since that end may itself already be shortened.
       if (prevEnd == null || existingEnd.isAfter(prevEnd)) {
         prevEnd = existingEnd;
       }
-    }
-    // A candidate for "the booking immediately after ours" -- the
-    // earliest-starting one that still starts at or after our end.
-    if (!existingStart.isBefore(end)) {
+    } else {
+      // Existing booking starts after ours -- a candidate for "comes
+      // right after us".
       if (nextStart == null || existingStart.isBefore(nextStart)) {
         nextStart = existingStart;
       }
     }
   }
 
-  if (prevEnd != null) {
-    final gap = start.difference(prevEnd);
-    if (gap > Duration.zero && gap < duration) return false;
-  }
-  if (nextStart != null) {
-    final gap = nextStart.difference(end);
-    if (gap > Duration.zero && gap < duration) return false;
+  if (prevEnd != null && start.isBefore(prevEnd)) return false;
+  if (nextStart != null &&
+      start.add(minimumDiningDuration).isAfter(nextStart)) {
+    return false;
   }
   return true;
+}
+
+/// The end time a new booking starting at [start] should actually be
+/// stored with, given [existingWindows] — the estimate
+/// (start + [estimatedDiningDuration]), capped at the next existing
+/// booking's start if that would otherwise run past it (e.g. a booking
+/// at 5:45pm right before an 8pm one is stored ending at 8:00pm, not
+/// 8:15pm), so a booking's own stored window never visibly overlaps a
+/// later one even though the dining time itself is just an estimate.
+/// Only meaningful to call once [isBookingSlotAvailable] has already
+/// confirmed [start] is actually allowed.
+DateTime bookingEndTime(
+  DateTime start,
+  List<(DateTime start, DateTime end)> existingWindows,
+) {
+  var end = start.add(estimatedDiningDuration);
+  for (final window in existingWindows) {
+    final existingStart = window.$1;
+    if (existingStart.isAfter(start) && existingStart.isBefore(end)) {
+      end = existingStart;
+    }
+  }
+  return end;
 }
 
 /// Whether/when a diner can start a booking today, derived from the

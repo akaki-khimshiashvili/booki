@@ -452,6 +452,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get seatReservedTimesTitle => 'This seat is reserved at these times';
 
   @override
+  String get seatMaybeStillBookableHint =>
+      'This seat may still have open times today — tap to check';
+
+  @override
   String get partySizeLabel => 'Party size';
 
   @override
@@ -618,6 +622,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get seatSlotUnavailableMessage =>
       'That time isn\'t available for this seat — pick another.';
+
+  @override
+  String get noAvailableTimesTodayMessage =>
+      'No available times left for this seat today.';
 
   @override
   String bookingCompletedMessage(String seat) {

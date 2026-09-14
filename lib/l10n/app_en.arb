@@ -200,6 +200,7 @@
     }
   },
   "seatReservedTimesTitle": "This seat is reserved at these times",
+  "seatMaybeStillBookableHint": "This seat may still have open times today — tap to check",
   "partySizeLabel": "Party size",
   "whenLabel": "When",
   "nowLabel": "Now",
@@ -309,6 +310,7 @@
   "seatPendingNotice": "Someone else already requested this seat for around this time — you can still pick a different time.",
   "seatReservedSlotLabel": "Reserved",
   "seatSlotUnavailableMessage": "That time isn't available for this seat — pick another.",
+  "noAvailableTimesTodayMessage": "No available times left for this seat today.",
   "bookingCompletedMessage": "{seat} is complete.",
   "@bookingCompletedMessage": {
     "placeholders": {

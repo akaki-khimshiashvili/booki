@@ -902,6 +902,12 @@ abstract class AppLocalizations {
   /// **'This seat is reserved at these times'**
   String get seatReservedTimesTitle;
 
+  /// No description provided for @seatMaybeStillBookableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This seat may still have open times today — tap to check'**
+  String get seatMaybeStillBookableHint;
+
   /// No description provided for @partySizeLabel.
   ///
   /// In en, this message translates to:
@@ -1177,6 +1183,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That time isn\'t available for this seat — pick another.'**
   String get seatSlotUnavailableMessage;
+
+  /// No description provided for @noAvailableTimesTodayMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No available times left for this seat today.'**
+  String get noAvailableTimesTodayMessage;
 
   /// No description provided for @bookingCompletedMessage.
   ///

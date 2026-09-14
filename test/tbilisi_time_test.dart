@@ -27,4 +27,51 @@ void main() {
       expect(formatTbilisiClock(utc), formatTbilisiClock(sameInstantLocalFlagged));
     });
   });
+
+  group('tbilisiNow', () {
+    test('is local-tagged (isUtc == false), not UTC-tagged', () {
+      // booking_window.dart builds every same-day DateTime it needs
+      // (closing time, each bookable slot) with the plain local
+      // constructor (DateTime(...), never .utc(...)) -- see
+      // _timeToday/bookableTimeSlots. tbilisiNow() has to match that tag,
+      // or comparing "now" against those drifts by the device's real UTC
+      // offset -- see this function's own doc comment for the exact bug
+      // that caused: a venue reading "closed" at 3pm Georgia time when it
+      // doesn't actually close until 8pm.
+      expect(tbilisiNow().isUtc, isFalse);
+    });
+
+    test("its fields are Georgia's wall-clock reading, not the device's own", () {
+      final expected = toTbilisi(DateTime.now());
+      final actual = tbilisiNow();
+      expect(actual.year, expected.year);
+      expect(actual.month, expected.month);
+      expect(actual.day, expected.day);
+      expect(actual.hour, expected.hour);
+      // minute/second deliberately not compared -- both calls read the
+      // real clock a beat apart, which would be flaky right at a minute
+      // boundary.
+    });
+  });
+
+  group('fromTbilisiWallClock', () {
+    test('reverses a wall-clock reading back to the real instant it represents', () {
+      final utc = DateTime.utc(2026, 9, 11, 12, 0); // 12:00 UTC == 16:00 Georgia
+      final utcTaggedWallClock = toTbilisi(utc); // Georgia fields, tagged UTC
+      expect(fromTbilisiWallClock(utcTaggedWallClock), utc);
+
+      // Reads fields regardless of the input's own tag, so this holds
+      // whether the wall-clock value came in UTC-tagged (toTbilisi's own
+      // output) or local-tagged (tbilisiNow()'s) -- exactly the two shapes
+      // it's actually fed in this app.
+      final localTaggedWallClock = DateTime(
+        utcTaggedWallClock.year,
+        utcTaggedWallClock.month,
+        utcTaggedWallClock.day,
+        utcTaggedWallClock.hour,
+        utcTaggedWallClock.minute,
+      );
+      expect(fromTbilisiWallClock(localTaggedWallClock), utc);
+    });
+  });
 }

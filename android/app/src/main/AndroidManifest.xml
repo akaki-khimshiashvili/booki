@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Android 13+ requires this to be requested at runtime before any
          notification (including flutter_local_notifications' booking
-         outcome alerts -- see core/services/notification_service.dart) can
+         outcome alerts; see core/services/notification_service.dart) can
          actually show. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application

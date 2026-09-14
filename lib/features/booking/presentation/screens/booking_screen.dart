@@ -417,6 +417,12 @@ class _SeatTiles extends StatelessWidget {
         // stronger, more definite signal).
         final pendingWindow = !isMine ? pendingWindowsBySeatId[seat.id] : null;
         final showPending = pendingWindow != null && seat.isAvailable;
+        // A "reserved" seat can now still carry an open gap somewhere in
+        // its day (see the turnover rule in booking_window.dart) --
+        // tapping through always opens the real picker regardless, but
+        // without some hint here "Booked" alone reads as a dead end and
+        // nobody bothers tapping to actually check.
+        final showMaybeStillBookable = !isMine && seat.status == 'reserved';
         final color = isMine
             ? _myBookingColor(myBooking.status)
             : showPending
@@ -499,6 +505,26 @@ class _SeatTiles extends StatelessWidget {
                       Icons.bookmark,
                       size: 10,
                       color: Colors.white,
+                    ),
+                  ),
+                ),
+              if (showMaybeStillBookable)
+                Positioned(
+                  top: 4,
+                  left: 4,
+                  child: Tooltip(
+                    message: l10n.seatMaybeStillBookableHint,
+                    child: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.event_available_outlined,
+                        size: 10,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),

@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/config/supabase_config.dart';
 import '../../../core/error/failure.dart';
 import '../../../core/utils/booking_window.dart';
+import '../../../core/utils/tbilisi_time.dart';
 import 'booking_item_model.dart';
 import 'booking_model.dart';
 import 'cart_item.dart';
@@ -42,51 +43,49 @@ class BookingRepository {
         );
   }
 
-  /// Requests [seat] for [startTime]..[startTime]+[duration] (a fixed
-  /// [bookingDuration] by default -- a seat can carry several bookings
-  /// across a day, each occupying its own [bookingDuration]-long slot; see
-  /// that constant's doc comment for the full turnover rule, including
-  /// the minimum-gap requirement enforced by [isBookingSlotAvailable]
-  /// below). Checks the seat's whole schedule for a conflict first -- via
+  /// Requests [seat] starting at [startTime] -- a seat can carry several
+  /// bookings across a day as it turns over; see
+  /// [isBookingSlotAvailable]/[bookingEndTime]'s doc comments in
+  /// booking_window.dart for the actual turnover rule (an estimated
+  /// dining length that governs the earliest a following booking can
+  /// start, and a separate, shorter hard minimum that governs the latest
+  /// one can start before whatever's already booked after it). Checks the
+  /// seat's whole schedule for a conflict first -- via
   /// [fetchSeatBookingWindows]'s SECURITY DEFINER RPC rather than a plain
   /// `bookings` select, since RLS on `bookings` itself only exposes a
   /// diner's own rows and this needs to see every pending/confirmed
   /// booking on the seat regardless of whose it is. Still an app-level
   /// check only (not race-proof under concurrent requests), good enough
   /// until this needs a real DB-level exclusion constraint.
+  ///
+  /// [startTime] is a Georgia wall-clock reading (see tbilisi_time.dart's
+  /// tbilisiNow()/its own doc comment) -- e.g. the picker's slot the diner
+  /// tapped, built from bookableTimeSlots(now: tbilisiNow()) -- not yet a
+  /// real instant. This is where it becomes one, via fromTbilisiWallClock,
+  /// before it's checked against seatWindows' real DB instants or stored.
   Future<Booking> createBooking({
     required String venueId,
     required String seatId,
     required int partySize,
     required DateTime startTime,
-    Duration duration = bookingDuration,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) {
       throw const AppFailure('You must be logged in to book a table');
     }
-    final endTime = startTime.add(duration);
-    // startTime is built from wall-clock picks (see booking_window.dart's
-    // bookableTimeSlots / DateTime.now()), i.e. a *local* DateTime.
-    // toIso8601String() on a local DateTime has no 'Z'/offset at all, so
-    // Postgres was reading e.g. "14:30" local as if it were already
-    // "14:30 UTC" -- 4 hours off for anyone not on UTC. .toUtc() first makes
-    // the instant explicit and correct regardless of device timezone; keep
-    // this paired with the .toLocal() in seat_detail_sheet.dart's
-    // formatBookingDateTime, which un-does exactly this on the way back out.
-    final startTimeUtc = startTime.toUtc();
-    final endTimeUtc = endTime.toUtc();
 
     try {
+      final startInstant = fromTbilisiWallClock(startTime);
       final windowsBySeat = await fetchSeatBookingWindows(venueId);
       final seatWindows = (windowsBySeat[seatId] ?? const [])
           .map((w) => (w.start, w.end))
           .toList();
-      if (!isBookingSlotAvailable(startTime, seatWindows, duration: duration)) {
+      if (!isBookingSlotAvailable(startInstant, seatWindows)) {
         throw const AppFailure(
           'That seat is already booked, or too close to another booking, around this time',
         );
       }
+      final endInstant = bookingEndTime(startInstant, seatWindows);
 
       final row = await _client
           .from('bookings')
@@ -95,8 +94,8 @@ class BookingRepository {
             'seat_id': seatId,
             'user_id': userId,
             'party_size': partySize,
-            'start_time': startTimeUtc.toIso8601String(),
-            'end_time': endTimeUtc.toIso8601String(),
+            'start_time': startInstant.toIso8601String(),
+            'end_time': endInstant.toIso8601String(),
           })
           .select()
           .single();

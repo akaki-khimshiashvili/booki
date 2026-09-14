@@ -6,6 +6,7 @@ import '../../data/seat_model.dart';
 import '../providers/cart_provider.dart';
 import 'seat_detail_sheet.dart' show seatTypeLabel, formatBookingDateTime;
 import '../../../../core/services/haptics_service.dart';
+import '../../../../core/utils/tbilisi_time.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
@@ -117,8 +118,13 @@ class BookingReviewSheet extends ConsumerWidget {
             _ReviewRow(
               icon: Icons.schedule_outlined,
               title: l10n.whenLabel,
+              // pickedTime is a Georgia wall-clock reading (the picker's
+              // slot, built from tbilisiNow() -- see seat_detail_sheet.dart
+              // and tbilisi_time.dart), not yet a real instant --
+              // formatBookingDateTime expects the latter, same as it gets
+              // everywhere else it's called (straight off a Booking row).
               subtitle: pickedTime != null
-                  ? formatBookingDateTime(l10n, pickedTime!)
+                  ? formatBookingDateTime(l10n, fromTbilisiWallClock(pickedTime!))
                   : l10n.nowLabel,
             ),
             const SizedBox(height: 20),

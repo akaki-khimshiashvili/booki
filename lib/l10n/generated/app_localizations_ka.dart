@@ -455,6 +455,10 @@ class AppLocalizationsKa extends AppLocalizations {
   String get seatReservedTimesTitle => 'ეს ადგილი დაჯავშნილია შემდეგ დროებზე';
 
   @override
+  String get seatMaybeStillBookableHint =>
+      'ამ ადგილს შეიძლება დღეს ჯერ კიდევ ჰქონდეს თავისუფალი დრო — შეამოწმეთ';
+
+  @override
   String get partySizeLabel => 'კომპანიის ზომა';
 
   @override
@@ -622,6 +626,10 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get seatSlotUnavailableMessage =>
       'ეს დრო არ არის ხელმისაწვდომი ამ ადგილისთვის — აირჩიეთ სხვა.';
+
+  @override
+  String get noAvailableTimesTodayMessage =>
+      'ამ ადგილისთვის დღეს თავისუფალი დრო აღარ არის.';
 
   @override
   String bookingCompletedMessage(String seat) {
