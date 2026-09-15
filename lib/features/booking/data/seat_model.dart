@@ -41,3 +41,20 @@ class Seat {
     );
   }
 }
+
+/// One pending/confirmed booking's occupied window on a seat, as returned
+/// by get_seat_booking_windows -- deliberately just enough to check
+/// scheduling conflicts and show a heads-up (see
+/// BookingRepository.fetchSeatBookingWindows / isBookingSlotAvailable),
+/// never anything identifying who it's for.
+class SeatBookingWindow {
+  final String status;
+  final DateTime start;
+  final DateTime end;
+
+  const SeatBookingWindow({
+    required this.status,
+    required this.start,
+    required this.end,
+  });
+}

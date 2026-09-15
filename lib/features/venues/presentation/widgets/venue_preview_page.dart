@@ -251,8 +251,15 @@ class _PreviewContent extends StatelessWidget {
         // happen to have a photo. This is what a diner tapping a venue
         // card straight out of an AI chat reply actually wants to see:
         // the same real menu the AI itself was already grounding its
-        // recommendation in.
-        FullMenuSection(dishesAsync: dishesAsync),
+        // recommendation in. showSearch on (same as the venue detail
+        // page's own Menu tab) since this compact panel can still carry a
+        // venue's full menu — scrolling all of it to find one dish
+        // doesn't scale any better here than it does there.
+        FullMenuSection(
+          venueId: venue.id,
+          dishesAsync: dishesAsync,
+          showSearch: true,
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
           child: Text(

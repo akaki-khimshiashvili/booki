@@ -896,6 +896,18 @@ abstract class AppLocalizations {
   /// **'This seat is currently {status} and can\'t be booked right now.'**
   String seatUnavailableMessage(String status);
 
+  /// No description provided for @seatReservedTimesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This seat is reserved at these times'**
+  String get seatReservedTimesTitle;
+
+  /// No description provided for @seatMaybeStillBookableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This seat may still have open times today — tap to check'**
+  String get seatMaybeStillBookableHint;
+
   /// No description provided for @partySizeLabel.
   ///
   /// In en, this message translates to:
@@ -956,6 +968,120 @@ abstract class AppLocalizations {
   /// **'Request this seat'**
   String get requestThisSeatButton;
 
+  /// No description provided for @addFoodToBookingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Add food to your booking?'**
+  String get addFoodToBookingLabel;
+
+  /// No description provided for @addDishesFromMenuButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Add dishes from the menu'**
+  String get addDishesFromMenuButton;
+
+  /// No description provided for @foodOrderSummaryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} added · {total} GEL'**
+  String foodOrderSummaryLabel(int count, String total);
+
+  /// No description provided for @editFoodOrderButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get editFoodOrderButton;
+
+  /// No description provided for @orderedDishesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Ordered: {count} · {total} GEL'**
+  String orderedDishesSummary(int count, String total);
+
+  /// No description provided for @addToOrderButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to order'**
+  String get addToOrderButton;
+
+  /// No description provided for @yourOrderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your order'**
+  String get yourOrderTitle;
+
+  /// No description provided for @cartEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing added yet — tap + on a dish in the menu to add it here.'**
+  String get cartEmptyMessage;
+
+  /// No description provided for @orderTotalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get orderTotalLabel;
+
+  /// No description provided for @cartDoneButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get cartDoneButton;
+
+  /// No description provided for @dishPriceEachLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} GEL each'**
+  String dishPriceEachLabel(String price);
+
+  /// No description provided for @foodOrderCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} added'**
+  String foodOrderCountLabel(int count);
+
+  /// No description provided for @viewOrderButton.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} GEL · View order'**
+  String viewOrderButton(String total);
+
+  /// No description provided for @reviewBookingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review your booking'**
+  String get reviewBookingTitle;
+
+  /// No description provided for @reviewBookingWhereLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Where'**
+  String get reviewBookingWhereLabel;
+
+  /// No description provided for @reviewFoodOrderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Food order'**
+  String get reviewFoodOrderLabel;
+
+  /// No description provided for @reviewNoFoodAddedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No food added — just the table'**
+  String get reviewNoFoodAddedMessage;
+
+  /// No description provided for @reviewBackButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get reviewBackButton;
+
+  /// No description provided for @confirmBookingButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm booking'**
+  String get confirmBookingButton;
+
   /// No description provided for @aiSeatSuggestionLabel.
   ///
   /// In en, this message translates to:
@@ -997,6 +1123,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Declined — the venue couldn\'t accommodate this request.'**
   String get bookingDeclinedMessage;
+
+  /// No description provided for @bookingDeniedDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking request denied'**
+  String get bookingDeniedDialogTitle;
+
+  /// No description provided for @bookingDeniedGenericMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your booking request was denied.'**
+  String get bookingDeniedGenericMessage;
+
+  /// No description provided for @bookingDeniedFoodUnavailableMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your request was denied because {dishes} was unavailable.'**
+  String bookingDeniedFoodUnavailableMessage(String dishes);
+
+  /// No description provided for @bookingDeniedSeatConflictMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This place got already reserved.'**
+  String get bookingDeniedSeatConflictMessage;
+
+  /// No description provided for @tryAnotherOptionButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another option'**
+  String get tryAnotherOptionButton;
+
+  /// No description provided for @okButton.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get okButton;
+
+  /// No description provided for @seatPendingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserving for {time}'**
+  String seatPendingLabel(String time);
+
+  /// No description provided for @seatPendingNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone else already requested this seat for around this time — you can still pick a different time.'**
+  String get seatPendingNotice;
+
+  /// No description provided for @seatReservedSlotLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved'**
+  String get seatReservedSlotLabel;
+
+  /// No description provided for @seatSlotUnavailableMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'That time isn\'t available for this seat — pick another.'**
+  String get seatSlotUnavailableMessage;
+
+  /// No description provided for @noAvailableTimesTodayMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No available times left for this seat today.'**
+  String get noAvailableTimesTodayMessage;
 
   /// No description provided for @bookingCompletedMessage.
   ///
@@ -1195,6 +1387,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t submit your feedback — please try again'**
   String get feedbackSubmitFailedMessage;
+
+  /// No description provided for @cancelBookingFailedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t cancel your booking — please try again'**
+  String get cancelBookingFailedMessage;
 
   /// No description provided for @randomizerHomeTitle.
   ///

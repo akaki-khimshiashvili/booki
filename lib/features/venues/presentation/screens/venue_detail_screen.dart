@@ -125,6 +125,7 @@ class VenueDetailScreen extends ConsumerWidget {
                   children: [
                     _OverviewTab(venue: venue, mediaAsync: mediaAsync),
                     _MenuTab(
+                      venueId: venueId,
                       mediaAsync: mediaAsync,
                       dishesAsync: dishesAsync,
                       initialSearchQuery: initialMenuSearch,
@@ -654,11 +655,13 @@ class _OverviewTab extends StatelessWidget {
 // Menu tab
 // ---------------------------------------------------------------------
 class _MenuTab extends StatelessWidget {
+  final String venueId;
   final AsyncValue<List<VenueMediaItem>> mediaAsync;
   final AsyncValue<List<VenueDish>> dishesAsync;
   final String? initialSearchQuery;
 
   const _MenuTab({
+    required this.venueId,
     required this.mediaAsync,
     required this.dishesAsync,
     this.initialSearchQuery,
@@ -688,6 +691,7 @@ class _MenuTab extends StatelessWidget {
                   // uploads, so it's shown regardless of the branch below.
                   SliverToBoxAdapter(
                     child: FullMenuSection(
+                      venueId: venueId,
                       dishesAsync: dishesAsync,
                       showSearch: true,
                       initialSearchQuery: initialSearchQuery,
@@ -710,10 +714,11 @@ class _MenuTab extends StatelessWidget {
                 ),
                 SliverToBoxAdapter(
                   child: FullMenuSection(
-                      dishesAsync: dishesAsync,
-                      showSearch: true,
-                      initialSearchQuery: initialSearchQuery,
-                    ),
+                    venueId: venueId,
+                    dishesAsync: dishesAsync,
+                    showSearch: true,
+                    initialSearchQuery: initialSearchQuery,
+                  ),
                 ),
                 SliverPadding(
                   padding: const EdgeInsets.all(20),

@@ -6,6 +6,7 @@ import '../../data/chat_models.dart';
 import '../../../booking/data/booking_model.dart';
 import '../../../booking/presentation/providers/booking_provider.dart';
 import '../../../booking/presentation/screens/booking_screen.dart';
+import '../../../booking/presentation/widgets/food_order_sheet.dart';
 import '../../../booking/presentation/widgets/seat_detail_sheet.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/utils/apple_spring.dart';
@@ -231,12 +232,37 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard>
                     ),
                   ],
                   const SizedBox(height: 14),
-                  if (_bookingId != null)
+                  if (_bookingId != null) ...[
                     BookingStatusBanner(
                       bookingId: _bookingId!,
                       seatName: info.seatName,
-                    )
-                  else
+                      // Reverts the card back to its pre-booking state
+                      // (food prompt + Browse/Review buttons) once the
+                      // cancel actually goes through, instead of leaving
+                      // this card stuck showing a banner for a booking
+                      // that no longer exists -- see the doc comment on
+                      // BookingStatusBanner.onCancelled for the bug this
+                      // fixes.
+                      onCancelled: () => setState(() => _bookingId = null),
+                    ),
+                    OrderedFoodSummary(
+                      bookingId: _bookingId!,
+                      color: colorScheme.primary,
+                    ),
+                  ] else ...[
+                    // Lets a diner queue up food for this table right from
+                    // the AI's pick, same "Add food to your booking?"
+                    // entry point the booking sheet itself offers (see
+                    // SeatDetailSheet) — both just read/write
+                    // cartProvider(info.venueId), so anything added here
+                    // is already sitting there when "Review & book" opens
+                    // that sheet, and gets attached to the booking the
+                    // same way either door was used to add it.
+                    FoodOrderPrompt(
+                      venueId: info.venueId,
+                      venueTitle: info.venueTitle,
+                    ),
+                    const SizedBox(height: 10),
                     // Side by side, not stacked — the AI's pick and "find
                     // one yourself" are both first-class ways to finish
                     // booking, not a primary action plus a fine-print
@@ -288,6 +314,7 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard>
                         ),
                       ],
                     ),
+                  ],
                 ],
               ),
             ),

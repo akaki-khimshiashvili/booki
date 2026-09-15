@@ -1,9 +1,11 @@
 // lib/main.dart
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/config/supabase_config.dart';
+import 'core/services/notification_service.dart';
 import 'core/providers/locale_provider.dart';
 import 'core/providers/onboarding_provider.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -30,6 +32,11 @@ Future<void> main() async {
   );
 
   await GoogleFonts.pendingFonts();
+  // Fire-and-forget: notification permission prompts shouldn't gate the
+  // app's first frame. BookingOutcomeListener (mounted once logged in)
+  // only calls NotificationService.show after this has had time to
+  // finish in practice.
+  unawaited(NotificationService.initialize());
   runApp(const ProviderScope(child: BookiApp()));
 }
 

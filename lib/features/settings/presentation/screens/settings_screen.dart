@@ -84,6 +84,18 @@ class SettingsScreen extends ConsumerWidget {
                       .read(profileUpdateProvider.notifier)
                       .updateFullName(newValue),
                 ),
+                // Optional -- shown to venue staff alongside a booking
+                // request so they can actually reach the diner, same as
+                // they already can for a manual walk-in booking.
+                EditableTextTile(
+                  label: 'Phone number',
+                  value: profile.phone,
+                  placeholder: 'Add your phone number',
+                  maxLength: 30,
+                  onSave: (newValue) => ref
+                      .read(profileUpdateProvider.notifier)
+                      .updatePhone(newValue),
+                ),
                 PressFeedback(
                   child: ListTile(
                     leading: const Icon(Icons.restaurant_menu),

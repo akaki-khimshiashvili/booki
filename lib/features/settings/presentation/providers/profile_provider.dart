@@ -5,12 +5,18 @@ import '../../../../core/config/supabase_config.dart';
 class UserProfile {
   final String email;
   final String? fullName;
+  /// Optional, diner-entered contact number (see Settings) -- shown to
+  /// venue staff alongside a booking so they can actually reach the diner
+  /// if needed, same as they already can for a manual walk-in booking.
+  /// Null for anyone who hasn't set one yet.
+  final String? phone;
   final List<String> cuisineInterests;
   final bool interestsOnboarded;
 
   UserProfile({
     required this.email,
     this.fullName,
+    this.phone,
     this.cuisineInterests = const [],
     this.interestsOnboarded = false,
   });
@@ -28,13 +34,14 @@ final userProfileProvider = FutureProvider.autoDispose<UserProfile>((
 
   final data = await client
       .from('profiles')
-      .select('full_name, cuisine_interests, interests_onboarded')
+      .select('full_name, phone, cuisine_interests, interests_onboarded')
       .eq('id', user.id)
       .single();
 
   return UserProfile(
     email: user.email ?? '',
     fullName: data['full_name'] as String?,
+    phone: data['phone'] as String?,
     cuisineInterests: (data['cuisine_interests'] as List<dynamic>? ?? [])
         .map((e) => e.toString())
         .toList(),
@@ -64,6 +71,27 @@ class ProfileUpdateController extends StateNotifier<AsyncValue<void>> {
           .update({
             'full_name': fullName.trim().isEmpty ? null : fullName.trim(),
           })
+          .eq('id', userId);
+
+      state = const AsyncData(null);
+      _ref.invalidate(userProfileProvider);
+      return true;
+    } catch (e, st) {
+      state = AsyncError(e, st);
+      return false;
+    }
+  }
+
+  Future<bool> updatePhone(String phone) async {
+    state = const AsyncLoading();
+    try {
+      final client = SupabaseConfig.client;
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) throw Exception('Not logged in');
+
+      await client
+          .from('profiles')
+          .update({'phone': phone.trim().isEmpty ? null : phone.trim()})
           .eq('id', userId);
 
       state = const AsyncData(null);

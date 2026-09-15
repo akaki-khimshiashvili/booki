@@ -3,7 +3,11 @@ import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/config/supabase_config.dart';
 import '../../../core/error/failure.dart';
+import '../../../core/utils/booking_window.dart';
+import '../../../core/utils/tbilisi_time.dart';
+import 'booking_item_model.dart';
 import 'booking_model.dart';
+import 'cart_item.dart';
 import 'seat_model.dart';
 
 class BookingRepository {
@@ -39,44 +43,49 @@ class BookingRepository {
         );
   }
 
-  /// Requests [seat] for [startTime]..[startTime]+[duration]. Checks for an
-  /// overlapping pending/confirmed booking on the same seat first — an
-  /// app-level check only (not race-proof under concurrent requests), good
-  /// enough until this needs a real DB-level exclusion constraint.
+  /// Requests [seat] starting at [startTime] -- a seat can carry several
+  /// bookings across a day as it turns over; see
+  /// [isBookingSlotAvailable]/[bookingEndTime]'s doc comments in
+  /// booking_window.dart for the actual turnover rule (an estimated
+  /// dining length that governs the earliest a following booking can
+  /// start, and a separate, shorter hard minimum that governs the latest
+  /// one can start before whatever's already booked after it). Checks the
+  /// seat's whole schedule for a conflict first -- via
+  /// [fetchSeatBookingWindows]'s SECURITY DEFINER RPC rather than a plain
+  /// `bookings` select, since RLS on `bookings` itself only exposes a
+  /// diner's own rows and this needs to see every pending/confirmed
+  /// booking on the seat regardless of whose it is. Still an app-level
+  /// check only (not race-proof under concurrent requests), good enough
+  /// until this needs a real DB-level exclusion constraint.
+  ///
+  /// [startTime] is a Georgia wall-clock reading (see tbilisi_time.dart's
+  /// tbilisiNow()/its own doc comment) -- e.g. the picker's slot the diner
+  /// tapped, built from bookableTimeSlots(now: tbilisiNow()) -- not yet a
+  /// real instant. This is where it becomes one, via fromTbilisiWallClock,
+  /// before it's checked against seatWindows' real DB instants or stored.
   Future<Booking> createBooking({
     required String venueId,
     required String seatId,
     required int partySize,
     required DateTime startTime,
-    Duration duration = const Duration(hours: 2),
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) {
       throw const AppFailure('You must be logged in to book a table');
     }
-    final endTime = startTime.add(duration);
-    // startTime is built from wall-clock picks (see booking_window.dart's
-    // bookableTimeSlots / DateTime.now()), i.e. a *local* DateTime.
-    // toIso8601String() on a local DateTime has no 'Z'/offset at all, so
-    // Postgres was reading e.g. "14:30" local as if it were already
-    // "14:30 UTC" -- 4 hours off for anyone not on UTC. .toUtc() first makes
-    // the instant explicit and correct regardless of device timezone; keep
-    // this paired with the .toLocal() in seat_detail_sheet.dart's
-    // formatBookingDateTime, which un-does exactly this on the way back out.
-    final startTimeUtc = startTime.toUtc();
-    final endTimeUtc = endTime.toUtc();
 
     try {
-      final overlapping = await _client
-          .from('bookings')
-          .select('id')
-          .eq('seat_id', seatId)
-          .inFilter('status', ['pending', 'confirmed'])
-          .lt('start_time', endTimeUtc.toIso8601String())
-          .gt('end_time', startTimeUtc.toIso8601String());
-      if ((overlapping as List).isNotEmpty) {
-        throw const AppFailure('That seat is already booked around this time');
+      final startInstant = fromTbilisiWallClock(startTime);
+      final windowsBySeat = await fetchSeatBookingWindows(venueId);
+      final seatWindows = (windowsBySeat[seatId] ?? const [])
+          .map((w) => (w.start, w.end))
+          .toList();
+      if (!isBookingSlotAvailable(startInstant, seatWindows)) {
+        throw const AppFailure(
+          'That seat is already booked, or too close to another booking, around this time',
+        );
       }
+      final endInstant = bookingEndTime(startInstant, seatWindows);
 
       final row = await _client
           .from('bookings')
@@ -85,8 +94,8 @@ class BookingRepository {
             'seat_id': seatId,
             'user_id': userId,
             'party_size': partySize,
-            'start_time': startTimeUtc.toIso8601String(),
-            'end_time': endTimeUtc.toIso8601String(),
+            'start_time': startInstant.toIso8601String(),
+            'end_time': endInstant.toIso8601String(),
           })
           .select()
           .single();
@@ -94,6 +103,108 @@ class BookingRepository {
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }
+  }
+
+  /// Every pending/confirmed booking's occupied window, across every seat
+  /// at [venueId] -- via get_seat_booking_windows, a narrow SECURITY
+  /// DEFINER escape hatch that exposes just seat/status/time, never who
+  /// (see that function's own doc comment). Backs both the seat grid's
+  /// "someone else already asked for this one" heads-up and, more load-
+  /// bearing, [createBooking]'s own conflict check above -- RLS on
+  /// `bookings` scopes a plain select to "your own rows only", which
+  /// can't see other diners' bookings to check against at all.
+  Future<Map<String, List<SeatBookingWindow>>> fetchSeatBookingWindows(
+    String venueId,
+  ) async {
+    try {
+      final data = await _client.rpc(
+        'get_seat_booking_windows',
+        params: {'p_venue_id': venueId},
+      );
+      final result = <String, List<SeatBookingWindow>>{};
+      for (final row in (data as List).cast<Map<String, dynamic>>()) {
+        final seatId = row['seat_id'] as String;
+        result
+            .putIfAbsent(seatId, () => [])
+            .add(
+              SeatBookingWindow(
+                status: row['status'] as String,
+                start: DateTime.parse(row['start_time'] as String),
+                end: DateTime.parse(row['end_time'] as String),
+              ),
+            );
+      }
+      return result;
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  /// Attaches a food order to [bookingId] -- one row per cart line, each
+  /// snapshotting the dish's current name/price (see the booking_items
+  /// migration for why) rather than just storing a dish_id and looking it
+  /// up live. A no-op for an empty cart so callers can call this
+  /// unconditionally right after [createBooking] without checking first.
+  Future<void> saveBookingItems({
+    required String bookingId,
+    required String venueId,
+    required List<CartItem> items,
+  }) async {
+    if (items.isEmpty) return;
+    try {
+      await _client.from('booking_items').insert([
+        for (final item in items)
+          {
+            'booking_id': bookingId,
+            'venue_id': venueId,
+            'dish_id': item.dish.id,
+            'dish_name': item.dish.name,
+            'unit_price': item.dish.price,
+            'quantity': item.quantity,
+          },
+      ]);
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  /// The food order attached to [bookingId], if any -- shown alongside the
+  /// booking itself (see BookingStatusBanner / _YourBookingCard in
+  /// seat_detail_sheet.dart) rather than through a live seat/booking
+  /// stream, since an order doesn't change once placed except through the
+  /// app's own edit flow, which re-fetches this directly.
+  Future<List<BookingItem>> fetchBookingItems(String bookingId) async {
+    try {
+      final data = await _client
+          .from('booking_items')
+          .select('id, booking_id, dish_id, dish_name, unit_price, quantity')
+          .eq('booking_id', bookingId)
+          .order('created_at');
+      return (data as List)
+          .map((row) => BookingItem.fromJson(row as Map<String, dynamic>))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  /// Replaces [bookingId]'s whole food order with [items] -- used by the
+  /// "edit order" flow on an already-placed order (delete-then-reinsert is
+  /// simpler and just as correct as diffing line by line for a list this
+  /// small). Deleting down to an empty order is a valid way to cancel food
+  /// without cancelling the seat itself, so this runs even for an empty
+  /// [items].
+  Future<void> replaceBookingItems({
+    required String bookingId,
+    required String venueId,
+    required List<CartItem> items,
+  }) async {
+    try {
+      await _client.from('booking_items').delete().eq('booking_id', bookingId);
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+    await saveBookingItems(bookingId: bookingId, venueId: venueId, items: items);
   }
 
   Stream<Booking?> watchBooking(String bookingId) {
@@ -123,7 +234,7 @@ class BookingRepository {
       final data = await _client
           .from('bookings')
           .select(
-            'id, seat_id, venue_id, party_size, start_time, end_time, status, feedback_prompted_at, seats(name), venues(title)',
+            'id, seat_id, venue_id, party_size, start_time, end_time, status, feedback_prompted_at, decline_reason, decline_note, seats(name), venues(title)',
           )
           .eq('user_id', userId)
           .gte('start_time', since.toUtc().toIso8601String())
