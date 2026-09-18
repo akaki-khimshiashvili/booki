@@ -3,8 +3,8 @@
 // The floating nav bar renders on every authenticated screen, so it's
 // worth the same cross-width guarantee as the interest picker — no
 // overflow from the smallest supported phone up through tablet widths,
-// now that it carries 4 tabs (Home, Favorites, Bookings, Settings)
-// instead of 3.
+// now that it carries 5 tabs (Home, Favorites, Offers, Bookings, Settings)
+// instead of 4.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:booki/core/widgets/app_bottom_nav.dart';

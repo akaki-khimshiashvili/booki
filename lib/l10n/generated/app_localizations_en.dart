@@ -120,6 +120,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get logIn => 'Log in';
 
   @override
+  String get sessionExpiredMessage =>
+      'Your session has expired. Please log in again.';
+
+  @override
   String get signUp => 'Sign up';
 
   @override
@@ -890,4 +894,88 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get replayOnboarding => 'Replay welcome tour';
+
+  @override
+  String get offersTitle => 'Offers';
+
+  @override
+  String get offersSearchHint => 'Search restaurants...';
+
+  @override
+  String get offersEmptyResults => 'No offers match your search';
+
+  @override
+  String offersLoadError(String error) {
+    return 'Failed to load offers: $error';
+  }
+
+  @override
+  String get offersFilterNearMe => 'Near me';
+
+  @override
+  String get offersFilterEndingSoon => 'Ending soon';
+
+  @override
+  String get offersFilterNew => 'New';
+
+  @override
+  String get offersFilterTopRated => 'Top rated';
+
+  @override
+  String get offersEndsToday => 'Ends today';
+
+  @override
+  String get offersEndsTomorrow => 'Ends tomorrow';
+
+  @override
+  String offersDaysLeft(int count) {
+    return '$count days left';
+  }
+
+  @override
+  String get offersNewBadge => 'New';
+
+  @override
+  String offersDistanceMeters(int meters) {
+    return '$meters m away';
+  }
+
+  @override
+  String offersDistanceKm(String km) {
+    return '$km km away';
+  }
+
+  @override
+  String get offersLocationUnavailable =>
+      'Couldn\'t access your location — check your location permissions and try again';
+
+  @override
+  String get offersSeeDetails => 'See details';
+
+  @override
+  String get offersHideDetails => 'Hide details';
+
+  @override
+  String get offersStartsLabel => 'Starts';
+
+  @override
+  String get offersEndsLabel => 'Ends';
+
+  @override
+  String get offersCategoryButtonRestaurant => 'Restaurant';
+
+  @override
+  String get offersCategoryButtonCafe => 'Cafe';
+
+  @override
+  String get offersCategoryButtonBar => 'Bar';
+
+  @override
+  String get offersCategoryButtonFastFood => 'Fast food';
+
+  @override
+  String get offersCategoryButtonBakery => 'Bakery';
+
+  @override
+  String get offersCategoryButtonGamingHub => 'Gaming hub';
 }

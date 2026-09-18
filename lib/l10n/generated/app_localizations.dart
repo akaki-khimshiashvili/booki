@@ -302,6 +302,12 @@ abstract class AppLocalizations {
   /// **'Log in'**
   String get logIn;
 
+  /// No description provided for @sessionExpiredMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session has expired. Please log in again.'**
+  String get sessionExpiredMessage;
+
   /// No description provided for @signUp.
   ///
   /// In en, this message translates to:
@@ -1657,6 +1663,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Replay welcome tour'**
   String get replayOnboarding;
+
+  /// No description provided for @offersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers'**
+  String get offersTitle;
+
+  /// No description provided for @offersSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search restaurants...'**
+  String get offersSearchHint;
+
+  /// No description provided for @offersEmptyResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No offers match your search'**
+  String get offersEmptyResults;
+
+  /// No description provided for @offersLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load offers: {error}'**
+  String offersLoadError(String error);
+
+  /// No description provided for @offersFilterNearMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Near me'**
+  String get offersFilterNearMe;
+
+  /// No description provided for @offersFilterEndingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Ending soon'**
+  String get offersFilterEndingSoon;
+
+  /// No description provided for @offersFilterNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get offersFilterNew;
+
+  /// No description provided for @offersFilterTopRated.
+  ///
+  /// In en, this message translates to:
+  /// **'Top rated'**
+  String get offersFilterTopRated;
+
+  /// No description provided for @offersEndsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends today'**
+  String get offersEndsToday;
+
+  /// No description provided for @offersEndsTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends tomorrow'**
+  String get offersEndsTomorrow;
+
+  /// No description provided for @offersDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} days left'**
+  String offersDaysLeft(int count);
+
+  /// No description provided for @offersNewBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get offersNewBadge;
+
+  /// No description provided for @offersDistanceMeters.
+  ///
+  /// In en, this message translates to:
+  /// **'{meters} m away'**
+  String offersDistanceMeters(int meters);
+
+  /// No description provided for @offersDistanceKm.
+  ///
+  /// In en, this message translates to:
+  /// **'{km} km away'**
+  String offersDistanceKm(String km);
+
+  /// No description provided for @offersLocationUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t access your location — check your location permissions and try again'**
+  String get offersLocationUnavailable;
+
+  /// No description provided for @offersSeeDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'See details'**
+  String get offersSeeDetails;
+
+  /// No description provided for @offersHideDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide details'**
+  String get offersHideDetails;
+
+  /// No description provided for @offersStartsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts'**
+  String get offersStartsLabel;
+
+  /// No description provided for @offersEndsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends'**
+  String get offersEndsLabel;
+
+  /// No description provided for @offersCategoryButtonRestaurant.
+  ///
+  /// In en, this message translates to:
+  /// **'Restaurant'**
+  String get offersCategoryButtonRestaurant;
+
+  /// No description provided for @offersCategoryButtonCafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Cafe'**
+  String get offersCategoryButtonCafe;
+
+  /// No description provided for @offersCategoryButtonBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Bar'**
+  String get offersCategoryButtonBar;
+
+  /// No description provided for @offersCategoryButtonFastFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast food'**
+  String get offersCategoryButtonFastFood;
+
+  /// No description provided for @offersCategoryButtonBakery.
+  ///
+  /// In en, this message translates to:
+  /// **'Bakery'**
+  String get offersCategoryButtonBakery;
+
+  /// No description provided for @offersCategoryButtonGamingHub.
+  ///
+  /// In en, this message translates to:
+  /// **'Gaming hub'**
+  String get offersCategoryButtonGamingHub;
 }
 
 class _AppLocalizationsDelegate

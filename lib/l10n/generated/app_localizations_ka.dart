@@ -119,6 +119,10 @@ class AppLocalizationsKa extends AppLocalizations {
   String get logIn => 'შესვლა';
 
   @override
+  String get sessionExpiredMessage =>
+      'თქვენი სესია ამოიწურა, სცადეთ ხელახლა შესვლა';
+
+  @override
   String get signUp => 'რეგისტრაცია';
 
   @override
@@ -896,4 +900,89 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get replayOnboarding => 'მისალმების ტურის თავიდან ნახვა';
+
+  @override
+  String get offersTitle => 'შეთავაზებები';
+
+  @override
+  String get offersSearchHint => 'მოძებნეთ რესტორნები...';
+
+  @override
+  String get offersEmptyResults =>
+      'თქვენს ძიებას ვერცერთი შეთავაზება ვერ ერგება';
+
+  @override
+  String offersLoadError(String error) {
+    return 'შეთავაზებების ჩატვირთვა ვერ მოხერხდა: $error';
+  }
+
+  @override
+  String get offersFilterNearMe => 'ჩემთან ახლოს';
+
+  @override
+  String get offersFilterEndingSoon => 'მალე სრულდება';
+
+  @override
+  String get offersFilterNew => 'ახალი';
+
+  @override
+  String get offersFilterTopRated => 'საუკეთესო შეფასების';
+
+  @override
+  String get offersEndsToday => 'სრულდება დღეს';
+
+  @override
+  String get offersEndsTomorrow => 'სრულდება ხვალ';
+
+  @override
+  String offersDaysLeft(int count) {
+    return 'დარჩენილია $count დღე';
+  }
+
+  @override
+  String get offersNewBadge => 'ახალი';
+
+  @override
+  String offersDistanceMeters(int meters) {
+    return '$meters მ დაშორებით';
+  }
+
+  @override
+  String offersDistanceKm(String km) {
+    return '$km კმ დაშორებით';
+  }
+
+  @override
+  String get offersLocationUnavailable =>
+      'თქვენი ლოკაციის დადგენა ვერ მოხერხდა — შეამოწმეთ ლოკაციის ნებართვები და სცადეთ თავიდან';
+
+  @override
+  String get offersSeeDetails => 'დეტალების ნახვა';
+
+  @override
+  String get offersHideDetails => 'დეტალების დამალვა';
+
+  @override
+  String get offersStartsLabel => 'იწყება';
+
+  @override
+  String get offersEndsLabel => 'სრულდება';
+
+  @override
+  String get offersCategoryButtonRestaurant => 'რესტორანი';
+
+  @override
+  String get offersCategoryButtonCafe => 'კაფე';
+
+  @override
+  String get offersCategoryButtonBar => 'ბარი';
+
+  @override
+  String get offersCategoryButtonFastFood => 'სწრაფი კვება';
+
+  @override
+  String get offersCategoryButtonBakery => 'საცხობი';
+
+  @override
+  String get offersCategoryButtonGamingHub => 'გეიმინგ ჰაბი';
 }

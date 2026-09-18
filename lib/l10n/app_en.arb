@@ -39,6 +39,7 @@
   "email": "Email",
   "password": "Password",
   "logIn": "Log in",
+  "sessionExpiredMessage": "Your session has expired. Please log in again.",
   "signUp": "Sign up",
   "noAccount": "Don't have an account? Sign up",
   "haveAccount": "Already have an account? Log in",
@@ -426,5 +427,50 @@
   "onboardingSkip": "Skip",
   "onboardingNext": "Next",
   "onboardingGetStarted": "Get started",
-  "replayOnboarding": "Replay welcome tour"
+  "replayOnboarding": "Replay welcome tour",
+  "offersTitle": "Offers",
+  "offersSearchHint": "Search restaurants...",
+  "offersEmptyResults": "No offers match your search",
+  "offersLoadError": "Failed to load offers: {error}",
+  "@offersLoadError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "offersFilterNearMe": "Near me",
+  "offersFilterEndingSoon": "Ending soon",
+  "offersFilterNew": "New",
+  "offersFilterTopRated": "Top rated",
+  "offersEndsToday": "Ends today",
+  "offersEndsTomorrow": "Ends tomorrow",
+  "offersDaysLeft": "{count} days left",
+  "@offersDaysLeft": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "offersNewBadge": "New",
+  "offersDistanceMeters": "{meters} m away",
+  "@offersDistanceMeters": {
+    "placeholders": {
+      "meters": {"type": "int"}
+    }
+  },
+  "offersDistanceKm": "{km} km away",
+  "@offersDistanceKm": {
+    "placeholders": {
+      "km": {"type": "String"}
+    }
+  },
+  "offersLocationUnavailable": "Couldn't access your location — check your location permissions and try again",
+  "offersSeeDetails": "See details",
+  "offersHideDetails": "Hide details",
+  "offersStartsLabel": "Starts",
+  "offersEndsLabel": "Ends",
+  "offersCategoryButtonRestaurant": "Restaurant",
+  "offersCategoryButtonCafe": "Cafe",
+  "offersCategoryButtonBar": "Bar",
+  "offersCategoryButtonFastFood": "Fast food",
+  "offersCategoryButtonBakery": "Bakery",
+  "offersCategoryButtonGamingHub": "Gaming hub"
 }

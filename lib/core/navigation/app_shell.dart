@@ -1,16 +1,29 @@
 // lib/core/navigation/app_shell.dart
 import 'package:flutter/material.dart';
+import '../services/haptics_service.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../../features/venues/presentation/screens/category_home_screen.dart';
 import '../../features/favorites/presentation/screens/favorites_screen.dart';
+import '../../features/offers/presentation/screens/offers_screen.dart';
 import '../../features/booking/presentation/screens/bookings_overview_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
 
-/// Hosts the app's four main sections (Home, Favorites, Bookings, Settings)
-/// behind a single persistent bottom navigation bar, so switching tabs
-/// never rebuilds screen state and the nav bar stays put across the app.
-/// BookiAI isn't a tab — it's reached from Home's AI prompt tile, which
-/// pushes AiChatScreen the normal way since there's no AI tab to switch to.
+/// Hosts the app's five main sections (Home, Favorites, Offers, Bookings,
+/// Settings) behind a single persistent bottom navigation bar. BookiAI
+/// isn't a tab — it's reached from Home's AI prompt tile, which pushes
+/// AiChatScreen the normal way since there's no AI tab to switch to.
+///
+/// Tabs are pageable — a horizontal drag anywhere in the body flips
+/// between them exactly like tapping the bottom nav does, with the same
+/// sliding pill following along underneath either way (apple-design
+/// §2/§7: direct manipulation, and spatial consistency between the two
+/// ways of switching tabs — a swipe and a tap land on the same place).
+/// [PageView] on its own would dispose a tab's whole widget subtree once
+/// it scrolls far enough away, silently losing whatever state that screen
+/// held (scroll position, an in-progress form) — the exact regression the
+/// former [IndexedStack] was chosen to avoid. Each child is wrapped in
+/// [_KeepAlivePage] so every tab still stays alive for the lifetime of the
+/// shell, the same guarantee as before, just now also reachable by swipe.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -19,9 +32,41 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  late final PageController _pageController;
   int _index = 0;
 
-  void _goToTab(int index) => setState(() => _index = index);
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _goToTab(int index) {
+    if (index == _index) return;
+    setState(() => _index = index);
+    // Tapping a nav icon glides there rather than jump-cutting — the same
+    // spatial move a swipe makes, just triggered a different way
+    // (apple-design §7 — spatial consistency between the two paths).
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _onPageChanged(int index) {
+    if (index == _index) return;
+    setState(() => _index = index);
+    // Same haptic tick tapping a nav icon gives — landing on a new tab by
+    // swipe should feel identical, not like a lesser, silent path.
+    HapticsService.tap();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,16 +76,42 @@ class _AppShellState extends State<AppShell> {
       // tab adds AppBottomNav.reservedHeight(context) as bottom padding on
       // its scrollable/pinned content so nothing ends up trapped under it.
       extendBody: true,
-      body: IndexedStack(
-        index: _index,
+      body: PageView(
+        controller: _pageController,
+        onPageChanged: _onPageChanged,
         children: const [
-          CategoryHomeScreen(),
-          FavoritesScreen(),
-          BookingsOverviewScreen(),
-          SettingsScreen(),
+          _KeepAlivePage(child: CategoryHomeScreen()),
+          _KeepAlivePage(child: FavoritesScreen()),
+          _KeepAlivePage(child: OffersScreen()),
+          _KeepAlivePage(child: BookingsOverviewScreen()),
+          _KeepAlivePage(child: SettingsScreen()),
         ],
       ),
       bottomNavigationBar: AppBottomNav(currentIndex: _index, onTap: _goToTab),
     );
+  }
+}
+
+/// Keeps a [PageView] child's whole subtree alive once scrolled off-screen,
+/// instead of letting it dispose and rebuild from scratch on return —
+/// [PageView] otherwise only guarantees this for its immediate neighbors.
+class _KeepAlivePage extends StatefulWidget {
+  final Widget child;
+
+  const _KeepAlivePage({required this.child});
+
+  @override
+  State<_KeepAlivePage> createState() => _KeepAlivePageState();
+}
+
+class _KeepAlivePageState extends State<_KeepAlivePage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

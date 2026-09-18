@@ -55,6 +55,11 @@ class AppBottomNav extends StatelessWidget {
       label: 'Favorites',
     ),
     _NavDestination(
+      icon: Icons.local_offer_rounded,
+      outlinedIcon: Icons.local_offer_outlined,
+      label: 'Offers',
+    ),
+    _NavDestination(
       icon: Icons.event_seat_rounded,
       outlinedIcon: Icons.event_seat_outlined,
       label: 'Bookings',

@@ -115,8 +115,7 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate> {
       },
       loading: () =>
           const Scaffold(body: Center(child: CircularProgressIndicator())),
-      error: (err, _) =>
-          Scaffold(body: Center(child: Text('Something went wrong: $err'))),
+      error: (_, _) => const _SessionExpiredScreen(),
     );
   }
 }
@@ -138,8 +137,47 @@ class AuthGate extends ConsumerWidget {
       },
       loading: () =>
           const Scaffold(body: Center(child: CircularProgressIndicator())),
-      error: (err, _) =>
-          Scaffold(body: Center(child: Text('Something went wrong: $err'))),
+      error: (_, _) => const _SessionExpiredScreen(),
+    );
+  }
+}
+
+/// Shown when the auth state stream errors out — in practice this is
+/// almost always Supabase's background token-refresh failing with a
+/// retryable network error (e.g. no connectivity), which otherwise has no
+/// recovery path in the UI. Signing out locally clears the broken session
+/// so the auth stream settles back into a normal signed-out state.
+class _SessionExpiredScreen extends ConsumerWidget {
+  const _SessionExpiredScreen();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l10n.sessionExpiredMessage, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () async {
+                  try {
+                    await ref.read(authRepositoryProvider).signOut();
+                  } catch (_) {
+                    // Local session is already cleared synchronously by
+                    // signOut(); ignore failures reaching the server (e.g.
+                    // still offline) to revoke it remotely.
+                  }
+                },
+                child: Text(l10n.logIn),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

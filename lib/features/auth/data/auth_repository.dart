@@ -10,11 +10,26 @@ class AuthRepository {
 
   User? get currentUser => _client.auth.currentUser;
 
+  /// Maps a GoTrue [AuthException] to an [AppFailure] with a message safe to
+  /// show a user. [AuthRetryableFetchException] in particular carries the
+  /// raw underlying exception's `toString()` as its message (e.g. a
+  /// `ClientException`/`SocketException` when there's no network) — never
+  /// something to put in front of a user, so it gets a friendly message here
+  /// instead.
+  AppFailure _mapAuthException(AuthException e) {
+    if (e is AuthRetryableFetchException) {
+      return const AppFailure(
+        'No internet connection. Please check your connection and try again.',
+      );
+    }
+    return AppFailure(e.message, code: e.code);
+  }
+
   Future<void> signUp({required String email, required String password}) async {
     try {
       await _client.auth.signUp(email: email, password: password);
     } on AuthException catch (e) {
-      throw AppFailure(e.message, code: e.code);
+      throw _mapAuthException(e);
     }
   }
 
@@ -22,7 +37,7 @@ class AuthRepository {
     try {
       await _client.auth.signInWithPassword(email: email, password: password);
     } on AuthException catch (e) {
-      throw AppFailure(e.message, code: e.code);
+      throw _mapAuthException(e);
     }
   }
 
@@ -35,7 +50,7 @@ class AuthRepository {
     try {
       await _client.auth.signInWithOAuth(OAuthProvider.google);
     } on AuthException catch (e) {
-      throw AppFailure(e.message, code: e.code);
+      throw _mapAuthException(e);
     }
   }
 
@@ -45,7 +60,7 @@ class AuthRepository {
     try {
       await _client.auth.signInWithOAuth(OAuthProvider.facebook);
     } on AuthException catch (e) {
-      throw AppFailure(e.message, code: e.code);
+      throw _mapAuthException(e);
     }
   }
 
@@ -57,7 +72,7 @@ class AuthRepository {
     try {
       await _client.auth.resetPasswordForEmail(email);
     } on AuthException catch (e) {
-      throw AppFailure(e.message, code: e.code);
+      throw _mapAuthException(e);
     }
   }
 
@@ -72,7 +87,7 @@ class AuthRepository {
         token: code,
       );
     } on AuthException catch (e) {
-      throw AppFailure(e.message, code: e.code);
+      throw _mapAuthException(e);
     }
   }
 
@@ -82,7 +97,7 @@ class AuthRepository {
         UserAttributes(password: newPassword),
       );
     } on AuthException catch (e) {
-      throw AppFailure(e.message, code: e.code);
+      throw _mapAuthException(e);
     }
   }
 
