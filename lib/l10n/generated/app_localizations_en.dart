@@ -188,6 +188,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiHomeTip => 'Tap to start chatting';
 
   @override
+  String get aiChatLauncherPrompt =>
+      'Need help? Ask Booki AI whenever you\'re stuck.';
+
+  @override
   String get deleteChat => 'Delete chat';
 
   @override
