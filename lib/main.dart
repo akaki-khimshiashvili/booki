@@ -101,7 +101,9 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate> {
       data: (state) {
         if (state.session != null) return const AuthGate();
         if (onboardingSeen == null) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
         }
         if (!onboardingSeen) {
           return OnboardingScreen(
