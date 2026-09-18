@@ -224,6 +224,66 @@ A build signed with a free Personal Team usually expires after about seven
 days, after which it must be installed again. A paid Apple Developer account
 supports longer-lived distribution options.
 
+#### Installing on several friends' iPhones by cable
+
+Use the same Apple signing team and bundle identifier for every phone. Connect
+and install to **one iPhone at a time**. Each phone must be registered in the
+provisioning profile, so rebuild after connecting a phone that has not been
+used with this signing team before.
+
+Prepare the latest project once:
+
+```bash
+git checkout main
+git pull --ff-only origin main
+flutter pub get
+flutter doctor
+```
+
+Then repeat this block for each friend's iPhone:
+
+```bash
+# 1. Connect and unlock the iPhone, then accept "Trust This Computer".
+flutter devices
+
+# 2. If Flutter says the phone is not paired, find its device ID and pair it.
+xcrun devicectl list devices
+xcrun devicectl manage pair --device <DEVICE_ID> --timeout 60
+
+# 3. Confirm Flutter can now see it, then build, install, and launch Booki.
+flutter devices
+flutter run --release --no-resident -d <DEVICE_ID>
+```
+
+Before step 3, enable **Settings → Privacy & Security → Developer Mode** on
+that iPhone. The phone restarts when Developer Mode is enabled. If Xcode asks
+to register the device or repair provisioning, open `ios/Runner.xcworkspace`,
+select that iPhone as the run destination, keep **Automatically manage
+signing** enabled for the Runner target, and click **Register Device** or Run.
+
+If Flutter builds the app but cannot complete installation, use the direct
+installer with the same device ID:
+
+```bash
+flutter build ios --release
+xcrun devicectl device install app \
+  --device <DEVICE_ID> \
+  build/ios/iphoneos/Runner.app
+xcrun devicectl device process launch \
+  --device <DEVICE_ID> \
+  com.ditogogua.booki
+```
+
+On the first launch, the friend may need to open **Settings → General → VPN &
+Device Management**, select the developer account, and tap **Trust**. Once it
+has launched, the app stays on the phone after unplugging the cable.
+
+Apple's current free **Personal Team** limits are up to 3 registered devices,
+up to 3 installed development apps per device, and provisioning profiles that
+expire after 7 days. Rebuild and reinstall after expiration. If you need more
+phones or installs that do not need weekly renewal, enroll in the paid Apple
+Developer Program and distribute the build through TestFlight instead.
+
 If everything is set up correctly, the app will build and launch on your device or the Simulator.
 
 ---

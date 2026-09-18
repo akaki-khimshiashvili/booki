@@ -9,6 +9,7 @@ import '../widgets/chat_help_sheet.dart';
 import '../widgets/chat_history_drawer.dart';
 import '../widgets/chat_message_segments.dart';
 import '../widgets/chat_venue_card.dart';
+import '../widgets/chef_bot_avatar.dart';
 import '../widgets/suggested_seat_card.dart';
 import '../widgets/typing_indicator.dart';
 import '../../../../core/providers/locale_provider.dart';
@@ -37,6 +38,7 @@ class ChatMessage {
   // notifications. True (the default) for a genuinely new message: the
   // diner's own send, the AI's live reply, or the opening greeting.
   final bool animateIn;
+  final ChefBotState chefState;
 
   ChatMessage({
     required this.text,
@@ -45,6 +47,7 @@ class ChatMessage {
     this.suggestedSeat,
     bool? hadSuggestedSeat,
     this.animateIn = true,
+    this.chefState = ChefBotState.completed,
   }) : hadSuggestedSeat = hadSuggestedSeat ?? suggestedSeat != null;
 }
 
@@ -107,7 +110,13 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   void _ensureGreeting() {
     if (_greetingAdded) return;
     final l10n = AppLocalizations.of(context)!;
-    _messages.add(ChatMessage(text: l10n.aiGreeting, isUser: false));
+    _messages.add(
+      ChatMessage(
+        text: l10n.aiGreeting,
+        isUser: false,
+        chefState: ChefBotState.welcome,
+      ),
+    );
     _greetingAdded = true;
   }
 
@@ -215,7 +224,13 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     setState(() {
       _conversationId = null;
       _messages.clear();
-      _messages.add(ChatMessage(text: l10n.aiGreeting, isUser: false));
+      _messages.add(
+        ChatMessage(
+          text: l10n.aiGreeting,
+          isUser: false,
+          chefState: ChefBotState.welcome,
+        ),
+      );
     });
   }
 
@@ -373,7 +388,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
           if (_sending)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
-              child: TypingIndicator(),
+              child: ChefThinkingIndicator(),
             ),
           // AiChatScreen is always pushed as its own standalone route now
           // (BookiAI isn't a bottom-nav tab anymore) — there's no floating
@@ -418,8 +433,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                             decoration: InputDecoration(
                               hintText: l10n.aiInputHint,
                               hintStyle: TextStyle(
-                                color: colorScheme.onSurfaceVariant
-                                    .withValues(alpha: 0.8),
+                                color: colorScheme.onSurfaceVariant.withValues(
+                                  alpha: 0.8,
+                                ),
                               ),
                               filled: false,
                               border: InputBorder.none,
@@ -542,7 +558,7 @@ class _ChatBubbleContent extends StatelessWidget {
         ? const <ChatMessageSegment>[]
         : buildChatMessageSegments(message.text, message.venues);
 
-    return Column(
+    final messageContent = Column(
       crossAxisAlignment: isUser
           ? CrossAxisAlignment.end
           : CrossAxisAlignment.start,
@@ -643,6 +659,18 @@ class _ChatBubbleContent extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: BookingRequestPlaceholderCard(),
           ),
+      ],
+    );
+
+    if (isUser) return messageContent;
+
+    final avatarSize = screenWidth < 360 ? 40.0 : 48.0;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ChefBotAvatar(state: message.chefState, size: avatarSize),
+        const SizedBox(width: 8),
+        Flexible(child: messageContent),
       ],
     );
   }
