@@ -58,6 +58,16 @@ const VALID_CUISINES = [
   "vegan",
 ];
 
+// Cuisines whose venues also serve the dish-style cuisine asked for.
+const RELATED_CUISINES: Record<string, string[]> = {
+  pizza: ["italian"],
+  italian: ["pizza"],
+  asian: ["sushi", "fusion"],
+  sushi: ["asian"],
+  burgers: ["fast_food"],
+  fast_food: ["burgers"],
+};
+
 const VALID_OCCASIONS = [
   "romantic",
   "family",
@@ -584,6 +594,9 @@ interface VenueResult {
   coverImagePath: string | null;
   latitude: number | null;
   longitude: number | null;
+  // For the price check on the reply; stripped before the model sees it
+  // (every key starting with "_" is).
+  _menuPrices?: number[];
 }
 
 interface SearchVenuesResult {
@@ -595,6 +608,15 @@ interface SearchVenuesResult {
   allMatchesAlreadyShown?: boolean;
   // No unseen venue was a close match, so `venues` holds looser matches.
   weakerMatchesOnly?: boolean;
+  // Test-only ranking snapshot; never sent to the model or the app.
+  _debugDropped?: string[];
+  _debugRanking?: {
+    venueId: string;
+    semantic: number;
+    coverage: number;
+    finalScore: number;
+    shown: boolean;
+  }[];
 }
 
 type VerifiedFeedback = Map<
@@ -767,10 +789,114 @@ async function describeVenues(
       coverImagePath: coverMedia?.storage_path ?? null,
       latitude: coords?.latitude ?? null,
       longitude: coords?.longitude ?? null,
+      _menuPrices: dishes
+        .filter((dish) => dish.venue_id === v.id && dish.price != null)
+        .map((dish) => Number(dish.price)),
     };
   });
 
   return venuesOut;
+}
+
+// Last step of a search: a quick check that each shortlisted venue actually
+// fits what the diner asked for. Ranking scores can't tell a cocktail bar
+// from a seafood restaurant when both score about the same, and a third
+// pick padded in from further down the list was often unrelated to the
+// request. gpt-4o-mini reads each venue's short profile (not the menu) and
+// the request, and says which ones to keep. A venue whose menu has
+// everything asked for is always kept, at least one venue always remains,
+// and any failure keeps the list unchanged — this can only remove venues.
+// Titles the last relevance check removed — surfaced only in debug output.
+let lastRelevanceDrops: string[] = [];
+async function dropUnrelatedVenues(
+  request: string,
+  venues: VenueResult[],
+  openaiKey: string,
+  usageLog?: UsageEntry[],
+  alwaysKeep: Set<string> = new Set(),
+): Promise<VenueResult[]> {
+  lastRelevanceDrops = [];
+  if (venues.length < 2) return venues;
+  // Each venue's "Items the diner asked for…" line, split into items. An
+  // item that NO venue's menu lists by name (cocktails at bars, which menus
+  // don't itemize) says nothing about fit, so it's left out — otherwise
+  // "cocktails — NOT on the menu" at every bar got real bars dropped.
+  const itemLines = venues.map((v) =>
+    (v.summary.match(/checked against this menu: ([^]*)\.$/)?.[1] ?? "")
+      .split("; ").filter(Boolean)
+  );
+  const itemName = (line: string) => line.split(" — ")[0];
+  const listedSomewhere = new Set(
+    itemLines.flat().filter((line) => line.endsWith("— on the menu")).map(
+      itemName,
+    ),
+  );
+  const profiles = venues.map((v, i) => {
+    const [beforeMenu] = v.summary.split(" Menu: ");
+    const informative = itemLines[i].filter((line) =>
+      listedSomewhere.has(itemName(line))
+    );
+    return {
+      n: i + 1,
+      profile: beforeMenu.slice(0, 420),
+      ...(informative.length > 0
+        ? { requestedItems: informative.join("; ").slice(0, 300) }
+        : {}),
+    };
+  });
+  try {
+    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${openaiKey}`,
+      },
+      body: JSON.stringify({
+        model: "gpt-4o-mini",
+        response_format: { type: "json_object" },
+        temperature: 0,
+        messages: [
+          {
+            role: "system",
+            content:
+              'You check restaurant recommendations before a diner sees them. Given what the diner asked for and numbered venue profiles, decide which venues fit the request. Judge ONLY whether the place serves the kind of food, drink or experience asked for — IGNORE group size, table capacity, price level, vibe/atmosphere and location (those are handled elsewhere; a BBQ grill is right for "BBQ for a birthday of 8" even if its tables seat 4). Rules: (1) If requestedItems shows EVERY item the diner asked for is on the menu as a normal part of what the place serves, KEEP it (a Georgian grill with khinkali and beer, an Indian restaurant with tom yum on its menu) — but a one-off twist at an unrelated kind of place (a hummus bar\'s vegan khinkali, a fusion "khinkali carbonara") doesn\'t count as having it. (2) Otherwise drop a venue only when it clearly does not fit: it is the wrong kind of place for the request AND lacks what was asked for — e.g. a hummus bar for a burger craving, a seafood restaurant for a cocktail bar, a coffee café for sushi, an Asian fusion restaurant for a steakhouse, a placeholder-looking venue with no real description. (3) Keep venues whose kind clearly fits even if an item isn\'t listed by name or described in those exact words (any bar or rooftop/lounge bar for cocktails, a trattoria for pizza, a Georgian restaurant for khinkali, a grill or mtsvadi place for BBQ, an Italian steakhouse or a Josper grill for a steakhouse). When unsure, keep — dropping a fitting venue is worse than keeping a borderline one. Return JSON {"keep": [numbers]}.',
+          },
+          {
+            role: "user",
+            content: JSON.stringify({ request, venues: profiles }),
+          },
+        ],
+      }),
+    });
+    const data = await res.json();
+    recordUsage(usageLog, "relevance check", "gpt-4o-mini", data.usage);
+    const keep: unknown = JSON.parse(
+      data.choices?.[0]?.message?.content ?? "{}",
+    ).keep;
+    if (!Array.isArray(keep)) return venues;
+    const filtered = venues.filter((v, i) =>
+      keep.includes(i + 1) || alwaysKeep.has(v.id)
+    );
+    // Never return an empty list: if everything was dropped, the top-ranked
+    // venue stays (the reply then says honestly how well it fits).
+    const kept = filtered.length > 0 ? filtered : venues.slice(0, 1);
+    lastRelevanceDrops = venues.filter((v) => !kept.includes(v)).map((v) =>
+      v.title
+    );
+    if (kept.length < venues.length) {
+      console.log(
+        `relevance check dropped: ${
+          venues.filter((v) => !kept.includes(v)).map((v) => v.title).join(
+            ", ",
+          )
+        }`,
+      );
+    }
+    return kept;
+  } catch (err) {
+    console.error(`relevance check failed: ${String(err)}`);
+    return venues;
+  }
 }
 
 // The actual grounded search — semantic match against each venue's real
@@ -793,6 +919,7 @@ async function searchVenues(
     // random pick should read as one confident answer, not something the
     // model's own judgment might pad out.
     clientRequestedMaxResults: number | null;
+    usageLog?: UsageEntry[];
   },
 ): Promise<SearchVenuesResult> {
   const { adminClient, openaiKey, conversationId, interestCuisineNames } = ctx;
@@ -880,14 +1007,37 @@ async function searchVenues(
   ]);
 
   const candidateCount = isBroad ? 40 : 20;
-  const { data: matches } = await adminClient.rpc("search_venues_semantic", {
-    query_embedding: queryEmbedding,
-    p_cuisine: cuisine,
-    p_district_id: districtId,
-    match_count: candidateCount,
-  });
-
-  const candidates = rowsOrEmpty<SemanticVenueMatchRow>(matches);
+  // A dish-style cuisine is also served by its parent cuisine's venues
+  // (pizza at Italian places, burgers at fast-food spots) — tagged only
+  // "italian", Little Roma was invisible to a "pizza in Vake" search, which
+  // then showed a placeholder venue alone. Each related cuisine is searched
+  // and the results merged, keeping each venue's best similarity.
+  const cuisinesToSearch: (string | null)[] = cuisine
+    ? [cuisine, ...(RELATED_CUISINES[cuisine] ?? [])]
+    : [null];
+  const semanticResults = await Promise.all(
+    cuisinesToSearch.map((c) =>
+      adminClient.rpc("search_venues_semantic", {
+        query_embedding: queryEmbedding,
+        p_cuisine: c,
+        p_district_id: districtId,
+        match_count: candidateCount,
+      })
+    ),
+  );
+  const bestByVenue = new Map<string, SemanticVenueMatchRow>();
+  for (const { data } of semanticResults) {
+    for (const row of rowsOrEmpty<SemanticVenueMatchRow>(data)) {
+      const prev = bestByVenue.get(row.venue_id);
+      if (!prev || row.similarity > prev.similarity) {
+        bestByVenue.set(row.venue_id, { ...row });
+      }
+    }
+  }
+  const candidates = [...bestByVenue.values()];
+  const semanticById = new Map<string, number>(
+    candidates.map((c) => [c.venue_id, c.similarity]),
+  );
 
   // Real-menu dish match, matching on individual significant WORDS from
   // each keyword rather than the whole phrase verbatim — a diner (or the
@@ -946,17 +1096,29 @@ async function searchVenues(
     }
     return score / wantedItems.length;
   };
+  //
+  // Having the dishes is a BONUS on top of how well the venue fits the
+  // request as a whole, not a replacement for it: flattening every venue
+  // with the dish to the same top score made a hummus bar with one vegan
+  // burger tie with a burger restaurant. A venue that only turned up via
+  // its menu (not among the semantic matches at all) starts just below the
+  // weakest real match, and isn't pulled in when a cuisine was asked for.
+  const DISH_BONUS = 0.35;
+  const semanticFloor = candidates.length > 0
+    ? Math.min(...candidates.map((c) => c.similarity)) - 0.05
+    : 0.3;
   if (wantedItems.length > 0) {
     for (const c of candidates) {
-      const coverage = itemCoverage(c.venue_id);
-      if (coverage > 0) {
-        c.similarity = Math.max(c.similarity, 0.8 + 0.15 * coverage);
-      }
+      c.similarity += DISH_BONUS * itemCoverage(c.venue_id);
     }
 
     const alreadyIn = new Set(candidates.map((c) => c.venue_id));
+    // With a cuisine set, a venue outside it is only pulled in if its menu
+    // has EVERYTHING asked for ("mtsvadi and tkemali" asked as Georgian
+    // still finds the grill/BBQ places that have both); the relevance
+    // check then weeds out one-off menu items at unrelated kinds of place.
     const newIds = [...itemMatchesByVenue.keys()].filter((id) =>
-      !alreadyIn.has(id)
+      !alreadyIn.has(id) && (!cuisine || itemCoverage(id) === 1)
     );
     if (newIds.length > 0) {
       let eligible = adminClient
@@ -969,7 +1131,7 @@ async function searchVenues(
       for (const v of rowsOrEmpty<VenueIdRow>(eligibleRows)) {
         candidates.push({
           venue_id: v.id,
-          similarity: 0.78 + 0.15 * itemCoverage(v.id),
+          similarity: semanticFloor + DISH_BONUS * itemCoverage(v.id),
         });
       }
     }
@@ -1039,7 +1201,11 @@ async function searchVenues(
   // than the best one found, just to hit a round number. Wider margin for
   // a broad/catalog-style question, which is explicitly asking for the
   // fuller picture rather than a tight, focused pick.
-  const qualityMargin = isBroad ? 0.25 : 0.1;
+  // Wider than it would need to be on its own: the relevance check after
+  // this removes unrelated picks, and a strict margin was cutting real
+  // matches (Little Roma and Piano for "pizza in Vake") whenever one venue
+  // scored unusually high.
+  const qualityMargin = isBroad ? 0.3 : 0.2;
   const topScore = finalRanked[0]?.finalScore ?? 0;
   const qualityFiltered = finalRanked.filter(
     (r, i) => i === 0 || r.finalScore >= topScore - qualityMargin,
@@ -1069,9 +1235,14 @@ async function searchVenues(
   );
   const weakerMatchesOnly = notShownBefore.length === 0 &&
     looserNotShown.length > 0;
+  // A pool of up to three times the wanted count goes to the relevance
+  // check, so when it removes unrelated picks the next genuine matches (not
+  // fillers) take their place — for "cocktail bar" the real bars can rank
+  // below several wine places.
+  const poolSize = Math.min(finalCount * 3, 10);
   const matchedVenueIds = (notShownBefore.length > 0
-    ? notShownBefore.slice(0, finalCount)
-    : looserNotShown.slice(0, Math.min(finalCount, LOOSER_MAX)))
+    ? notShownBefore.slice(0, poolSize)
+    : looserNotShown.slice(0, Math.min(poolSize, LOOSER_MAX)))
     .map((r) => r.venueId);
   if (matchedVenueIds.length === 0) {
     return {
@@ -1107,12 +1278,40 @@ async function searchVenues(
       };
     })
     : described;
+  // Venues whose menu has every item asked for can't be removed — if they
+  // were also genuine search matches. One that only turned up because a
+  // dish name matched (a hummus bar's "Vegan Khinkali") is left to the
+  // relevance check like any other.
+  const hasEverything = new Set(
+    venuesOut.filter((v) =>
+      semanticById.has(v.id) &&
+      wantedItems.length > 0 &&
+      wantedItems.every((item) =>
+        itemMatchesByVenue.get(v.id)?.get(item.keyword)?.exact
+      )
+    ).map((v) => v.id),
+  );
+  const relevantVenues = (await dropUnrelatedVenues(
+    args.query,
+    venuesOut,
+    openaiKey,
+    ctx.usageLog,
+    hasEverything,
+  )).slice(0, finalCount);
 
   return {
-    venues: venuesOut,
+    venues: relevantVenues,
     seatingPreferenceRequested,
     seatingPreferenceUnmet,
     weakerMatchesOnly,
+    _debugDropped: lastRelevanceDrops,
+    _debugRanking: finalRanked.slice(0, 10).map((r) => ({
+      venueId: r.venueId,
+      semantic: Math.round((semanticById.get(r.venueId) ?? -1) * 1000) / 1000,
+      coverage: Math.round(itemCoverage(r.venueId) * 100) / 100,
+      finalScore: Math.round(r.finalScore * 1000) / 1000,
+      shown: relevantVenues.some((v) => v.id === r.venueId),
+    })),
   };
 }
 
@@ -1477,7 +1676,7 @@ const TOOLS = [
             type: "string",
             enum: VALID_CUISINES,
             description:
-              "Only set if a cuisine CATEGORY is clearly asked for or strongly implied. Leave unset if the dishes named span more than one cuisine category (dishKeywords carries that signal instead).",
+              "Only set if a cuisine CATEGORY is clearly asked for or strongly implied. Leave unset if the dishes named span more than one cuisine category (dishKeywords carries that signal instead). When the cuisine is itself a dish (pizza, sushi, burgers), ALSO put that dish in dishKeywords, so places of other cuisines that serve it are found too.",
           },
           district: {
             type: "string",
@@ -1752,6 +1951,70 @@ function fixArithmetic(text: string): string {
       return `${expression}${equals}${corrected}`;
     },
   );
+}
+
+// Removes a sentence from a venue's paragraph when it quotes a price that
+// venue's own menu doesn't back up. The model occasionally carries a price
+// over from another venue in the same reply ("khinkali 2.5 GEL each" at a
+// pub whose menu has no khinkali) or states a bare total that's wrong. A
+// quoted price is backed if it's on this venue's menu, a number the diner
+// gave (their budget), a written-out sum's result, or a total/remainder
+// reachable from this paragraph's own menu prices. A paragraph is never
+// emptied.
+const PRICE_MENTION = /(\d+(?:\.\d+)?)\s*(?:GEL|ლარ|₾)/g;
+const roundCents = (n: number) => Math.round(n * 100) / 100;
+function reachableTotals(
+  prices: number[],
+  dinerNumbers: number[],
+): Set<number> {
+  let sums = new Set<number>([0]);
+  for (const price of [...new Set(prices)].slice(0, 8)) {
+    const next = new Set<number>();
+    for (const sum of sums) {
+      for (let k = 0; k <= 30; k++) next.add(roundCents(sum + price * k));
+    }
+    sums = next;
+    if (sums.size > 200000) break;
+  }
+  const out = new Set<number>(sums);
+  for (const n of dinerNumbers) {
+    for (const sum of sums) if (n - sum >= 0) out.add(roundCents(n - sum));
+  }
+  return out;
+}
+function removeUnbackedPrices(
+  paragraph: string,
+  menuPrices: number[],
+  dinerNumbers: number[],
+): string {
+  const menu = new Set(menuPrices.map(roundCents));
+  const menuMentioned = [...paragraph.matchAll(/\d+(?:\.\d+)?/g)]
+    .map((m) => Number(m[0]))
+    .filter((n) => menu.has(roundCents(n)));
+  const sumResults = [...paragraph.matchAll(/=\s*\**\s*(\d+(?:\.\d+)?)/g)]
+    .map((m) => Number(m[1]));
+  let totals: Set<number> | null = null;
+  const backed = (n: number) => {
+    if (
+      menu.has(roundCents(n)) || dinerNumbers.includes(n) ||
+      sumResults.includes(n)
+    ) return true;
+    totals ??= reachableTotals([...menuMentioned, ...sumResults], dinerNumbers);
+    return totals.has(roundCents(n));
+  };
+  const parts = paragraph.split(/(?<=[.!?])(\s+)/);
+  for (let i = 0; i < parts.length; i += 2) {
+    const prices = [...parts[i].matchAll(PRICE_MENTION)].map((m) =>
+      Number(m[1])
+    );
+    if (prices.some((n) => !backed(n))) {
+      console.log(`price check removed: ${parts[i].trim()}`);
+      parts[i] = "";
+    }
+  }
+  const text = parts.join("").replace(/[ \t]{2,}/g, " ")
+    .replace(/\s{3,}/g, "\n\n").trim();
+  return text || paragraph.trim();
 }
 
 // Armenian and Cyrillic letters/punctuation — never legitimate in a
@@ -2117,6 +2380,7 @@ Rules for booking:
       conversationId: activeConversationId,
       interestCuisineNames,
       clientRequestedMaxResults,
+      usageLog,
     };
 
     const round1Messages = [
@@ -2138,7 +2402,12 @@ Rules for booking:
     );
     const round1Message = round1.choices?.[0]?.message ?? {};
     const toolCalls = round1Message.tool_calls ?? [];
-    const toolCallLog: { name: string; args: Record<string, unknown> }[] = [];
+    const toolCallLog: {
+      name: string;
+      args: Record<string, unknown>;
+      ranking?: unknown;
+      dropped?: string[];
+    }[] = [];
     mark("round1");
 
     let assistantReply: string;
@@ -2268,8 +2537,15 @@ Rules for booking:
         toolResultMessages.push({
           role: "tool",
           tool_call_id: call.id,
-          content: JSON.stringify(result),
+          content: JSON.stringify(
+            result,
+            (key, value) => key.startsWith("_") ? undefined : value,
+          ),
         });
+        if ("_debugRanking" in result && result._debugRanking) {
+          toolCallLog[toolCallLog.length - 1].ranking = result._debugRanking;
+          toolCallLog[toolCallLog.length - 1].dropped = result._debugDropped;
+        }
       }
 
       mark("tools");
@@ -2387,6 +2663,29 @@ Rules for booking:
     }
 
     assistantReply = fixArithmetic(collapseRepeatedReply(assistantReply));
+    const shownVenues = searchResult?.venues ?? [];
+    if (shownVenues.length > 0) {
+      const dinerNumbers = [...dinerText.matchAll(/\d+(?:\.\d+)?/g)].map((m) =>
+        Number(m[0])
+      );
+      const paragraphs = assistantReply.split(VENUE_SPLIT_MARKER);
+      // Only when paragraphs pair up with venues (the exact multi-venue
+      // format, or a single venue's plain reply).
+      if (
+        paragraphs.length >= shownVenues.length &&
+        (paragraphs.length > 1 || shownVenues.length === 1)
+      ) {
+        assistantReply = paragraphs.map((paragraph, i) =>
+          i < shownVenues.length
+            ? removeUnbackedPrices(
+              paragraph,
+              shownVenues[i]._menuPrices ?? [],
+              dinerNumbers,
+            )
+            : paragraph.trim()
+        ).join(`\n\n${VENUE_SPLIT_MARKER}\n\n`);
+      }
+    }
 
     // Covers both paths (round-2 venue replies and round-1 direct replies).
     // The Armenian full stop swap is a last resort in case the repair kept
