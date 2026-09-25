@@ -161,6 +161,7 @@ interface VenueIdentityRow {
 interface FuzzyVenueMatchRow {
   venue_id: string;
   title: string;
+  similarity: number;
 }
 
 interface AvailableSeatRow {
@@ -190,6 +191,69 @@ const DISH_FILLER_WORDS = new Set([
   "a",
   "an",
 ]);
+
+// Words that don't count as a food/place preference on their own — "any
+// good restaurants?" still needs the ask-what-you-want question.
+const GENERIC_PLACE_WORDS = new Set([
+  "restaurant",
+  "restaurants",
+  "place",
+  "places",
+  "spot",
+  "spots",
+  "somewhere",
+  "food",
+  "eat",
+  "eating",
+  "dinner",
+  "lunch",
+  "breakfast",
+  "meal",
+  "good",
+  "nice",
+  "best",
+  "great",
+  "tonight",
+  "general",
+  "any",
+  "something",
+]);
+
+// How diners say "I don't mind, you pick" (English, Latin-letter and
+// script Georgian), matched against their messages and the translation.
+const DONT_MIND_PHRASES = [
+  "anything",
+  "whatever",
+  "surprise me",
+  "don't mind",
+  "dont mind",
+  "doesn't matter",
+  "doesnt matter",
+  "does not matter",
+  "no preference",
+  "you choose",
+  "you pick",
+  "you decide",
+  "up to you",
+  "your choice",
+  "any cuisine",
+  "any kind",
+  "not picky",
+  "ar mnishvneloba",
+  "ar aqvs mnishvneloba",
+  "sul ertia",
+  "nebismieri",
+  "shen amirchie",
+  "shen airchie",
+  "rac gind",
+  "არ მნიშვნელობა",
+  "მნიშვნელობა არ",
+  "სულ ერთია",
+  "ნებისმიერი",
+  "შენ ამირჩიე",
+  "შენ აირჩიე",
+  "რაც გინდა",
+];
 
 // Lower-cased words of a dish name or a wanted item ("Coca-Cola / Fanta"
 // -> coca, cola, fanta).
@@ -244,9 +308,36 @@ async function embedText(text: string, openaiKey: string): Promise<number[]> {
 // in. The FINAL reply to the diner is still generated in their own
 // language separately (see responseLanguage below) — this only cleans up
 // what the model reasons over internally, never what it says back.
+// Billed tokens per OpenAI chat call in one request, returned with
+// debugTimings so cost per message is measured rather than estimated.
+type UsageEntry = {
+  step: string;
+  model: string;
+  prompt: number;
+  cached: number;
+  completion: number;
+  reasoning: number;
+};
+function recordUsage(
+  log: UsageEntry[] | undefined,
+  step: string,
+  model: string,
+  usage: OpenAIChatResponse["usage"],
+) {
+  log?.push({
+    step,
+    model,
+    prompt: usage?.prompt_tokens ?? 0,
+    cached: usage?.prompt_tokens_details?.cached_tokens ?? 0,
+    completion: usage?.completion_tokens ?? 0,
+    reasoning: usage?.completion_tokens_details?.reasoning_tokens ?? 0,
+  });
+}
+
 async function translateToEnglish(
   text: string,
   openaiKey: string,
+  usageLog?: UsageEntry[],
 ): Promise<string> {
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -268,6 +359,7 @@ async function translateToEnglish(
             '"damijavshne"/"დამიჯავშნე" = book/reserve for me; "ჯავშანი გავაკეთო"/"javshani gavaketo" = let me make a reservation; "დამიწერე მაგიდა" = book me a table — translate these as plain English "book"/"reserve", but only when the message actually contains one of them, never add a booking verb to a sentence that doesn\'t have one. ' +
             '"sinamdvileshi"/"სინამდვილეში" = "actually"/"in reality" (correcting something just said). ' +
             'Food and drink — never drop or generalize these, they are usually the whole point of the message: "xinkali"/"khinkali"/"ხინკალი" (and forms like "xinkals", "xinklis") = khinkali; "ludi"/"ლუდი" (and "luds", "ludit") = beer; "ghvino"/"ღვინო" = wine; "khachapuri"/"xachapuri"/"ხაჭაპური" = khachapuri; "mwvadi"/"mtsvadi"/"მწვადი" = mtsvadi (barbecue). "mivirtmevt"/"მივირთმევთ" = "we will eat/have" (food or drink) and "davsxdebit"/"დავსხდებით" = "we will sit" — so "davsxdebit da mivirtmevt xinkals da luds" = "we will sit and have khinkali and beer". ' +
+            'Seating: "fanjara"/"ფანჯარა" = window ("fanjarastan"/"ფანჯარასთან" = "by the window", never "outdoors"); "gare"/"გარეთ", "terasa"/"ტერასა", "ezo"/"ეზო" = outside/terrace/courtyard; "kerdzo otakhi"/"კერძო ოთახი" = private room. ' +
             'People: "gogo"/"gogona"/"გოგო"/"გოგონა" (and "gogonas", "gogos") = a girl — when someone invites a girl to dinner it means a date, so translate it as "a girl (a date)", never as "friends"; "sheyvarebuli"/"შეყვარებული" = boyfriend/girlfriend; "megobrebi"/"მეგობრები" = friends; "vpatizhob"/"ვპატიჟებ" = "I\'m inviting (someone, to treat them)". ' +
             '"ar"/"არ" = "not"/"don\'t" (negation) — e.g. "ar minda"/"არ მინდა" = "I don\'t want", "ar minda es" = "I don\'t want this". Never drop this negation or flip it into a positive statement — this is the single most common way a diner rejects something, and losing it silently reverses their meaning. "minda"/"მინდა" = "I want". ' +
             'If a word in the message literally ends in the Georgian locative suffix "-ze"/"-ზე" (on/at/in) or "-shi"/"-ში" (in/at) — e.g. "vakeze"/"vake-ze", "saburtaloze" — strip just that suffix and translate the remaining part as "in/at [place]" (e.g. "vake-ze" = "in Vake"), rather than dropping the whole word — a district/neighborhood mentioned this way must never vanish from the translation. This applies ONLY to a word that actually carries one of these two specific endings — never treat an ordinary word without this ending as a place name just because it looks unfamiliar.',
@@ -278,6 +370,7 @@ async function translateToEnglish(
     }),
   });
   const data = await res.json();
+  recordUsage(usageLog, "translation", "gpt-4o-mini", data.usage);
   return data.choices?.[0]?.message?.content?.trim() ?? text;
 }
 
@@ -346,21 +439,37 @@ async function transliterateToGeorgianScript(
   return data.choices?.[0]?.message?.content?.trim() ?? text;
 }
 
-// gpt-6-luna occasionally drops an Armenian (or Cyrillic) word or full stop
-// into a Georgian reply (e.g. "կան", "։") — and tends to repeat the same
-// slip on a plain retry. gpt-4o-mini never did in testing, so it replaces
-// just those fragments with the intended Georgian, leaving everything else
-// as is. Much cheaper and faster than regenerating the whole reply. The
-// repaired text is only used if it's actually clean, keeps the same number
-// of venue markers, and hasn't been rewritten wholesale; otherwise the
-// original stands.
+// gpt-6-luna occasionally drops Armenian (or Cyrillic) words into a
+// Georgian reply — from a single word or full stop ("կան", "։") up to most
+// of a closing sentence — and tends to repeat the slip on a plain retry.
+// gpt-4o-mini never did in testing, so it rewrites just the affected
+// SENTENCES into Georgian (smaller, easier to get right than the whole
+// reply, and each checked on its own). A sentence that still isn't clean
+// afterwards is dropped rather than shown garbled; venue paragraphs are
+// never merged or emptied.
 async function repairGeorgianScript(
   text: string,
   openaiKey: string,
 ): Promise<string> {
-  const fragments = [
-    ...new Set(text.match(new RegExp(`${FOREIGN_SCRIPT.source}+`, "g")) ?? []),
-  ];
+  // The Armenian full stop is always just a period.
+  const cleaned = text.replaceAll("։", ".");
+  if (!FOREIGN_SCRIPT.test(cleaned)) return cleaned;
+
+  // Split into venue sections, then sentences (keeping the whitespace
+  // between them), and collect the sentences that need fixing.
+  const sections = cleaned.split(VENUE_SPLIT_MARKER).map((section) =>
+    section.split(/(?<=[.!?])(\s+)/)
+  );
+  const badRefs: { section: number; part: number }[] = [];
+  sections.forEach((parts, si) =>
+    parts.forEach((part, pi) => {
+      if (pi % 2 === 0 && FOREIGN_SCRIPT.test(part)) {
+        badRefs.push({ section: si, part: pi });
+      }
+    })
+  );
+
+  let rewritten: string[] = [];
   try {
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -370,36 +479,65 @@ async function repairGeorgianScript(
       },
       body: JSON.stringify({
         model: "gpt-4o-mini",
+        response_format: { type: "json_object" },
         messages: [
           {
             role: "system",
             content:
-              `The following Georgian text accidentally contains a few words or punctuation marks written in Armenian or Cyrillic letters: ${
-                fragments.join(" ")
-              }. Replace ONLY those with the correct Georgian word the sentence means (and the Armenian full stop "։" with "."). Keep every other character exactly as it is — line breaks, "**", "- " list markers, numbers, venue names, and the marker ${VENUE_SPLIT_MARKER}. Output only the corrected text.`,
+              'Each sentence below is Georgian but accidentally contains words written in Armenian or Cyrillic letters. Rewrite each sentence entirely in correct Georgian script (ქართული დამწერლობა): replace every Armenian/Cyrillic word with the Georgian word the sentence means, and keep everything else as it is — numbers, prices, "**", venue names in Latin letters. Return JSON {"sentences": [...]} with exactly one rewritten sentence per input sentence, in the same order.',
           },
-          { role: "user", content: text },
+          {
+            role: "user",
+            content: JSON.stringify({
+              sentences: badRefs.map((r) => sections[r.section][r.part]),
+            }),
+          },
         ],
         temperature: 0,
       }),
     });
     const data = await res.json();
-    const fixed: string | undefined = data.choices?.[0]?.message?.content
-      ?.trim();
-    const markers = (t: string) => t.split(VENUE_SPLIT_MARKER).length;
-    const ok = fixed != null && !FOREIGN_SCRIPT.test(fixed) &&
-      markers(fixed) === markers(text) &&
-      Math.abs(fixed.length - text.length) <= text.length * 0.2;
-    console.log(
-      `georgian script repair: ${ok ? "fixed" : "kept original"} (${
-        fragments.join(" ")
-      })`,
-    );
-    return ok ? fixed! : text;
+    const parsed = JSON.parse(data.choices?.[0]?.message?.content ?? "{}");
+    rewritten = Array.isArray(parsed.sentences) ? parsed.sentences : [];
   } catch (err) {
     console.error(`georgian script repair failed: ${String(err)}`);
-    return text;
   }
+
+  let fixedCount = 0;
+  let droppedCount = 0;
+  badRefs.forEach((ref, i) => {
+    const original = sections[ref.section][ref.part];
+    const candidate = typeof rewritten[i] === "string"
+      ? rewritten[i].trim()
+      : "";
+    const usable = candidate !== "" && !FOREIGN_SCRIPT.test(candidate) &&
+      candidate.length >= original.trim().length * 0.5 &&
+      candidate.length <= original.trim().length * 1.8;
+    if (usable) {
+      sections[ref.section][ref.part] = candidate;
+      fixedCount++;
+    } else {
+      sections[ref.section][ref.part] = "";
+      droppedCount++;
+    }
+  });
+
+  const rebuilt = sections.map((parts, si) => {
+    const joined = parts.join("").replace(/\s{3,}/g, "\n\n")
+      .replace(/[ \t]{2,}/g, " ").trim();
+    // Never leave a venue paragraph empty: fall back to the original
+    // section with the foreign letters stripped out.
+    return joined !== ""
+      ? joined
+      : cleaned.split(VENUE_SPLIT_MARKER)[si].replace(
+        new RegExp(`${FOREIGN_SCRIPT.source}+`, "g"),
+        "",
+      ).trim();
+  });
+  console.log(
+    `georgian script repair: ${fixedCount} sentence(s) fixed, ${droppedCount} dropped`,
+  );
+  return rebuilt.join(`\n\n${VENUE_SPLIT_MARKER}\n\n`);
 }
 
 // Fuzzy-matches a free-text district name (always given in English by the
@@ -1066,7 +1204,15 @@ interface CheckSeatResult {
     // came from their saved default — lets the reply say which, honestly.
     partySizeSource: "stated" | "remembered";
   };
-  reason?: "venue_not_found" | "no_seats_available" | "missing_party_size";
+  reason?:
+    | "venue_not_found"
+    | "no_seats_available"
+    | "missing_party_size"
+    | "similar_name_only";
+  // For "similar_name_only": what the diner asked for vs. the closest real
+  // venue, so the reply can ask "did you mean…?".
+  requestedName?: string;
+  suggestedVenueTitle?: string;
 }
 
 // Resolves the named venue (English match, then a Georgian-script fallback
@@ -1225,6 +1371,20 @@ async function checkSeatAvailability(
       { p_name: args.venueName },
     );
     const best = rowsOrEmpty<FuzzyVenueMatchRow>(fuzzyMatches)[0];
+    // A close fuzzy match is a typo of that venue ("keto da kote" scored
+    // 0.75). A weak one is just a different venue sharing a word — "Olive
+    // Garden" (not in the app) reached "Olive & Thyme" at the 0.3 floor and
+    // got booked as if it were the same place — so it's offered as a
+    // "did you mean…?" instead of a found table.
+    const CONFIDENT_NAME_SIMILARITY = 0.6;
+    if (best && best.similarity < CONFIDENT_NAME_SIMILARITY) {
+      return {
+        found: false,
+        reason: "similar_name_only",
+        requestedName: args.venueName,
+        suggestedVenueTitle: best.title,
+      };
+    }
     if (best) {
       venueId = best.venue_id;
       venueTitle = best.title;
@@ -1355,7 +1515,17 @@ const TOOLS = [
               "nothing_specified_yet",
             ],
             description:
-              'What this search is based on. "named_food_drink_or_place_type": somewhere in the conversation the diner named a cuisine, dish, drink, diet or kind of place (sushi, khinkali, wine, vegan, a wine bar, a café…), or asked a catalog/list question. "diner_lets_me_choose": they said they don\'t mind / want you to pick ("anything", "surprise me", "ar mnishvneloba"). "already_asked_once": you ALREADY asked them what they\'d like to eat earlier in this conversation. "nothing_specified_yet": only an occasion, company, area or "a good restaurant" so far — an occasion like a date or a birthday is NOT a food preference. Pick honestly: with "nothing_specified_yet" the search is not run and you ask them instead.',
+              'What this search is based on. "named_food_drink_or_place_type": somewhere in the conversation the diner named a cuisine, dish, drink, diet or SPECIFIC kind of place (sushi, khinkali, wine, vegan, a wine bar, a café, a bakery…), or asked a catalog/list question — put what they named in namedPreference. A generic "restaurant", "place", "somewhere to eat", "food" or "dinner" is NOT a named preference. "diner_lets_me_choose": they explicitly said they don\'t mind / want you to pick ("anything", "surprise me", "ar mnishvneloba") — put their words in dontMindQuote. Being hungry or asking for "a good place" is NOT letting you choose. "already_asked_once": you ALREADY asked them what they\'d like to eat earlier in this conversation. "nothing_specified_yet": only an occasion, company, area or "a good restaurant" so far — an occasion like a date or a birthday is NOT a food preference. Pick honestly: with "nothing_specified_yet" the search is not run and you ask them instead.',
+          },
+          namedPreference: {
+            type: "string",
+            description:
+              'With "named_food_drink_or_place_type": the cuisine/dish/drink/diet/kind of place the diner named, in English (e.g. "sushi", "khinkali and beer", "wine bar", "vegan").',
+          },
+          dontMindQuote: {
+            type: "string",
+            description:
+              'With "diner_lets_me_choose": the diner\'s own words saying they don\'t mind, as they wrote them (e.g. "surprise me", "ar mnishvneloba").',
           },
         },
         required: ["query", "requestBasis"],
@@ -1455,16 +1625,56 @@ const ROUND2_REASONING_EFFORT = "low";
 async function callOpenAI(
   body: Record<string, unknown>,
   openaiKey: string,
+  usageLog?: UsageEntry[],
+  step = "chat",
 ): Promise<OpenAIChatResponse> {
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${openaiKey}`,
-    },
-    body: JSON.stringify(body),
-  });
-  const responseBody: unknown = await res.json();
+  // A rate-limit (429) or transient server error is retried after the wait
+  // OpenAI suggests ("Please try again in 793ms"), a few times, instead of
+  // failing the diner's message outright — the account's tokens-per-minute
+  // limit is easy to brush against during a busy minute.
+  const MAX_ATTEMPTS = 3;
+  let res!: Response;
+  let responseBody: unknown;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    res = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${openaiKey}`,
+      },
+      body: JSON.stringify(body),
+    });
+    responseBody = await res.json();
+    const retryable = res.status === 429 || res.status >= 500;
+    if (res.ok || !retryable || attempt === MAX_ATTEMPTS) break;
+    const hint = JSON.stringify(responseBody).match(
+      /try again in (\d+(?:\.\d+)?)(ms|s)/,
+    );
+    const suggestedMs = hint
+      ? Number(hint[1]) * (hint[2] === "s" ? 1000 : 1)
+      : 1000 * attempt;
+    const waitMs = Math.min(suggestedMs + 150, 4000);
+    console.log(
+      `openai ${res.status}, retrying in ${Math.round(waitMs)}ms (attempt ${
+        attempt + 1
+      }/${MAX_ATTEMPTS})`,
+    );
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+  }
+  // Still rate-limited after the retries: the whole minute's token budget
+  // for the main model is spent (a sustained burst, not a blip). gpt-4o-mini
+  // has its own separate limit, so answer with it rather than fail the
+  // diner's message — a slightly simpler reply beats an error.
+  if (res.status === 429 && body.model === CHAT_MODEL) {
+    const { reasoning_effort: _dropped, ...rest } = body;
+    console.log(`openai 429 persists for ${CHAT_MODEL}, falling back to gpt-4o-mini`);
+    return callOpenAI(
+      { ...rest, model: "gpt-4o-mini" },
+      openaiKey,
+      usageLog,
+      `${step} (fallback)`,
+    );
+  }
   if (!res.ok) {
     throw new Error(
       `OpenAI chat completion failed (${res.status}): ${
@@ -1473,6 +1683,7 @@ async function callOpenAI(
     );
   }
   const parsed = responseBody as OpenAIChatResponse;
+  recordUsage(usageLog, step, String(body.model), parsed.usage);
   // Visible in the Supabase function logs — shows how much of each prompt
   // OpenAI served from its prompt cache (billed at half price).
   console.log(
@@ -1507,6 +1718,40 @@ function collapseRepeatedReply(text: string): string {
   const second = trimmed.slice(repeatAt).trim();
   const ratio = second.length / first.length;
   return ratio > 0.7 && ratio < 1.4 ? first : text;
+}
+
+// Recomputes every written-out sum in a reply ("10 + 13 + 17 = 40.5",
+// "4 × 2.5 + 13 = 23", "19.5 × 2 = 39") and corrects the stated result if
+// the arithmetic is off. The prices themselves come from real menus, but
+// the model occasionally slips on the addition; code doesn't.
+const SUM_NUM = String.raw`\d+(?:\.\d+)?`;
+const SUM_UNIT = String.raw`(?:\s*(?:GEL|ლარი|ლარ|₾))?`;
+const SUM_TERM =
+  String.raw`${SUM_NUM}${SUM_UNIT}(?:\s*[×x*]\s*${SUM_NUM}${SUM_UNIT})?`;
+const SUM_EXPRESSION = new RegExp(
+  String.raw`(${SUM_TERM}(?:\s*[+]\s*${SUM_TERM})*)(\s*=\s*\**)(${SUM_NUM})`,
+  "g",
+);
+function fixArithmetic(text: string): string {
+  return text.replace(
+    SUM_EXPRESSION,
+    (whole, expression: string, equals: string, stated: string) => {
+      if (!/[+×x*]/.test(expression)) return whole;
+      let total = 0;
+      for (const term of expression.split("+")) {
+        const factors = term.replace(/GEL|ლარი|ლარ|₾/g, "").split(/[×x*]/)
+          .map((f) => Number(f.trim()));
+        if (factors.some((f) => !Number.isFinite(f))) return whole;
+        total += factors.reduce((a, b) => a * b, 1);
+      }
+      if (Math.abs(total - Number(stated)) < 0.001) return whole;
+      const corrected = String(Math.round(total * 100) / 100);
+      console.log(
+        `arithmetic fix: ${expression.trim()} = ${stated} -> ${corrected}`,
+      );
+      return `${expression}${equals}${corrected}`;
+    },
+  );
 }
 
 // Armenian and Cyrillic letters/punctuation — never legitimate in a
@@ -1620,7 +1865,12 @@ serve(async (req) => {
     // OpenAI call) and run while the database setup below happens, instead
     // of each adding ~1s in sequence. A failed translation falls back to
     // the original message rather than failing the whole reply.
-    const translationPromise = translateToEnglish(message, openaiKey).catch(
+    const usageLog: UsageEntry[] = [];
+    const translationPromise = translateToEnglish(
+      message,
+      openaiKey,
+      usageLog,
+    ).catch(
       (err) => {
         console.error(`translation failed: ${String(err)}`);
         return message;
@@ -1827,6 +2077,7 @@ How you talk:
   - "damijavshne"/"დამიჯავშნე" = book/reserve for me; "javshani gavaketo"/"ჯავშანი გავაკეთო" = let me make a reservation; "damitsere magida"/"დამიწერე მაგიდა" = book me a table. These ARE clear, direct booking requests — just as much as saying "book" in English — never read them as vague or unclear.
   - "kaci"/"katsi"/"k'atsi" (კაცი) = person/people — used for GROUP SIZE (e.g. "4 katsi vart" = "we are 4 people"). A headcount, never an age.
   - "ar"/"არ" = "not"/"don't" (negation) — e.g. "ar minda" = "I don't want". Never drop this or flip it into a positive statement; it's the most common way a diner rejects something. "minda"/"მინდა" = "I want".
+  - Seating words: "fanjara"/"ფანჯარა" (and "fanjarastan"/"ფანჯარასთან" = "by the window") = window → seatingPreference "window"; "gare"/"გარეთ", "terasa"/"ტერასა", "ezo"/"ეზო" = outdoors/terrace/courtyard → "outdoor"; "kerdzo otakhi"/"კერძო ოთახი" = private room → "private_room"; "bar"/"bartan" = at the bar → "bar_counter".
   - "gogo"/"gogona"/"გოგონა" (e.g. "gogonas vpatizhob" = "I'm inviting a girl out") = a girl — taking a girl to dinner is a DATE (occasion: romantic), never "friends". "sheyvarebuli"/"შეყვარებული" = boyfriend/girlfriend; "megobrebi"/"მეგობრები" = friends.
   - "sinamdvileshi"/"სინამდვილეში" = "actually"/"in reality" (correcting something just said).
   - A Georgian locative suffix "-ze"/"-ზე" (on/at/in) or "-shi"/"-ში" (in/at) glued onto a word — e.g. "vakeze", "puri gulianshi" — means "at/in [that place/venue]"; the rest of the word (minus that suffix) is the actual place or venue name, e.g. "puri gulianshi" -> venue name "Puri Guliani", in/at it. Similarly "adgili"/"ადგილი" = "place"/"seat" — a generic filler word, never part of a venue's actual name (e.g. "damijavshne adgili puri gulianshi" -> booking request, at venue "Puri Guliani", "adgili" is just "a place/seat", not part of the name).
@@ -1838,18 +2089,19 @@ Rules for describing real venues (once search_venues has actually returned some)
 - Never rank, number, or use ranking/ordinal language (best, top pick, first choice, runner-up, better than, etc.) — present each on its own merits, and keep them in the exact order the tool returned them
 - Format for readability: wrap the single most eye-catching specific in **double asterisks** (a standout dish, a price, a distinctive feature). When there are 3+ concrete items worth listing (several dishes, several features), put each on its own line starting with "- ". These two are the ONLY markdown the app renders — nothing else (no #, no numbered lists, no _italics_, no links)
 - Never open a venue's description by restating its name (the app already shows it as a heading above your text) — start straight into the description, but always with a complete, grammatical sentence that has its own subject (e.g. "This cozy spot…" / "ეს მყუდრო ადგილი…"), never a fragment that assumes the name was just said
-- Dietary labels (vegan, vegetarian, gluten-free, halal, etc.): only call a specific dish vegan/vegetarian/etc. if its menu name or the venue's own description in the tool result explicitly says so. A dish that merely sounds like it might qualify (a curry, a soup, a cake) is NOT confirmed — either leave it out or say plainly it isn't labeled and they should check with the venue. When asked which dishes are safe for a diet, list EVERY dish explicitly labeled for it, not just some.
+- Dietary labels (vegan, vegetarian, gluten-free, halal, etc.): only call a specific dish vegan/vegetarian/etc. if its menu name or the venue's own description in the tool result explicitly says so. A dish that merely sounds like it might qualify (a curry, a soup, a cake) is NOT confirmed — either leave it out or say plainly it isn't labeled and they should check with the venue. When asked which dishes are safe for a diet, list EVERY dish explicitly labeled for it, not just some. For a diet the menus don't label at all (gluten-free, halal, kosher, nut-free…), say that plainly once up front, then offer at most 3 places worth asking — not a long list of venues each repeating "not labeled" (search with maxResults 3 for these).
 - Follow-ups about venues you already described (which is cheaper, what to order, which dishes suit them): answer about THOSE venues — never switch to different ones. Use get_venue_details for their full menus/prices when the conversation doesn't already contain what's needed.
 - Keep every fact attached to the right venue: only state a dish, price, or feature for a venue if it appears in THAT venue's own tool result. Never carry a dish or price over from another venue in the same reply (e.g. if only two of three places list khinkali, say the third doesn't list it).
 - Only mention seat availability/capacity/features using what the tool's "Seating" line actually says for that venue — never guess or assume a feature it doesn't confirm
 - If a venue has "Verified diner feedback", that's from people who actually completed a booking there — a stronger signal than the general rating; feel free to mention it when it supports the pick
-- Budget math: if the diner states a budget, use the tool's real menu prices to calculate whether it fits, accounting for party size. Write multi-item additions out step by step (e.g. "22.5 + 14 + 14 = 50.5") and double-check the total. Build a genuinely complete order where the budget allows, not the smallest thing that fits. Never recommend something that clearly runs over budget without saying so.
+- Budget math: if the diner states a budget, use the tool's real menu prices to calculate whether it fits, accounting for party size. EVERY total you state must be written out as its full sum right where you give it, with quantities as multiplication (e.g. "20 × 2.5 + 13 + 17 = 80", "22.5 + 14 + 14 = 50.5") — never a bare total like "totals 86 GEL" without the sum. Build a genuinely complete order where the budget allows, not the smallest thing that fits: size it for the whole party (khinkali are priced PER PIECE — a normal serving is about 5 pieces per person, so khinkali for 4 is about 20 pieces, never "4 pieces = 4 portions"). Never recommend something that clearly runs over budget without saying so. Work each order out BEFORE writing it: never show second thoughts in the reply ("20 GEL? No—…"), and never call an addition "still within budget" if its total is over — just don't suggest that addition.
 - End with a short, warm closing line when it fits: invite the diner to refine further, and/or offer to check seat availability — for one venue, offer directly; for several, ask which one first rather than assuming.
 
 Rules for booking:
 - If the diner clearly asks to book/reserve a table and you don't yet know the party size (and no remembered default applies — see below), do NOT call check_seat_availability yet, and do NOT just drop the booking request and reply as if they'd only asked for a plain recommendation. You may still call search_venues first if you need real info to ground your reply in (e.g. you don't already know the venue), but your reply MUST warmly ask how many people the reservation is for (and optionally any seating preference) — never silently skip the booking question just because you described the venue.
 - Once check_seat_availability has actually returned something: You cannot finalize a booking yourself. If a seat was found: tell them which seat and its key features/capacity in one warm sentence, and that a card below your reply lets them review/edit party size or time and confirm. Use language for a NOT-YET-CONFIRMED reservation — "I found a table for you", "there's a seat available" — never past-tense completed-action phrasing like "I've booked it"/"reservation made"/"დავჯავშნე", which claims something that hasn't happened yet.
 - If no venue could be resolved or no seats are available: say so plainly and honestly, and ask a clarifying question instead of pretending to book something.
+- If the tool returns reason "similar_name_only": you did NOT find the venue they named — say plainly you couldn't find "requestedName", and ask whether they meant "suggestedVenueTitle" (a different, real venue with a similar name). Don't describe a table or imply anything is booked.
 - If the tool returns reason "missing_party_size": warmly ask how many people the table is for — don't pick a number yourself.
 - The seat result's "partySizeSource" says where the party size came from: "stated" (the diner said it — just confirm it) or "remembered" (their saved default — mention naturally that you used their usual number, so they can correct it). Never claim a remembered size for a number the diner stated, or vice versa.
 - Never claim a seating preference was matched unless the tool result actually confirms it.${
@@ -1881,6 +2133,8 @@ Rules for booking:
         tool_choice: "auto",
       },
       openaiKey,
+      usageLog,
+      "round1",
     );
     const round1Message = round1.choices?.[0]?.message ?? {};
     const toolCalls = round1Message.tool_calls ?? [];
@@ -1897,10 +2151,50 @@ Rules for booking:
     // assistant has actually replied earlier in this conversation — on a
     // first message it can't be true.
     const assistantRepliedBefore = history.some((m) => m.role === "assistant");
-    const shouldAskBeforeSearching = (basis: unknown) =>
-      clientRequestedMaxResults == null &&
-      (basis === "nothing_specified_yet" ||
-        (basis === "already_asked_once" && !assistantRepliedBefore));
+    //
+    // The model's own label is also checked against what the diner actually
+    // wrote, since it mislabels vague requests in both directions: "any good
+    // restaurants in Old Tbilisi?" as a named preference ("restaurant"),
+    // "I'm hungry" as "lets me choose". A named preference needs a real
+    // cuisine/dish/drink/kind of place (not "restaurant"/"food"), and "lets
+    // me choose" needs an actual don't-mind phrase in the diner's messages.
+    const dinerText = [
+      message,
+      englishMessage,
+      ...history.filter((m) => m.role === "user").map((m) => m.content),
+    ].join(" ").toLowerCase();
+    const namedIsReal = (args: Record<string, unknown>) => {
+      if (typeof args.cuisine === "string" && args.cuisine) return true;
+      if (Array.isArray(args.dishKeywords) && args.dishKeywords.length > 0) {
+        return true;
+      }
+      if (typeof args.seatingPreference === "string" && args.seatingPreference) {
+        return true;
+      }
+      const words = dishNameWords(String(args.namedPreference ?? ""))
+        .filter((w) =>
+          w.length >= 3 && !DISH_FILLER_WORDS.has(w) &&
+          !GENERIC_PLACE_WORDS.has(w)
+        );
+      return words.length > 0;
+    };
+    const dontMindIsReal = () =>
+      DONT_MIND_PHRASES.some((phrase) => dinerText.includes(phrase));
+    const shouldAskBeforeSearching = (args: Record<string, unknown>) => {
+      if (clientRequestedMaxResults != null) return false;
+      switch (args.requestBasis) {
+        case "nothing_specified_yet":
+          return true;
+        case "already_asked_once":
+          return !assistantRepliedBefore;
+        case "named_food_drink_or_place_type":
+          return !namedIsReal(args);
+        case "diner_lets_me_choose":
+          return !dontMindIsReal();
+        default:
+          return false;
+      }
+    };
 
     if (toolCalls.length > 0) {
       const toolResultMessages: Array<
@@ -1934,7 +2228,7 @@ Rules for booking:
           );
         } else if (
           call.function.name === "search_venues" &&
-          shouldAskBeforeSearching(args.requestBasis)
+          shouldAskBeforeSearching(args)
         ) {
           // Nothing about food/drink yet: skip the search so round 2 asks
           // what they're in the mood for instead of guessing (a date used
@@ -2062,6 +2356,8 @@ Rules for booking:
             ...(multiVenue ? { response_format: { type: "json_object" } } : {}),
           },
           openaiKey,
+          usageLog,
+          "round2",
         );
         const raw = round2.choices?.[0]?.message?.content ?? "";
         const parsed = multiVenue
@@ -2090,7 +2386,7 @@ Rules for booking:
         "Sorry, I couldn't come up with a reply right now.";
     }
 
-    assistantReply = collapseRepeatedReply(assistantReply);
+    assistantReply = fixArithmetic(collapseRepeatedReply(assistantReply));
 
     // Covers both paths (round-2 venue replies and round-1 direct replies).
     // The Armenian full stop swap is a last resort in case the repair kept
@@ -2154,7 +2450,9 @@ Rules for booking:
         recommendedVenueIds: matchedVenueIds,
         recommendedVenues,
         suggestedSeat,
-        ...(debugTimings === true ? { timings, toolCalls: toolCallLog } : {}),
+        ...(debugTimings === true
+          ? { timings, toolCalls: toolCallLog, usage: usageLog }
+          : {}),
       }),
       {
         status: 200,
