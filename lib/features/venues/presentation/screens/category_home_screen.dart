@@ -49,9 +49,8 @@ const categories = <CategoryDefinition>[
 /// tiles for BookiAI, category browsing, and a couple more venues alongside
 /// it. "Your bookings" stays a full-width section below the grid.
 class CategoryHomeScreen extends ConsumerWidget {
-  /// Called when the BookiAI tile is tapped. When the screen is hosted
-  /// inside [AppShell] this switches to the BookiAi tab; falls back to
-  /// pushing [AiChatScreen] when no callback is supplied.
+  /// Called when the BookiAI tile is tapped. Hosts may override navigation;
+  /// otherwise the tile pushes [AiChatScreen] as a standalone route.
   final VoidCallback? onOpenAiChat;
 
   const CategoryHomeScreen({super.key, this.onOpenAiChat});

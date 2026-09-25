@@ -189,6 +189,10 @@ class AppLocalizationsKa extends AppLocalizations {
   String get aiHomeTip => 'დააჭირე საუბრის დასაწყებად';
 
   @override
+  String get aiChatLauncherPrompt =>
+      'დახმარება გჭირდება? თუ გაიჭედე, ჰკითხე Booki AI-ს.';
+
+  @override
   String get deleteChat => 'საუბრის წაშლა';
 
   @override

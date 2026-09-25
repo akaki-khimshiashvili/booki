@@ -434,6 +434,12 @@ abstract class AppLocalizations {
   /// **'Tap to start chatting'**
   String get aiHomeTip;
 
+  /// No description provided for @aiChatLauncherPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Need help? Ask Booki AI whenever you\'re stuck.'**
+  String get aiChatLauncherPrompt;
+
   /// No description provided for @deleteChat.
   ///
   /// In en, this message translates to:

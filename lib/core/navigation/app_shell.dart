@@ -2,16 +2,19 @@
 import 'package:flutter/material.dart';
 import '../services/haptics_service.dart';
 import '../widgets/app_bottom_nav.dart';
+import '../widgets/chat_launcher_button.dart';
+import '../../features/ai_chat/presentation/screens/ai_chat_screen.dart';
 import '../../features/venues/presentation/screens/category_home_screen.dart';
 import '../../features/favorites/presentation/screens/favorites_screen.dart';
 import '../../features/offers/presentation/screens/offers_screen.dart';
 import '../../features/booking/presentation/screens/bookings_overview_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 /// Hosts the app's five main sections (Home, Favorites, Offers, Bookings,
 /// Settings) behind a single persistent bottom navigation bar. BookiAI
-/// isn't a tab — it's reached from Home's AI prompt tile, which pushes
-/// AiChatScreen the normal way since there's no AI tab to switch to.
+/// isn't a tab — both Home's AI prompt tile and the persistent floating
+/// launcher push AiChatScreen as a standalone route.
 ///
 /// Tabs are pageable — a horizontal drag anywhere in the body flips
 /// between them exactly like tapping the bottom nav does, with the same
@@ -68,6 +71,13 @@ class _AppShellState extends State<AppShell> {
     HapticsService.tap();
   }
 
+  void _openAiChat() {
+    HapticsService.tap();
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const AiChatScreen()));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -87,6 +97,11 @@ class _AppShellState extends State<AppShell> {
           _KeepAlivePage(child: SettingsScreen()),
         ],
       ),
+      floatingActionButton: ChatLauncherButton(
+        onPressed: _openAiChat,
+        promptText: AppLocalizations.of(context)!.aiChatLauncherPrompt,
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: AppBottomNav(currentIndex: _index, onTap: _goToTab),
     );
   }

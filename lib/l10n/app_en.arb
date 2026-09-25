@@ -61,6 +61,7 @@
   "aiInputHint": "Message Booki AI",
   "aiHomeInputPlaceholder": "Ask Booki AI anything...",
   "aiHomeTip": "Tap to start chatting",
+  "aiChatLauncherPrompt": "Need help? Ask Booki AI whenever you're stuck.",
   "deleteChat": "Delete chat",
   "deleteChatConfirmTitle": "Delete this chat?",
   "deleteChatConfirmMessage": "This will permanently delete this conversation. This cannot be undone.",

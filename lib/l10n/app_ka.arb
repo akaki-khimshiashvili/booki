@@ -56,6 +56,7 @@
   "aiInputHint": "მისწერეთ Booki AI-ს",
   "aiHomeInputPlaceholder": "მისწერე Booki AI-ს ნებისმიერი კითხვა...",
   "aiHomeTip": "დააჭირე საუბრის დასაწყებად",
+  "aiChatLauncherPrompt": "დახმარება გჭირდება? თუ გაიჭედე, ჰკითხე Booki AI-ს.",
   "deleteChat": "საუბრის წაშლა",
   "deleteChatConfirmTitle": "წავშალო ეს ჩათი?",
   "deleteChatConfirmMessage": "ეს სამუდამოდ წაშლის ჩათი. მოქმედების გაუქმება შეუძლებელია.",
