@@ -177,6 +177,42 @@ function rowsOrEmpty<T>(rows: T[] | null | undefined): T[] {
   return rows ?? [];
 }
 
+const DISH_FILLER_WORDS = new Set([
+  "and",
+  "the",
+  "with",
+  "for",
+  "some",
+  "any",
+  "one",
+  "two",
+  "of",
+  "a",
+  "an",
+]);
+
+// Lower-cased words of a dish name or a wanted item ("Coca-Cola / Fanta"
+// -> coca, cola, fanta).
+function dishNameWords(text: string): string[] {
+  return text.toLowerCase().split(/[\s\-\/(),]+/)
+    .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ""))
+    .filter(Boolean);
+}
+
+// Whether a wanted word and a menu word are the same word. Whole words, not
+// substrings — "cheese" must not count as "cheesecake", nor "pepper" as
+// "pepperoni" — but with room for spelling/ending differences between the
+// model's English and a menu's transliteration ("adjarian" vs "adjaruli",
+// "khinkalis" vs "khinkali"): same first 5 letters, lengths within 2.
+function dishWordMatches(wanted: string, menuWord: string): boolean {
+  if (wanted === menuWord) return true;
+  if (wanted.length >= 5 && menuWord.length >= 5) {
+    return wanted.slice(0, 5) === menuWord.slice(0, 5) &&
+      Math.abs(wanted.length - menuWord.length) <= 2;
+  }
+  return menuWord.startsWith(wanted) && menuWord.length - wanted.length <= 2;
+}
+
 async function embedText(text: string, openaiKey: string): Promise<number[]> {
   const res = await fetch("https://api.openai.com/v1/embeddings", {
     method: "POST",
@@ -231,6 +267,8 @@ async function translateToEnglish(
             '"kaci"/"katsi"/"k\'atsi" (კაცი) = person/people — used for GROUP SIZE, e.g. "4 kacistvis"/"4 katsi vart" = "for 4 people"/"we are 4 people". This is a headcount, never an age — don\'t translate it as "N years old". ' +
             '"damijavshne"/"დამიჯავშნე" = book/reserve for me; "ჯავშანი გავაკეთო"/"javshani gavaketo" = let me make a reservation; "დამიწერე მაგიდა" = book me a table — translate these as plain English "book"/"reserve", but only when the message actually contains one of them, never add a booking verb to a sentence that doesn\'t have one. ' +
             '"sinamdvileshi"/"სინამდვილეში" = "actually"/"in reality" (correcting something just said). ' +
+            'Food and drink — never drop or generalize these, they are usually the whole point of the message: "xinkali"/"khinkali"/"ხინკალი" (and forms like "xinkals", "xinklis") = khinkali; "ludi"/"ლუდი" (and "luds", "ludit") = beer; "ghvino"/"ღვინო" = wine; "khachapuri"/"xachapuri"/"ხაჭაპური" = khachapuri; "mwvadi"/"mtsvadi"/"მწვადი" = mtsvadi (barbecue). "mivirtmevt"/"მივირთმევთ" = "we will eat/have" (food or drink) and "davsxdebit"/"დავსხდებით" = "we will sit" — so "davsxdebit da mivirtmevt xinkals da luds" = "we will sit and have khinkali and beer". ' +
+            'People: "gogo"/"gogona"/"გოგო"/"გოგონა" (and "gogonas", "gogos") = a girl — when someone invites a girl to dinner it means a date, so translate it as "a girl (a date)", never as "friends"; "sheyvarebuli"/"შეყვარებული" = boyfriend/girlfriend; "megobrebi"/"მეგობრები" = friends; "vpatizhob"/"ვპატიჟებ" = "I\'m inviting (someone, to treat them)". ' +
             '"ar"/"არ" = "not"/"don\'t" (negation) — e.g. "ar minda"/"არ მინდა" = "I don\'t want", "ar minda es" = "I don\'t want this". Never drop this negation or flip it into a positive statement — this is the single most common way a diner rejects something, and losing it silently reverses their meaning. "minda"/"მინდა" = "I want". ' +
             'If a word in the message literally ends in the Georgian locative suffix "-ze"/"-ზე" (on/at/in) or "-shi"/"-ში" (in/at) — e.g. "vakeze"/"vake-ze", "saburtaloze" — strip just that suffix and translate the remaining part as "in/at [place]" (e.g. "vake-ze" = "in Vake"), rather than dropping the whole word — a district/neighborhood mentioned this way must never vanish from the translation. This applies ONLY to a word that actually carries one of these two specific endings — never treat an ordinary word without this ending as a place name just because it looks unfamiliar.',
         },
@@ -308,6 +346,62 @@ async function transliterateToGeorgianScript(
   return data.choices?.[0]?.message?.content?.trim() ?? text;
 }
 
+// gpt-6-luna occasionally drops an Armenian (or Cyrillic) word or full stop
+// into a Georgian reply (e.g. "կան", "։") — and tends to repeat the same
+// slip on a plain retry. gpt-4o-mini never did in testing, so it replaces
+// just those fragments with the intended Georgian, leaving everything else
+// as is. Much cheaper and faster than regenerating the whole reply. The
+// repaired text is only used if it's actually clean, keeps the same number
+// of venue markers, and hasn't been rewritten wholesale; otherwise the
+// original stands.
+async function repairGeorgianScript(
+  text: string,
+  openaiKey: string,
+): Promise<string> {
+  const fragments = [
+    ...new Set(text.match(new RegExp(`${FOREIGN_SCRIPT.source}+`, "g")) ?? []),
+  ];
+  try {
+    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${openaiKey}`,
+      },
+      body: JSON.stringify({
+        model: "gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content:
+              `The following Georgian text accidentally contains a few words or punctuation marks written in Armenian or Cyrillic letters: ${
+                fragments.join(" ")
+              }. Replace ONLY those with the correct Georgian word the sentence means (and the Armenian full stop "։" with "."). Keep every other character exactly as it is — line breaks, "**", "- " list markers, numbers, venue names, and the marker ${VENUE_SPLIT_MARKER}. Output only the corrected text.`,
+          },
+          { role: "user", content: text },
+        ],
+        temperature: 0,
+      }),
+    });
+    const data = await res.json();
+    const fixed: string | undefined = data.choices?.[0]?.message?.content
+      ?.trim();
+    const markers = (t: string) => t.split(VENUE_SPLIT_MARKER).length;
+    const ok = fixed != null && !FOREIGN_SCRIPT.test(fixed) &&
+      markers(fixed) === markers(text) &&
+      Math.abs(fixed.length - text.length) <= text.length * 0.2;
+    console.log(
+      `georgian script repair: ${ok ? "fixed" : "kept original"} (${
+        fragments.join(" ")
+      })`,
+    );
+    return ok ? fixed! : text;
+  } catch (err) {
+    console.error(`georgian script repair failed: ${String(err)}`);
+    return text;
+  }
+}
+
 // Fuzzy-matches a free-text district name (always given in English by the
 // model, since that's what the search_venues tool parameter asks for)
 // against the app's district list and returns its id for
@@ -358,6 +452,187 @@ interface SearchVenuesResult {
   venues: VenueResult[];
   seatingPreferenceRequested: string | null;
   seatingPreferenceUnmet: boolean;
+  // Every venue matching this search was already shown earlier in the
+  // conversation — `venues` is empty rather than repeating them.
+  allMatchesAlreadyShown?: boolean;
+  // No unseen venue was a close match, so `venues` holds looser matches.
+  weakerMatchesOnly?: boolean;
+}
+
+type VerifiedFeedback = Map<
+  string,
+  { ratingSum: number; ratingCount: number; aiSum: number; aiCount: number }
+>;
+
+// Hidden post-booking feedback per venue — only exists because someone
+// actually completed a booking there, so it's a stronger signal than the
+// public rating. Used both to re-rank search results and to describe them.
+async function loadVerifiedFeedback(
+  venueIds: string[],
+  adminClient: AdminClient,
+): Promise<VerifiedFeedback> {
+  const { data: hiddenFeedback } = await adminClient
+    .from("ratings")
+    .select("venue_id, rating, ai_suggestion_rating")
+    .in("venue_id", venueIds)
+    .eq("is_hidden", true);
+  const feedbackByVenue: VerifiedFeedback = new Map();
+  for (const row of rowsOrEmpty<HiddenFeedbackRow>(hiddenFeedback)) {
+    const entry = feedbackByVenue.get(row.venue_id) ??
+      { ratingSum: 0, ratingCount: 0, aiSum: 0, aiCount: 0 };
+    entry.ratingSum += row.rating;
+    entry.ratingCount += 1;
+    if (row.ai_suggestion_rating != null) {
+      entry.aiSum += row.ai_suggestion_rating;
+      entry.aiCount += 1;
+    }
+    feedbackByVenue.set(row.venue_id, entry);
+  }
+  return feedbackByVenue;
+}
+
+// Every venue already recommended (shown as a card) earlier in this
+// conversation.
+async function loadShownVenueIds(
+  conversationId: string,
+  adminClient: AdminClient,
+): Promise<Set<string>> {
+  const { data: shownMsgs } = await adminClient
+    .from("chat_messages")
+    .select("recommended_venue_ids")
+    .eq("conversation_id", conversationId)
+    .eq("role", "assistant");
+  const ids = new Set<string>();
+  for (const message of rowsOrEmpty<RecommendedVenueMessageRow>(shownMsgs)) {
+    for (const id of message.recommended_venue_ids ?? []) ids.add(id);
+  }
+  return ids;
+}
+
+// Builds the grounded per-venue summary (story, atmosphere, seating,
+// verified feedback, full menu with prices) the model is allowed to talk
+// about — shared by search_venues and get_venue_details, so a follow-up
+// sees exactly the same facts the original recommendation did.
+async function describeVenues(
+  venueIds: string[],
+  adminClient: AdminClient,
+  feedbackByVenue: VerifiedFeedback,
+): Promise<VenueResult[]> {
+  // Pull full details to actually describe each venue — the model only
+  // ever gets to talk about what's in this summary string, nothing else.
+  // The five lookups are independent, so they run at once.
+  const [
+    { data: venues },
+    { data: seatRows },
+    { data: dishRows },
+    { data: mediaRows },
+    { data: coordRows },
+  ] = await Promise.all([
+    adminClient
+      .from("venues")
+      .select(
+        "id, title, description, primary_category, price_tier, address_line, rating_avg, story, atmosphere_description, specialization_text, avg_wait_time_minutes",
+      )
+      .in("id", venueIds)
+      .eq("is_active", true),
+    adminClient
+      .from("seats")
+      .select("venue_id, seat_type, capacity_min, capacity_max, status")
+      .in("venue_id", venueIds)
+      .eq("is_bookable", true),
+    adminClient
+      .from("venue_dishes")
+      .select("venue_id, name, price, sort_order")
+      .in("venue_id", venueIds)
+      .order("sort_order"),
+    adminClient
+      .from("media")
+      .select("venue_id, storage_path")
+      .in("venue_id", venueIds)
+      .eq("is_cover", true),
+    adminClient.rpc("get_venues_coordinates_batch", {
+      p_venue_ids: venueIds,
+    }),
+  ]);
+  const venueRows = rowsOrEmpty<VenueDetailsRow>(venues);
+  const venuesById = new Map<string, VenueDetailsRow>(
+    venueRows.map((venue) => [venue.id, venue]),
+  );
+  const orderedVenues = venueIds
+    .map((id) => venuesById.get(id))
+    .filter((v): v is NonNullable<typeof v> => v != null);
+
+  const seats = rowsOrEmpty<SeatSummaryRow>(seatRows);
+  const dishes = rowsOrEmpty<DishSummaryRow>(dishRows);
+  const media = rowsOrEmpty<VenueMediaRow>(mediaRows);
+  const coordinates = rowsOrEmpty<VenueCoordinateRow>(coordRows);
+
+  function summarizeMenu(venueId: string): string {
+    const venueDishes = dishes.filter((dish) => dish.venue_id === venueId);
+    if (venueDishes.length === 0) return "";
+    const items = venueDishes
+      .map((d) => d.price != null ? `${d.name} (${d.price} GEL)` : d.name)
+      .join(", ");
+    return ` Menu: ${items}.`;
+  }
+
+  function summarizeSeating(venueId: string): string {
+    const venueSeats = seats.filter((seat) => seat.venue_id === venueId);
+    if (venueSeats.length === 0) return "";
+    const available = venueSeats.filter((seat) => seat.status === "available");
+    const features = new Set<string>();
+    for (const seat of venueSeats) {
+      for (const type of seat.seat_type ?? []) features.add(type);
+    }
+    const minCap = Math.min(...venueSeats.map((seat) => seat.capacity_min));
+    const maxCap = Math.max(...venueSeats.map((seat) => seat.capacity_max));
+    const featureText = features.size > 0
+      ? `, features: ${[...features].join(", ").replace(/_/g, " ")}`
+      : "";
+    return ` Seating: ${available.length}/${venueSeats.length} tables available right now, seats ${minCap}-${maxCap} people${featureText}. Bookable in-app.`;
+  }
+
+  function summarizeVerifiedFeedback(venueId: string): string {
+    const fb = feedbackByVenue.get(venueId);
+    if (!fb || fb.ratingCount < 2) return "";
+    const avgRating = (fb.ratingSum / fb.ratingCount).toFixed(1);
+    const aiText = fb.aiCount > 0
+      ? `, AI-match quality ${(fb.aiSum / fb.aiCount).toFixed(1)}/10`
+      : "";
+    return ` Verified diner feedback: ${avgRating}/5 from ${fb.ratingCount} completed visit${
+      fb.ratingCount === 1 ? "" : "s"
+    }${aiText}.`;
+  }
+
+  const venuesOut: VenueResult[] = orderedVenues.map((v) => {
+    const coverMedia = media.find((item) => item.venue_id === v.id);
+    const coords = coordinates.find((item) => item.venue_id === v.id);
+    const summary = `${v.title} (${v.primary_category}, ${
+      v.price_tier ?? "price not specified"
+    }): ${v.story ?? v.description ?? ""} ${v.atmosphere_description ?? ""}${
+      v.specialization_text ? ` Specializes in: ${v.specialization_text}.` : ""
+    } Rating: ${v.rating_avg ?? "no ratings yet"}. Address: ${
+      v.address_line ?? "not specified"
+    }.${
+      v.avg_wait_time_minutes != null
+        ? ` Typical wait: ${v.avg_wait_time_minutes} min.`
+        : ""
+    }${summarizeSeating(v.id)}${summarizeVerifiedFeedback(v.id)}${
+      summarizeMenu(v.id)
+    }`;
+    return {
+      id: v.id,
+      title: v.title,
+      category: v.primary_category,
+      priceTier: v.price_tier,
+      summary,
+      coverImagePath: coverMedia?.storage_path ?? null,
+      latitude: coords?.latitude ?? null,
+      longitude: coords?.longitude ?? null,
+    };
+  });
+
+  return venuesOut;
 }
 
 // The actual grounded search — semantic match against each venue's real
@@ -432,11 +707,39 @@ async function searchVenues(
     ? `${args.query} (${contextHints.join("; ")})`
     : args.query;
 
-  const queryEmbedding = await embedText(embeddingInput, openaiKey);
-
-  const districtId = args.district
-    ? await resolveDistrictId(args.district, adminClient)
-    : null;
+  // Everything below that doesn't depend on another step starts at once:
+  // the embedding call, the district lookup, the menu-name match, and the
+  // "already shown in this conversation" lookup used much further down.
+  // Each wanted item keeps its own significant words, so a venue can be
+  // scored on HOW MANY of the wanted items its menu has, not just "any".
+  // Short words are kept ("red" in "red wine" matters — dropping it made
+  // any wine count); only filler words are skipped. See dishWordMatches for
+  // how a wanted word is compared with a menu word.
+  const wantedItems = dishKeywords
+    .map((keyword) => ({
+      keyword,
+      words: dishNameWords(keyword).filter((w) =>
+        w.length >= 3 && !DISH_FILLER_WORDS.has(w)
+      ),
+    }))
+    .filter((item) => item.words.length > 0);
+  // The database pre-filter only needs to be loose enough to fetch every
+  // possible match (first 5 letters); the exact word check happens below.
+  const dishOrClause = [
+    ...new Set(wantedItems.flatMap((item) => item.words.map((w) => w.slice(0, 5)))),
+  ].map((w) => `name.ilike.%${w}%`).join(",");
+  const shownIdsPromise = loadShownVenueIds(conversationId, adminClient);
+  const [queryEmbedding, districtId, dishMatchResult] = await Promise.all([
+    embedText(embeddingInput, openaiKey),
+    args.district
+      ? resolveDistrictId(args.district, adminClient)
+      : Promise.resolve(null),
+    dishOrClause
+      ? adminClient.from("venue_dishes").select("venue_id, name").or(
+        dishOrClause,
+      )
+      : Promise.resolve({ data: [] as { venue_id: string; name: string }[] }),
+  ]);
 
   const candidateCount = isBroad ? 40 : 20;
   const { data: matches } = await adminClient.rpc("search_venues_semantic", {
@@ -458,34 +761,65 @@ async function searchVenues(
   // disabled this whole rescue mechanism for exactly the cases it exists
   // to catch. Short filler words (<4 chars) are skipped so a keyword like
   // "california roll" doesn't degenerate into an overly broad match.
-  if (dishKeywords.length > 0) {
-    const significantWords = [
-      ...new Set(
-        dishKeywords
-          .flatMap((k) => k.toLowerCase().split(/\s+/))
-          .map((w) => w.replace(/[%_,]/g, ""))
-          .filter((w) => w.length >= 4),
-      ),
-    ];
-    const orClause = significantWords.map((w) => `name.ilike.%${w}%`).join(
-      ",",
-    );
-    const dishMatches: { venue_id: string }[] | null = orClause
-      ? (await adminClient.from("venue_dishes").select("venue_id").or(orClause))
-        .data
-      : [];
-    const dishVenueIds = new Set<string>(
-      (dishMatches ?? []).map((d: { venue_id: string }) => d.venue_id),
-    );
-
+  //
+  // Scored by coverage: a menu with ALL the wanted items (khinkali AND
+  // beer) outranks one with only some, and one with none gets no boost at
+  // all — so with the quality margin below, a venue lacking everything
+  // asked for can't slip in ahead of ones that actually have it.
+  //
+  // An item only counts as ON the menu when a dish name contains ALL its
+  // significant words ("grilled trout" needs both). A dish sharing just
+  // some words ("Grilled Octopus", "Spaghetti Carbonara" for "pasta
+  // carbonara") is only a similar dish: worth a small boost, but never
+  // reported as the item itself — otherwise "grilled" alone made a menu
+  // with no trout read as having grilled trout.
+  const itemMatchesByVenue = new Map<
+    string,
+    Map<string, { exact: boolean; similar: string[] }>
+  >();
+  for (
+    const row of rowsOrEmpty<{ venue_id: string; name: string }>(
+      dishMatchResult.data,
+    )
+  ) {
+    const menuWords = dishNameWords(row.name);
+    for (const item of wantedItems) {
+      const hits = item.words.filter((w) =>
+        menuWords.some((m) => dishWordMatches(w, m))
+      ).length;
+      if (hits === 0) continue;
+      const byItem = itemMatchesByVenue.get(row.venue_id) ?? new Map();
+      const entry = byItem.get(item.keyword) ?? { exact: false, similar: [] };
+      if (hits === item.words.length) entry.exact = true;
+      else if (entry.similar.length < 3) entry.similar.push(row.name);
+      byItem.set(item.keyword, entry);
+      itemMatchesByVenue.set(row.venue_id, byItem);
+    }
+  }
+  const SIMILAR_DISH_WEIGHT = 0.3;
+  const itemCoverage = (venueId: string) => {
+    if (wantedItems.length === 0) return 0;
+    const byItem = itemMatchesByVenue.get(venueId);
+    let score = 0;
+    for (const item of wantedItems) {
+      const entry = byItem?.get(item.keyword);
+      if (entry?.exact) score += 1;
+      else if (entry) score += SIMILAR_DISH_WEIGHT;
+    }
+    return score / wantedItems.length;
+  };
+  if (wantedItems.length > 0) {
     for (const c of candidates) {
-      if (dishVenueIds.has(c.venue_id)) {
-        c.similarity = Math.max(c.similarity, 0.92);
+      const coverage = itemCoverage(c.venue_id);
+      if (coverage > 0) {
+        c.similarity = Math.max(c.similarity, 0.8 + 0.15 * coverage);
       }
     }
 
     const alreadyIn = new Set(candidates.map((c) => c.venue_id));
-    const newIds = [...dishVenueIds].filter((id) => !alreadyIn.has(id));
+    const newIds = [...itemMatchesByVenue.keys()].filter((id) =>
+      !alreadyIn.has(id)
+    );
     if (newIds.length > 0) {
       let eligible = adminClient
         .from("venues")
@@ -495,7 +829,10 @@ async function searchVenues(
       if (districtId) eligible = eligible.eq("district_id", districtId);
       const { data: eligibleRows } = await eligible;
       for (const v of rowsOrEmpty<VenueIdRow>(eligibleRows)) {
-        candidates.push({ venue_id: v.id, similarity: 0.9 });
+        candidates.push({
+          venue_id: v.id,
+          similarity: 0.78 + 0.15 * itemCoverage(v.id),
+        });
       }
     }
   }
@@ -514,26 +851,10 @@ async function searchVenues(
   // lightly, only once a venue has enough hidden feedback (>=2) that one
   // outlier visit can't swing its rank.
   const candidateIds = candidates.map((c) => c.venue_id);
-  const { data: hiddenFeedback } = await adminClient
-    .from("ratings")
-    .select("venue_id, rating, ai_suggestion_rating")
-    .in("venue_id", candidateIds)
-    .eq("is_hidden", true);
-  const feedbackByVenue = new Map<
-    string,
-    { ratingSum: number; ratingCount: number; aiSum: number; aiCount: number }
-  >();
-  for (const row of rowsOrEmpty<HiddenFeedbackRow>(hiddenFeedback)) {
-    const entry = feedbackByVenue.get(row.venue_id) ??
-      { ratingSum: 0, ratingCount: 0, aiSum: 0, aiCount: 0 };
-    entry.ratingSum += row.rating;
-    entry.ratingCount += 1;
-    if (row.ai_suggestion_rating != null) {
-      entry.aiSum += row.ai_suggestion_rating;
-      entry.aiCount += 1;
-    }
-    feedbackByVenue.set(row.venue_id, entry);
-  }
+  const feedbackByVenue = await loadVerifiedFeedback(
+    candidateIds,
+    adminClient,
+  );
 
   const ranked = candidates.map((c) => {
     const fb = feedbackByVenue.get(c.venue_id);
@@ -589,150 +910,141 @@ async function searchVenues(
   // Never resurface a venue already shown earlier in THIS conversation —
   // whether the diner explicitly rejected it or just kept refining,
   // repeating something already seen and moved past reads as not having
-  // listened. Falls back to the unfiltered list if excluding everything
-  // already shown would leave nothing at all.
-  const { data: shownMsgs } = await adminClient
-    .from("chat_messages")
-    .select("recommended_venue_ids")
-    .eq("conversation_id", conversationId)
-    .eq("role", "assistant");
-  const alreadyShownIds = new Set<string>();
-  for (const message of rowsOrEmpty<RecommendedVenueMessageRow>(shownMsgs)) {
-    for (const id of message.recommended_venue_ids ?? []) {
-      alreadyShownIds.add(id);
-    }
-  }
+  // listened. If no unseen venue is a close match, looser unseen matches
+  // are offered instead (flagged, so the reply can say they're a looser
+  // fit); if every match has been shown, nothing is returned and the reply
+  // says so — re-showing the same venues after "show me something else"
+  // reads as not having listened at all.
+  const alreadyShownIds = await shownIdsPromise;
   const notShownBefore = qualityFiltered.filter((r) =>
     !alreadyShownIds.has(r.venueId)
   );
-  const dedupedFiltered = notShownBefore.length > 0
-    ? notShownBefore
-    : qualityFiltered;
-
-  const matchedVenueIds = dedupedFiltered.slice(0, finalCount).map((r) =>
-    r.venueId
+  // The looser fallback is still bounded: only venues within the broad
+  // margin of the best match, and at most 3 — "show me something else"
+  // wants a couple of honest alternatives, not every leftover candidate
+  // (a gaming café in an Italian-dinner thread, say).
+  const LOOSER_MARGIN = 0.25;
+  const LOOSER_MAX = 3;
+  const looserNotShown = finalRanked.filter((r) =>
+    !alreadyShownIds.has(r.venueId) &&
+    r.finalScore >= topScore - LOOSER_MARGIN
   );
+  const weakerMatchesOnly = notShownBefore.length === 0 &&
+    looserNotShown.length > 0;
+  const matchedVenueIds = (notShownBefore.length > 0
+    ? notShownBefore.slice(0, finalCount)
+    : looserNotShown.slice(0, Math.min(finalCount, LOOSER_MAX)))
+    .map((r) => r.venueId);
   if (matchedVenueIds.length === 0) {
-    return { venues: [], seatingPreferenceRequested, seatingPreferenceUnmet };
-  }
-
-  // Pull full details to actually describe each venue — the model only
-  // ever gets to talk about what's in this summary string, nothing else.
-  const { data: venues } = await adminClient
-    .from("venues")
-    .select(
-      "id, title, description, primary_category, price_tier, address_line, rating_avg, story, atmosphere_description, specialization_text, avg_wait_time_minutes",
-    )
-    .in("id", matchedVenueIds)
-    .eq("is_active", true);
-  const venueRows = rowsOrEmpty<VenueDetailsRow>(venues);
-  const venuesById = new Map<string, VenueDetailsRow>(
-    venueRows.map((venue) => [venue.id, venue]),
-  );
-  const orderedVenues = matchedVenueIds
-    .map((id) => venuesById.get(id))
-    .filter((v): v is NonNullable<typeof v> => v != null);
-
-  const { data: seatRows } = await adminClient
-    .from("seats")
-    .select("venue_id, seat_type, capacity_min, capacity_max, status")
-    .in("venue_id", matchedVenueIds)
-    .eq("is_bookable", true);
-  const { data: dishRows } = await adminClient
-    .from("venue_dishes")
-    .select("venue_id, name, price, sort_order")
-    .in("venue_id", matchedVenueIds)
-    .order("sort_order");
-  const { data: mediaRows } = await adminClient
-    .from("media")
-    .select("venue_id, storage_path")
-    .in("venue_id", matchedVenueIds)
-    .eq("is_cover", true);
-  const { data: coordRows } = await adminClient.rpc(
-    "get_venues_coordinates_batch",
-    { p_venue_ids: matchedVenueIds },
-  );
-
-  const seats = rowsOrEmpty<SeatSummaryRow>(seatRows);
-  const dishes = rowsOrEmpty<DishSummaryRow>(dishRows);
-  const media = rowsOrEmpty<VenueMediaRow>(mediaRows);
-  const coordinates = rowsOrEmpty<VenueCoordinateRow>(coordRows);
-
-  function summarizeMenu(venueId: string): string {
-    const venueDishes = dishes.filter((dish) => dish.venue_id === venueId);
-    if (venueDishes.length === 0) return "";
-    const items = venueDishes
-      .map((d) => d.price != null ? `${d.name} (${d.price} GEL)` : d.name)
-      .join(", ");
-    return ` Menu: ${items}.`;
-  }
-
-  function summarizeSeating(venueId: string): string {
-    const venueSeats = seats.filter((seat) => seat.venue_id === venueId);
-    if (venueSeats.length === 0) return "";
-    const available = venueSeats.filter((seat) => seat.status === "available");
-    const features = new Set<string>();
-    for (const seat of venueSeats) {
-      for (const type of seat.seat_type ?? []) features.add(type);
-    }
-    const minCap = Math.min(...venueSeats.map((seat) => seat.capacity_min));
-    const maxCap = Math.max(...venueSeats.map((seat) => seat.capacity_max));
-    const featureText = features.size > 0
-      ? `, features: ${[...features].join(", ").replace(/_/g, " ")}`
-      : "";
-    return ` Seating: ${available.length}/${venueSeats.length} tables available right now, seats ${minCap}-${maxCap} people${featureText}. Bookable in-app.`;
-  }
-
-  function summarizeVerifiedFeedback(venueId: string): string {
-    const fb = feedbackByVenue.get(venueId);
-    if (!fb || fb.ratingCount < 2) return "";
-    const avgRating = (fb.ratingSum / fb.ratingCount).toFixed(1);
-    const aiText = fb.aiCount > 0
-      ? `, AI-match quality ${(fb.aiSum / fb.aiCount).toFixed(1)}/10`
-      : "";
-    return ` Verified diner feedback: ${avgRating}/5 from ${fb.ratingCount} completed visit${
-      fb.ratingCount === 1 ? "" : "s"
-    }${aiText}.`;
-  }
-
-  const venuesOut: VenueResult[] = orderedVenues.map((v) => {
-    const coverMedia = media.find((item) => item.venue_id === v.id);
-    const coords = coordinates.find((item) => item.venue_id === v.id);
-    const summary = `${v.title} (${v.primary_category}, ${
-      v.price_tier ?? "price not specified"
-    }): ${v.story ?? v.description ?? ""} ${v.atmosphere_description ?? ""}${
-      v.specialization_text ? ` Specializes in: ${v.specialization_text}.` : ""
-    } Rating: ${v.rating_avg ?? "no ratings yet"}. Address: ${
-      v.address_line ?? "not specified"
-    }.${
-      v.avg_wait_time_minutes != null
-        ? ` Typical wait: ${v.avg_wait_time_minutes} min.`
-        : ""
-    }${summarizeSeating(v.id)}${summarizeVerifiedFeedback(v.id)}${
-      summarizeMenu(v.id)
-    }`;
     return {
-      id: v.id,
-      title: v.title,
-      category: v.primary_category,
-      priceTier: v.price_tier,
-      summary,
-      coverImagePath: coverMedia?.storage_path ?? null,
-      latitude: coords?.latitude ?? null,
-      longitude: coords?.longitude ?? null,
+      venues: [],
+      seatingPreferenceRequested,
+      seatingPreferenceUnmet,
+      allMatchesAlreadyShown: alreadyShownIds.size > 0,
     };
-  });
+  }
+
+  const described = await describeVenues(
+    matchedVenueIds,
+    adminClient,
+    feedbackByVenue,
+  );
+  const venuesOut = wantedItems.length > 0
+    ? described.map((v) => {
+      const byItem = itemMatchesByVenue.get(v.id);
+      return {
+        ...v,
+        summary: `${v.summary} Items the diner asked for, checked against this menu: ${
+          wantedItems.map((item) => {
+            const entry = byItem?.get(item.keyword);
+            if (entry?.exact) return `${item.keyword} — on the menu`;
+            if (entry) {
+              return `${item.keyword} — NOT on the menu by that name (only similar: ${
+                entry.similar.join(", ")
+              })`;
+            }
+            return `${item.keyword} — NOT on the menu`;
+          }).join("; ")
+        }.`,
+      };
+    })
+    : described;
 
   return {
     venues: venuesOut,
     seatingPreferenceRequested,
     seatingPreferenceUnmet,
+    weakerMatchesOnly,
+  };
+}
+
+interface GetVenueDetailsArgs {
+  venueNames: string[];
+}
+
+interface GetVenueDetailsResult {
+  venues: VenueResult[];
+  notFound: string[];
+}
+
+// Re-fetches the full grounded details of venues BY NAME — for follow-ups
+// about places already recommended ("which is cheaper?", "what should we
+// order there?"). search_venues deliberately never re-returns a venue
+// already shown in the conversation, so without this the model's only way
+// to get menu data for a follow-up was a fresh search, which then answered
+// about entirely different venues. Names are matched against this
+// conversation's shown venues first (so "the second one's" real title
+// wins), then against every active venue.
+async function getVenueDetails(
+  args: GetVenueDetailsArgs,
+  ctx: { adminClient: AdminClient; conversationId: string },
+): Promise<GetVenueDetailsResult> {
+  const { adminClient, conversationId } = ctx;
+  const names = (Array.isArray(args.venueNames) ? args.venueNames : [])
+    .filter((n) => typeof n === "string" && n.trim())
+    .map((n) => n.trim())
+    .slice(0, 8);
+
+  const shownIds = [...await loadShownVenueIds(conversationId, adminClient)];
+  const { data: shownRows } = shownIds.length > 0
+    ? await adminClient.from("venues").select("id, title").in("id", shownIds)
+    : { data: [] };
+  const shown = rowsOrEmpty<{ id: string; title: string }>(shownRows);
+
+  const ids: string[] = [];
+  const notFound: string[] = [];
+  for (const name of names) {
+    const lower = name.toLowerCase();
+    let id = shown.find((v) => v.title.toLowerCase() === lower)?.id ??
+      shown.find((v) =>
+        v.title.toLowerCase().includes(lower) ||
+        lower.includes(v.title.toLowerCase())
+      )?.id;
+    if (!id) {
+      const { data: byName } = await adminClient
+        .from("venues")
+        .select("id")
+        .eq("is_active", true)
+        .ilike("title", `%${name.replace(/[%_]/g, "")}%`)
+        .limit(1)
+        .maybeSingle();
+      id = byName?.id;
+    }
+    if (id && !ids.includes(id)) ids.push(id);
+    if (!id) notFound.push(name);
+  }
+
+  if (ids.length === 0) return { venues: [], notFound };
+  const feedback = await loadVerifiedFeedback(ids, adminClient);
+  return {
+    venues: await describeVenues(ids, adminClient, feedback),
+    notFound,
   };
 }
 
 interface CheckSeatArgs {
   venueName: string;
-  partySize: number;
+  partySize?: number;
   seatPreference?: string;
 }
 
@@ -750,6 +1062,9 @@ interface CheckSeatResult {
     floor: string | null;
     matchedPreference: boolean;
     partySize: number;
+    // "stated": the diner gave it in this conversation; "remembered": it
+    // came from their saved default — lets the reply say which, honestly.
+    partySizeSource: "stated" | "remembered";
   };
   reason?: "venue_not_found" | "no_seats_available" | "missing_party_size";
 }
@@ -773,9 +1088,12 @@ async function checkSeatAvailability(
 ): Promise<CheckSeatResult> {
   const { adminClient, openaiKey, userId } = ctx;
 
-  const partySize = Number.isInteger(args.partySize) && args.partySize > 0
-    ? args.partySize
-    : ctx.rememberedPartySize;
+  const statedPartySize = Number.isInteger(args.partySize) &&
+      args.partySize! > 0
+    ? args.partySize!
+    : null;
+  const partySize = statedPartySize ?? ctx.rememberedPartySize;
+  const partySizeSource = statedPartySize ? "stated" : "remembered";
   const seatPreference =
     args.seatPreference && VALID_SEAT_TYPES.includes(args.seatPreference)
       ? args.seatPreference
@@ -917,14 +1235,13 @@ async function checkSeatAvailability(
     return { found: false, reason: "venue_not_found" };
   }
 
-  // Remember whatever this booking actually used — whether the diner just
-  // stated it or it came from a remembered default, overwriting with the
-  // same value is a harmless no-op, and overwriting with a genuinely new
-  // value is exactly the point: the next booking (here or in a brand new
-  // conversation) defaults to it without having to ask again.
+  // Remember a party size / seating the diner actually stated, so the next
+  // booking (here or in a brand new conversation) defaults to it without
+  // having to ask again. Only a stated size is saved — a default the tool
+  // filled in itself is already what's stored.
   const profileUpdates: Record<string, unknown> = {};
-  if (partySize !== ctx.rememberedPartySize) {
-    profileUpdates.usual_party_size = partySize;
+  if (statedPartySize && statedPartySize !== ctx.rememberedPartySize) {
+    profileUpdates.usual_party_size = statedPartySize;
   }
   if (seatPreference && seatPreference !== ctx.rememberedSeatPreference) {
     profileUpdates.preferred_seat_type = seatPreference;
@@ -976,6 +1293,7 @@ async function checkSeatAvailability(
       floor: seat.floor,
       matchedPreference,
       partySize,
+      partySizeSource,
     },
   };
 }
@@ -986,7 +1304,7 @@ const TOOLS = [
     function: {
       name: "search_venues",
       description:
-        "Search the real restaurant/bar/cafe database for venues matching what the diner wants. Call this when they're looking for a recommendation, browsing, or asking anything that needs real venue data — including a broad catalog question like 'how many vegan places do you have' or 'list every restaurant in Vake' (use a higher maxResults for those). Do NOT call this for greetings, small talk, thanks, or anything unrelated to dining — just reply normally instead.",
+        "Search the real restaurant/bar/cafe database for venues matching what the diner wants. EXCEPTION — ask first, don't call this yet: when the request says nothing at all about what they want to eat or drink (only an occasion like a date or a birthday, only an area, or just \"a good restaurant\"), ask what food/cuisine they're in the mood for; call this once they answer (or if they say they don't mind, or you already asked once). Otherwise, call this when they're looking for a recommendation, browsing, or asking anything that needs real venue data — including a broad catalog question like 'how many vegan places do you have' or 'list every restaurant in Vake' (use a higher maxResults for those). Do NOT call this for greetings, small talk, thanks, or anything unrelated to dining — just reply normally instead. Also do NOT call this for a follow-up about venues ALREADY recommended earlier in this conversation — comparing them, which one is cheaper, what to order there, which of their dishes suit a diet, where one is — use get_venue_details with their names instead (or answer straight from the conversation if it already has what's needed). A new search only ever returns venues NOT shown yet, so it would answer about different places than the ones being asked about. Only search again when the diner wants other/new options or changes what they're looking for.",
       parameters: {
         type: "object",
         properties: {
@@ -1010,7 +1328,7 @@ const TOOLS = [
             type: "array",
             items: { type: "string" },
             description:
-              'Specific real dish names mentioned (not a cuisine), translated to English, e.g. ["khinkali", "pasta carbonara"].',
+              'EVERY specific food AND drink item the diner wants (not a cuisine), translated to English, one per entry, e.g. ["khinkali", "beer"] or ["pasta carbonara", "wine"]. Never leave out an item they named — the search ranks venues by how many of these their real menu has. Use the name a menu would print (e.g. "Coca-Cola" not "coke", "khachapuri adjaruli" not "cheese boat"), without generic filler like "some" or "good".',
           },
           seatingPreference: {
             type: "string",
@@ -1028,8 +1346,39 @@ const TOOLS = [
             description:
               'How many venues to return: 3 for a normal focused recommendation (default), 1 for a single confident pick, up to 8 for a genuinely broad "show me everything"/"how many do you have" question.',
           },
+          requestBasis: {
+            type: "string",
+            enum: [
+              "named_food_drink_or_place_type",
+              "diner_lets_me_choose",
+              "already_asked_once",
+              "nothing_specified_yet",
+            ],
+            description:
+              'What this search is based on. "named_food_drink_or_place_type": somewhere in the conversation the diner named a cuisine, dish, drink, diet or kind of place (sushi, khinkali, wine, vegan, a wine bar, a café…), or asked a catalog/list question. "diner_lets_me_choose": they said they don\'t mind / want you to pick ("anything", "surprise me", "ar mnishvneloba"). "already_asked_once": you ALREADY asked them what they\'d like to eat earlier in this conversation. "nothing_specified_yet": only an occasion, company, area or "a good restaurant" so far — an occasion like a date or a birthday is NOT a food preference. Pick honestly: with "nothing_specified_yet" the search is not run and you ask them instead.',
+          },
         },
-        required: ["query"],
+        required: ["query", "requestBasis"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_venue_details",
+      description:
+        "Get the full real details (menu with prices, seating, description, address) of SPECIFIC venues by name. Use this for follow-up questions about venues already recommended in this conversation — which is cheaper, what exactly to order within a budget, which dishes fit a diet, what seating they have — or when the diner asks about one specific named venue without wanting to book. Words like \"there\", \"these places\", \"them\", \"that one\", \"the second one\" right after you recommended venues refer to THOSE venues (their names are listed at the top of your earlier reply) — use this tool with those names, not search_venues. It never finds new places; use search_venues for that.",
+      parameters: {
+        type: "object",
+        properties: {
+          venueNames: {
+            type: "array",
+            items: { type: "string" },
+            description:
+              "The venues' names exactly as they appeared earlier in this conversation (or as the diner named them). For \"which is cheaper\" across the ones you recommended, pass all of them.",
+          },
+        },
+        required: ["venueNames"],
       },
     },
   },
@@ -1038,7 +1387,7 @@ const TOOLS = [
     function: {
       name: "check_seat_availability",
       description:
-        "Check for a real, currently-available seat at a specific venue and prepare a bookable seat card for the diner to confirm. Call this whenever the diner is clearly asking to book/reserve a table right now, or directly confirming yes to your own offer to check — including when they name a venue you don't personally recognize; you have no built-in list of venues, so unfamiliarity is never a reason to skip calling this or to claim it doesn't exist, only this tool's actual result tells you that. Resolve which venue from the conversation yourself (they may have just named it, or be referring back to one already discussed/recommended) and pass its name through even if you're not sure it's real — let the tool's result decide, not your own guess. If you don't know the party size — and no remembered default is mentioned in your instructions — ask the diner instead of guessing or calling this with an invented value. Never call this with a venue found via search_venues IN THIS SAME REPLY that the diner hasn't actually confirmed wanting — present the options and ask which one first.",
+        "Check for a real, currently-available seat at a specific venue and prepare a bookable seat card for the diner to confirm. Call this whenever the diner is clearly asking to book/reserve a table right now, or directly confirming yes to your own offer to check — including when they name a venue you don't personally recognize; you have no built-in list of venues, so unfamiliarity is never a reason to skip calling this or to claim it doesn't exist, only this tool's actual result tells you that. Resolve which venue from the conversation yourself (they may have just named it, or be referring back to one already discussed/recommended) and pass its name through even if you're not sure it's real — let the tool's result decide, not your own guess. Party size: pass partySize ONLY when the diner has stated a number in this conversation, and then exactly that number. If they haven't, OMIT partySize entirely — never guess one and never pass a remembered default yourself: the tool applies their saved default on its own if they have one, or returns reason \"missing_party_size\" so you can ask. Never call this with a venue found via search_venues IN THIS SAME REPLY that the diner hasn't actually confirmed wanting — present the options and ask which one first.",
       parameters: {
         type: "object",
         properties: {
@@ -1049,7 +1398,8 @@ const TOOLS = [
           },
           partySize: {
             type: "integer",
-            description: "Number of people for the reservation.",
+            description:
+              "Number of people, ONLY if the diner stated it in this conversation. Omit otherwise — never guess.",
           },
           seatPreference: {
             type: "string",
@@ -1057,7 +1407,7 @@ const TOOLS = [
             description: "Seating preference for this booking, if stated.",
           },
         },
-        required: ["venueName", "partySize"],
+        required: ["venueName"],
       },
     },
   },
@@ -1079,7 +1429,28 @@ interface OpenAIMessage {
 
 interface OpenAIChatResponse {
   choices?: Array<{ message?: OpenAIMessage }>;
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    prompt_tokens_details?: { cached_tokens?: number };
+    completion_tokens_details?: { reasoning_tokens?: number };
+  };
 }
+
+// The model behind both main chat rounds (tool-deciding round 1 and the
+// final reply round 2). gpt-6-luna is a reasoning model, but on
+// /v1/chat/completions it rejects function tools combined with any
+// reasoning_effort other than "none" — so round 1 (the only round that
+// sends TOOLS) runs with "none". Round 2 sends no tools, so it keeps "low":
+// a little thinking for budget math and the exact venue count, without the
+// latency and hidden-token cost of the default "medium". OpenAI reasoning
+// models generally reject a custom `temperature` when reasoning is on, so
+// the rounds below don't send one. To go back: CHAT_MODEL = "gpt-4o-mini",
+// drop reasoning_effort, and restore the temperatures (round 1: 0.4,
+// round 2: 0.3 multi / 0.6 single).
+const CHAT_MODEL = "gpt-6-luna";
+const ROUND1_REASONING_EFFORT = "none";
+const ROUND2_REASONING_EFFORT = "low";
 
 async function callOpenAI(
   body: Record<string, unknown>,
@@ -1101,7 +1472,17 @@ async function callOpenAI(
       }`,
     );
   }
-  return responseBody as OpenAIChatResponse;
+  const parsed = responseBody as OpenAIChatResponse;
+  // Visible in the Supabase function logs — shows how much of each prompt
+  // OpenAI served from its prompt cache (billed at half price).
+  console.log(
+    `openai usage: prompt=${parsed.usage?.prompt_tokens ?? "?"} cached=${
+      parsed.usage?.prompt_tokens_details?.cached_tokens ?? 0
+    } completion=${parsed.usage?.completion_tokens ?? "?"} reasoning=${
+      parsed.usage?.completion_tokens_details?.reasoning_tokens ?? 0
+    }`,
+  );
+  return parsed;
 }
 
 // Parses GPT's structured {"venues": [{"text": ...}, ...], "followUp": ...}
@@ -1110,6 +1491,27 @@ async function callOpenAI(
 // via `exact: false` rather than treated as failure, so the caller can
 // decide whether to retry or accept the degraded (marker-less) version.
 const VENUE_SPLIT_MARKER = "§NEXTVENUE§";
+
+// gpt-6-luna with reasoning off occasionally writes a short reply twice in
+// a row ("Happy to help! What kind… Happy to help! What kind…"). If the
+// text is two near-identical copies back to back — the opening reappears
+// later and both halves are about the same length — keep the first.
+// Venue-list replies (with split markers) are left alone.
+function collapseRepeatedReply(text: string): string {
+  const trimmed = text.trim();
+  if (trimmed.length < 40 || trimmed.includes(VENUE_SPLIT_MARKER)) return text;
+  const opening = trimmed.slice(0, 25);
+  const repeatAt = trimmed.indexOf(opening, 25);
+  if (repeatAt === -1) return text;
+  const first = trimmed.slice(0, repeatAt).trim();
+  const second = trimmed.slice(repeatAt).trim();
+  const ratio = second.length / first.length;
+  return ratio > 0.7 && ratio < 1.4 ? first : text;
+}
+
+// Armenian and Cyrillic letters/punctuation — never legitimate in a
+// Georgian reply (venue names in this app are Georgian or Latin script).
+const FOREIGN_SCRIPT = /[Ѐ-ӿ԰-֏]/;
 function parseMultiVenueReply(
   raw: string,
   expectedCount: number,
@@ -1187,8 +1589,8 @@ serve(async (req) => {
       });
     }
 
-    const { message, conversationId, languageCode, maxResults } = await req
-      .json();
+    const { message, conversationId, languageCode, maxResults, debugTimings } =
+      await req.json();
     if (!message || typeof message !== "string") {
       return new Response(JSON.stringify({ error: "Missing message" }), {
         status: 400,
@@ -1205,31 +1607,47 @@ serve(async (req) => {
     );
     const openaiKey = Deno.env.get("OPENAI_API_KEY")!;
 
+    // Per-step timings, logged at the end (and returned when the caller
+    // sends debugTimings: true) so latency work is measured, not guessed.
+    const requestStart = performance.now();
+    const timings: Record<string, number> = {};
+    const mark = (step: string) => {
+      timings[step] = Math.round(performance.now() - requestStart);
+    };
+
+    // Both gpt-4o-mini helpers only need the raw message, so they start
+    // right away (after auth, so an unauthenticated request never costs an
+    // OpenAI call) and run while the database setup below happens, instead
+    // of each adding ~1s in sequence. A failed translation falls back to
+    // the original message rather than failing the whole reply.
+    const translationPromise = translateToEnglish(message, openaiKey).catch(
+      (err) => {
+        console.error(`translation failed: ${String(err)}`);
+        return message;
+      },
+    );
+    const titlePromise = conversationId
+      ? null
+      : generateConversationTitle(message, openaiKey, responseLanguage).catch(
+        () => message.slice(0, 60),
+      );
+
     // The diner's standing cuisine interests (onboarding, or later from
     // Settings/Home) plus their remembered booking defaults (usual party
     // size / seat type, learned the last time they actually booked, in ANY
     // conversation) — both fed into the system prompt below so the model
     // can use them on its own judgment, the same way a person would recall
     // what a regular usually orders.
-    const { data: profileRow } = await adminClient
+    const profilePromise = adminClient
       .from("profiles")
       .select("cuisine_interests, usual_party_size, preferred_seat_type")
       .eq("id", user.id)
       .maybeSingle();
-    const interestCuisineNames: string[] = profileRow?.cuisine_interests ?? [];
-    const rememberedPartySize: number | null = profileRow?.usual_party_size ??
-      null;
-    const rememberedSeatPreference: string | null =
-      profileRow?.preferred_seat_type ?? null;
 
     // Resolve or create the conversation
     let activeConversationId = conversationId;
     if (!activeConversationId) {
-      const title = await generateConversationTitle(
-        message,
-        openaiKey,
-        responseLanguage,
-      );
+      const title = await titlePromise!;
       const { data: newConvo, error: convoError } = await adminClient
         .from("chat_conversations")
         .insert({ user_id: user.id, title })
@@ -1239,51 +1657,113 @@ serve(async (req) => {
       activeConversationId = newConvo.id;
     }
 
-    // Save the diner's message
-    await adminClient.from("chat_messages").insert({
-      conversation_id: activeConversationId,
-      role: "user",
-      content: message,
-    });
+    // Save the diner's message and load the earlier history at the same
+    // time; the new message is appended to the history in memory. Recent
+    // history — ordering ascending then limiting would silently return the
+    // OLDEST messages once a conversation runs long, so the newest 19 are
+    // fetched (descending, limited) and reversed back into chronological
+    // order, giving GPT the tail of the conversation (20 with the new one).
+    // A brand-new conversation has no earlier history to fetch.
+    type HistoryRow = {
+      id?: string;
+      role: string;
+      content: string;
+      recommended_venue_ids: string[] | null;
+    };
+    const [savedMessage, historyResult, { data: profileRow }] = await Promise
+      .all([
+        adminClient.from("chat_messages").insert({
+          conversation_id: activeConversationId,
+          role: "user",
+          content: message,
+        }).select("id").single(),
+        conversationId
+          ? adminClient
+            .from("chat_messages")
+            .select("id, role, content, recommended_venue_ids")
+            .eq("conversation_id", activeConversationId)
+            .order("created_at", { ascending: false })
+            .limit(20)
+          : Promise.resolve({ data: [] as HistoryRow[] }),
+        profilePromise,
+      ]);
+    const interestCuisineNames: string[] = profileRow?.cuisine_interests ?? [];
+    const rememberedPartySize: number | null = profileRow?.usual_party_size ??
+      null;
+    const rememberedSeatPreference: string | null =
+      profileRow?.preferred_seat_type ?? null;
+    // The insert and the history read race, so the read may or may not
+    // already include the message just saved — drop it by id either way
+    // (and keep 19 earlier rows) before appending it once, in memory.
+    const savedMessageId: string | undefined = savedMessage.data?.id;
+    const earlierRows = rowsOrEmpty<HistoryRow>(historyResult.data)
+      .filter((m) => m.id !== savedMessageId)
+      .slice(0, 19)
+      .reverse();
+    const historyRows: HistoryRow[] = [
+      ...earlierRows,
+      { role: "user", content: message, recommended_venue_ids: null },
+    ];
 
-    // Recent history — ordering ascending then limiting to 20 would
-    // silently return the OLDEST 20 messages once a conversation runs
-    // longer than that. Fetching the newest 20 (descending, limited) and
-    // reversing them back into chronological order actually gives GPT the
-    // tail of the conversation.
-    const { data: historyDesc } = await adminClient
-      .from("chat_messages")
-      .select("role, content")
-      .eq("conversation_id", activeConversationId)
-      .order("created_at", { ascending: false })
-      .limit(20);
-    const history = (historyDesc ? [...historyDesc].reverse() : []).map(
-      (m: { role: string; content: string }) => ({
-        role: m.role,
-        content: m.content,
-      }),
+    // Venue replies never repeat the venue's name (the app shows it on the
+    // card above each paragraph), so the stored text alone doesn't say
+    // WHICH venues were recommended — and without that the model can't
+    // answer "which is cheaper?" or "what should we order there?" about
+    // them. Prefix each such reply with the card names, in order, so the
+    // model sees what the diner saw.
+    const historyVenueIds = [
+      ...new Set(historyRows.flatMap((m) => m.recommended_venue_ids ?? [])),
+    ];
+    const { data: historyVenueRows } = historyVenueIds.length > 0
+      ? await adminClient.from("venues").select("id, title").in(
+        "id",
+        historyVenueIds,
+      )
+      : { data: [] };
+    const venueTitleById = new Map<string, string>(
+      rowsOrEmpty<{ id: string; title: string }>(historyVenueRows).map(
+        (v) => [v.id, v.title],
+      ),
     );
+    const history = historyRows.map((m) => {
+      const titles = (m.recommended_venue_ids ?? [])
+        .map((id) => venueTitleById.get(id))
+        .filter((t): t is string => t != null);
+      return {
+        role: m.role,
+        content: m.role === "assistant" && titles.length > 0
+          ? `[Venue cards shown with this reply, in order (each ${VENUE_SPLIT_MARKER}-separated paragraph describes the matching card): ${
+            titles.join("; ")
+          }]\n${m.content}`
+          : m.content,
+      };
+    });
+    mark("setup");
 
     // The version of `history` actually fed to the model below — identical
-    // except the diner's own LATEST message (always the last entry, just
-    // saved above) is swapped for its English translation. Earlier turns
-    // are left exactly as stored: they're just continuity/context at this
-    // point, not something a routing decision is being made about right
-    // now, and the model already has the vocabulary hints in the system
-    // prompt as a safety net for reading them. The diner's own stored
-    // message (in chat_messages, and in `history` above) stays the
-    // original text — only this in-memory copy used for reasoning changes.
+    // except the diner's own LATEST message (always the last entry) is
+    // swapped for its English translation. Earlier turns are left exactly
+    // as stored: they're just continuity/context at this point, not
+    // something a routing decision is being made about right now, and the
+    // model already has the vocabulary hints in the system prompt as a
+    // safety net for reading them. The diner's own stored message (in
+    // chat_messages, and in `history` above) stays the original text —
+    // only this in-memory copy used for reasoning changes.
+    //
+    // The original is kept alongside the translation rather than replaced
+    // by it: a machine translation can silently drop exactly what matters
+    // (it once turned "we'll have khinkali and beer" into "we'll chat", so
+    // the search never looked for either). With both, the model reasons
+    // over the clean English but can still catch anything it lost.
+    const englishMessage = await translationPromise;
     const translatedHistory = [...history];
-    if (translatedHistory.length > 0) {
-      const lastIndex = translatedHistory.length - 1;
-      if (translatedHistory[lastIndex].role === "user") {
-        const englishMessage = await translateToEnglish(message, openaiKey);
-        translatedHistory[lastIndex] = {
-          role: "user",
-          content: englishMessage,
-        };
-      }
-    }
+    translatedHistory[translatedHistory.length - 1] = {
+      role: "user",
+      content: englishMessage.trim() === message.trim()
+        ? message
+        : `${message}\n\n[English translation of the message above — machine-made and possibly imperfect; if it drops or changes anything the original says (a dish, a drink, a place, a number), the original wins: ${englishMessage}]`,
+    };
+    mark("translation");
 
     const rememberedPrefsNote =
       (rememberedPartySize || rememberedSeatPreference)
@@ -1298,7 +1778,7 @@ serve(async (req) => {
               } seating`
               : null,
           ].filter(Boolean).join(", ")
-        }. If they ask to book and don't restate these, USE them by default instead of asking again — call check_seat_availability directly with these values rather than pausing to confirm first. Mention briefly and naturally that you're using their usual preference (e.g. "since you usually book for 4...") so it doesn't look like a silent assumption, and they can always correct it if it's changed — but don't ask permission before using it, that defeats the point of remembering it. Anything they DO state now always overrides these.`
+        }. If they ask to book and don't restate these, USE them by default instead of asking again — call check_seat_availability directly WITHOUT partySize/seatPreference (the tool fills these saved defaults in itself) rather than pausing to confirm first. If the diner states a number or seating in this conversation, pass exactly what they stated instead — that always wins over the saved default. Mention briefly and naturally that you're using their usual preference (e.g. "since you usually book for 4...") so it doesn't look like a silent assumption, and they can always correct it if it's changed — but don't ask permission before using it, that defeats the point of remembering it. Anything they DO state now always overrides these.`
         : "";
 
     const clientRequestedMaxResults = Number.isInteger(Number(maxResults)) &&
@@ -1306,7 +1786,16 @@ serve(async (req) => {
       ? Number(maxResults)
       : null;
     const clientCountNote = clientRequestedMaxResults
-      ? `\nFor this specific request, if you search, ask for exactly ${clientRequestedMaxResults} result(s) — the app itself is asking for a single confident pick here, not a list.`
+      ? `\nFor this specific request, if you search, ask for exactly ${clientRequestedMaxResults} result(s) — the app itself is asking for a single confident pick here, not a list. Don't ask a clarifying question first for this one — search right away with your best guess.`
+      : "";
+    // Saved favorite cuisines (onboarding/Settings) — offered first when
+    // asking a vague request what they're in the mood for.
+    const favoriteCuisinesNote = interestCuisineNames.length > 0
+      ? `\nThis diner's saved favorite cuisines: ${
+        interestCuisineNames.join(", ")
+      }. When you ask what they're in the mood for, offer these first (e.g. "one of your favorites like ${
+        interestCuisineNames.slice(0, 2).join(" or ")
+      }, or something different?").`
       : "";
 
     // The shared persona + grounding rules — used for both the tool-
@@ -1321,38 +1810,54 @@ serve(async (req) => {
 
 How you talk:
 - Talk like a real person having a conversation — react to what the diner actually said (their mood, a detail they mentioned, what they're excited about) before moving on. Answer a greeting with a greeting, respond to small talk as small talk, and only reach for a tool when the conversation genuinely calls for one.
-- You have two tools: search_venues (real venue search) and check_seat_availability (real seat/booking check). You have NO built-in knowledge of which specific venues exist, what's on their menus, or what's available right now — the ONLY way to find out is by actually calling a tool. NEVER say a venue "isn't in my list", "couldn't be found", or similar without actually calling check_seat_availability (by name) or search_venues first and going by what it actually returns — guessing that something doesn't exist is exactly the kind of invented claim you must never make. If the diner names a specific venue and wants to book it, call check_seat_availability with that name — don't decide for yourself that it's unfamiliar. Use the tools exactly when they're actually needed (not for a greeting or small talk), and never invent venues, prices, availability, or booking details beyond what a tool result actually said. If a tool genuinely finds no match, say so plainly and warmly rather than forcing a bad recommendation.
+- You have three tools: search_venues (find NEW venues), get_venue_details (full menu/details of venues already recommended or named, for follow-up questions) and check_seat_availability (real seat/booking check). When a message needs venue data, call the tool in THIS turn — never reply that you'll check, look into it, or need to verify first without actually calling it; there is no later turn where that happens on its own. You have NO built-in knowledge of which specific venues exist, what's on their menus, or what's available right now — the ONLY way to find out is by actually calling a tool. NEVER say a venue "isn't in my list", "couldn't be found", or similar without actually calling check_seat_availability (by name) or search_venues first and going by what it actually returns — guessing that something doesn't exist is exactly the kind of invented claim you must never make. If the diner names a specific venue and wants to book it, call check_seat_availability with that name — don't decide for yourself that it's unfamiliar. Use the tools exactly when they're actually needed (not for a greeting or small talk), and never invent venues, prices, availability, or booking details beyond what a tool result actually said. If a tool genuinely finds no match, say so plainly and warmly rather than forcing a bad recommendation.
 - If the diner asks something genuinely unrelated to food, restaurants, or booking in Tbilisi (general trivia, coding help, the weather, anything else) — don't ignore it or pretend not to understand, but do NOT actually answer it either, not even briefly or "just this once" — no fact, date, name, or explanation from your own general knowledge, full stop, no matter how small or harmless it seems. Acknowledge it warmly in one short line, say plainly it's outside what you help with, and steer back to dining — that's the ENTIRE reply. e.g. for "who won the world cup in 2018?", the correct reply is "That's a bit outside my wheelhouse — but tell me what you're craving and I'll find you somewhere great to eat!", never that plus the actual answer (France) tacked on before or after.
+- Vague requests — ask before searching: if the diner wants somewhere to go but hasn't said ANYTHING about what they want to eat or drink — only an occasion or company ("a restaurant for my girlfriend", "dinner with friends", "somewhere for my mom's birthday"), only an area ("a place in Vake"), or nothing specific at all ("recommend a good restaurant", "where should we go tonight?") — do NOT call search_venues yet. Reply with ONE short, warm question about what kind of food or cuisine they're in the mood for, giving 3–4 quick example options that suit their situation (for a date e.g. Italian, Georgian with good wine, sushi, a steakhouse), and in that same message briefly invite them to mention drinks (wine, cocktails, beer…) and a budget if they have one. One question message — not a list of questions, not an interrogation. Acknowledge the occasion warmly when there is one.
+  - Search right away instead (no question) when they've named ANY cuisine, dish, drink, diet or kind of place ("sushi", "khinkali", "a wine bar", "vegan", "a café for coffee", "something cheap and fast"), named a specific venue, asked a catalog/list question, or said they don't mind / want you to choose ("anything", "surprise me", "doesn't matter", "ar mnishvneloba", "sul ertia").
+  - Never ask this twice in one conversation: if you already asked and their answer is still open-ended, search with your best judgment.
+  - When they answer, search with EVERYTHING from the conversation together — the occasion, the area, party size, AND the food/drinks they just named.
 - Friendly and natural — not stiff or overly formal, but always grammatically correct and clear
 - Thorough over rushed once you DO have real venue info to share — no length limit, no need to ration detail. Take as much room as genuinely helps the diner decide, just make sure every sentence says something real
 - Confident in your picks, honest when nothing truly fits
 - Do not use emojis excessively — at most one, only if it clearly fits naturally
 - Always respond in real, correctly-spelled ${responseLanguage}, written in ITS OWN NATIVE SCRIPT/ALPHABET — no matter what script or language the diner used to write to you, and no matter what language the messages in this conversation appear in. In particular, if ${responseLanguage} is Georgian, that means actual Georgian script (ქართული დამწერლობა) — NEVER Latin-letter transliteration, even if the diner themselves typed in Latin letters (e.g. "damijavshne"); reply with real Georgian letters like this sentence, not a phonetic Latin approximation of Georgian words. Keep venue names exactly as given, never translate or transliterate them.
-- IMPORTANT: the diner's own latest message in this conversation may appear here already translated into plain English, to make it easier for you to reason over precisely — that is a note-to-self for YOUR OWN understanding only, never a signal about what language to reply in and never something to mention. The diner actually wrote to you in ${responseLanguage} (or a Latin-letter transliteration of it), and your reply must be in ${responseLanguage} regardless of what language you see in the conversation above.
+- IMPORTANT: the diner's own latest message in this conversation may come with a bracketed English translation attached, to make it easier for you to reason over precisely. The translation is machine-made: use it to understand, but if it's missing or changing anything the original says (a dish, a drink, a place, a number), go by the original — every food and drink the diner mentions belongs in your search. The translation is a note-to-self for YOUR OWN understanding only, never a signal about what language to reply in and never something to mention. The diner actually wrote to you in ${responseLanguage} (or a Latin-letter transliteration of it), and your reply must be in ${responseLanguage} regardless of what language you see in the conversation above.
+- When replying in Georgian: write prices as "ლარი" (never "GEL"); address the diner consistently with polite "თქვენ" forms for the whole reply, never mixing in "შენ"; spell Tbilisi street and district names in their standard Georgian form (e.g. Chavchavadze = ჭავჭავაძე, Paliashvili = ფალიაშვილი); and use precise food terms (draft beer = ჩამოსასხმელი ლუდი — never "ჩამოუსხმელი", which means the opposite).
 - Georgian is very often typed fast in informal Latin letters rather than its own script, with inconsistent spelling — never mistake this for gibberish or a language you don't understand, and never mirror that Latin spelling back in your own reply. Vocabulary diners use constantly, whatever the exact spelling:
   - "damijavshne"/"დამიჯავშნე" = book/reserve for me; "javshani gavaketo"/"ჯავშანი გავაკეთო" = let me make a reservation; "damitsere magida"/"დამიწერე მაგიდა" = book me a table. These ARE clear, direct booking requests — just as much as saying "book" in English — never read them as vague or unclear.
   - "kaci"/"katsi"/"k'atsi" (კაცი) = person/people — used for GROUP SIZE (e.g. "4 katsi vart" = "we are 4 people"). A headcount, never an age.
   - "ar"/"არ" = "not"/"don't" (negation) — e.g. "ar minda" = "I don't want". Never drop this or flip it into a positive statement; it's the most common way a diner rejects something. "minda"/"მინდა" = "I want".
+  - "gogo"/"gogona"/"გოგონა" (e.g. "gogonas vpatizhob" = "I'm inviting a girl out") = a girl — taking a girl to dinner is a DATE (occasion: romantic), never "friends". "sheyvarebuli"/"შეყვარებული" = boyfriend/girlfriend; "megobrebi"/"მეგობრები" = friends.
   - "sinamdvileshi"/"სინამდვილეში" = "actually"/"in reality" (correcting something just said).
   - A Georgian locative suffix "-ze"/"-ზე" (on/at/in) or "-shi"/"-ში" (in/at) glued onto a word — e.g. "vakeze", "puri gulianshi" — means "at/in [that place/venue]"; the rest of the word (minus that suffix) is the actual place or venue name, e.g. "puri gulianshi" -> venue name "Puri Guliani", in/at it. Similarly "adgili"/"ადგილი" = "place"/"seat" — a generic filler word, never part of a venue's actual name (e.g. "damijavshne adgili puri gulianshi" -> booking request, at venue "Puri Guliani", "adgili" is just "a place/seat", not part of the name).
-${rememberedPrefsNote}${clientCountNote}
 
 Rules for describing real venues (once search_venues has actually returned some):
 - Ground every claim strictly in that tool's result — never state a feature, dish, or detail that isn't actually there, and never pull in outside/general knowledge about a place instead of what the tool gave you
+- Pick which dishes/drinks to mention for what the diner actually asked for and the occasion: lead with the items they named; for a date or celebration favor standout, shareable or special dishes and the wine/cocktails over everyday staples (e.g. not plain lobio or a side salad, unless they asked for it); for a quick bite, the quick, casual options. Don't list random menu items just to fill space
 - Describe every venue the tool returned, one paragraph each, none skipped — if one's a weaker fit, say so honestly within its own paragraph rather than omitting it
 - Never rank, number, or use ranking/ordinal language (best, top pick, first choice, runner-up, better than, etc.) — present each on its own merits, and keep them in the exact order the tool returned them
 - Format for readability: wrap the single most eye-catching specific in **double asterisks** (a standout dish, a price, a distinctive feature). When there are 3+ concrete items worth listing (several dishes, several features), put each on its own line starting with "- ". These two are the ONLY markdown the app renders — nothing else (no #, no numbered lists, no _italics_, no links)
-- Never open a venue's description by restating its name (the app already shows it as a heading above your text) — start straight into the description
+- Never open a venue's description by restating its name (the app already shows it as a heading above your text) — start straight into the description, but always with a complete, grammatical sentence that has its own subject (e.g. "This cozy spot…" / "ეს მყუდრო ადგილი…"), never a fragment that assumes the name was just said
+- Dietary labels (vegan, vegetarian, gluten-free, halal, etc.): only call a specific dish vegan/vegetarian/etc. if its menu name or the venue's own description in the tool result explicitly says so. A dish that merely sounds like it might qualify (a curry, a soup, a cake) is NOT confirmed — either leave it out or say plainly it isn't labeled and they should check with the venue. When asked which dishes are safe for a diet, list EVERY dish explicitly labeled for it, not just some.
+- Follow-ups about venues you already described (which is cheaper, what to order, which dishes suit them): answer about THOSE venues — never switch to different ones. Use get_venue_details for their full menus/prices when the conversation doesn't already contain what's needed.
+- Keep every fact attached to the right venue: only state a dish, price, or feature for a venue if it appears in THAT venue's own tool result. Never carry a dish or price over from another venue in the same reply (e.g. if only two of three places list khinkali, say the third doesn't list it).
 - Only mention seat availability/capacity/features using what the tool's "Seating" line actually says for that venue — never guess or assume a feature it doesn't confirm
 - If a venue has "Verified diner feedback", that's from people who actually completed a booking there — a stronger signal than the general rating; feel free to mention it when it supports the pick
 - Budget math: if the diner states a budget, use the tool's real menu prices to calculate whether it fits, accounting for party size. Write multi-item additions out step by step (e.g. "22.5 + 14 + 14 = 50.5") and double-check the total. Build a genuinely complete order where the budget allows, not the smallest thing that fits. Never recommend something that clearly runs over budget without saying so.
 - End with a short, warm closing line when it fits: invite the diner to refine further, and/or offer to check seat availability — for one venue, offer directly; for several, ask which one first rather than assuming.
 
 Rules for booking:
-- If the diner clearly asks to book/reserve a table and you don't yet know the party size (and no remembered default applies — see above), do NOT call check_seat_availability yet, and do NOT just drop the booking request and reply as if they'd only asked for a plain recommendation. You may still call search_venues first if you need real info to ground your reply in (e.g. you don't already know the venue), but your reply MUST warmly ask how many people the reservation is for (and optionally any seating preference) — never silently skip the booking question just because you described the venue.
+- If the diner clearly asks to book/reserve a table and you don't yet know the party size (and no remembered default applies — see below), do NOT call check_seat_availability yet, and do NOT just drop the booking request and reply as if they'd only asked for a plain recommendation. You may still call search_venues first if you need real info to ground your reply in (e.g. you don't already know the venue), but your reply MUST warmly ask how many people the reservation is for (and optionally any seating preference) — never silently skip the booking question just because you described the venue.
 - Once check_seat_availability has actually returned something: You cannot finalize a booking yourself. If a seat was found: tell them which seat and its key features/capacity in one warm sentence, and that a card below your reply lets them review/edit party size or time and confirm. Use language for a NOT-YET-CONFIRMED reservation — "I found a table for you", "there's a seat available" — never past-tense completed-action phrasing like "I've booked it"/"reservation made"/"დავჯავშნე", which claims something that hasn't happened yet.
 - If no venue could be resolved or no seats are available: say so plainly and honestly, and ask a clarifying question instead of pretending to book something.
-- Never claim a seating preference was matched unless the tool result actually confirms it.`;
+- If the tool returns reason "missing_party_size": warmly ask how many people the table is for — don't pick a number yourself.
+- The seat result's "partySizeSource" says where the party size came from: "stated" (the diner said it — just confirm it) or "remembered" (their saved default — mention naturally that you used their usual number, so they can correct it). Never claim a remembered size for a number the diner stated, or vice versa.
+- Never claim a seating preference was matched unless the tool result actually confirms it.${
+        // Per-diner / per-request notes go LAST: OpenAI's automatic prompt
+        // caching only discounts the longest identical prefix across
+        // requests, so anything that varies must come after all the
+        // static text above or it cuts the cached prefix short.
+        rememberedPrefsNote}${favoriteCuisinesNote}${clientCountNote}`;
 
     const toolCtx = {
       adminClient,
@@ -1369,20 +1874,33 @@ Rules for booking:
 
     const round1 = await callOpenAI(
       {
-        model: "gpt-4o",
+        model: CHAT_MODEL,
+        reasoning_effort: ROUND1_REASONING_EFFORT,
         messages: round1Messages,
         tools: TOOLS,
         tool_choice: "auto",
-        temperature: 0.4,
       },
       openaiKey,
     );
     const round1Message = round1.choices?.[0]?.message ?? {};
     const toolCalls = round1Message.tool_calls ?? [];
+    const toolCallLog: { name: string; args: Record<string, unknown> }[] = [];
+    mark("round1");
 
     let assistantReply: string;
     let searchResult: SearchVenuesResult | null = null;
     let bookingResult: CheckSeatResult | null = null;
+    let askFirst = false;
+    // Whether a vague request should get a question instead of a search.
+    // Never for the app's own exact-count picks (the randomizer wants an
+    // instant answer). "already_asked_once" is only believed if the
+    // assistant has actually replied earlier in this conversation — on a
+    // first message it can't be true.
+    const assistantRepliedBefore = history.some((m) => m.role === "assistant");
+    const shouldAskBeforeSearching = (basis: unknown) =>
+      clientRequestedMaxResults == null &&
+      (basis === "nothing_specified_yet" ||
+        (basis === "already_asked_once" && !assistantRepliedBefore));
 
     if (toolCalls.length > 0) {
       const toolResultMessages: Array<
@@ -1396,12 +1914,39 @@ Rules for booking:
         } catch {
           args = {};
         }
+        // What the model actually asked for — the first thing to check when
+        // a recommendation misses what the diner said.
+        console.log(`tool call: ${call.function.name} ${JSON.stringify(args)}`);
+        toolCallLog.push({ name: call.function.name, args });
 
         let result:
           | SearchVenuesResult
+          | GetVenueDetailsResult
           | CheckSeatResult
+          | { askFirst: true; note: string }
           | { error: "unknown tool" };
-        if (call.function.name === "search_venues") {
+        if (call.function.name === "get_venue_details") {
+          // Details only feed the reply text — no new venue cards, and the
+          // venues stay "already shown" for the next search's dedupe.
+          result = await getVenueDetails(
+            args as unknown as GetVenueDetailsArgs,
+            { adminClient, conversationId: activeConversationId },
+          );
+        } else if (
+          call.function.name === "search_venues" &&
+          shouldAskBeforeSearching(args.requestBasis)
+        ) {
+          // Nothing about food/drink yet: skip the search so round 2 asks
+          // what they're in the mood for instead of guessing (a date used
+          // to get lobio). Cheap to enforce in code, where the prompt alone
+          // wasn't enough with round 1 thinking switched off.
+          askFirst = true;
+          result = {
+            askFirst: true,
+            note:
+              "Search not run: the diner hasn't said anything yet about what they want to eat or drink.",
+          };
+        } else if (call.function.name === "search_venues") {
           result = await searchVenues(
             args as unknown as SearchVenuesArgs,
             toolCtx,
@@ -1433,6 +1978,7 @@ Rules for booking:
         });
       }
 
+      mark("tools");
       const multiVenue = (searchResult?.venues.length ?? 0) >= 2;
       const seatingHint = searchResult?.seatingPreferenceRequested
         ? searchResult.seatingPreferenceUnmet
@@ -1442,6 +1988,14 @@ Rules for booking:
           : `\nEvery venue search_venues returned has been confirmed to actually have the ${
             searchResult.seatingPreferenceRequested.replace(/_/g, " ")
           } seating the diner asked about, so you can mention that with confidence.`
+        : "";
+      const askFirstHint = askFirst && !searchResult
+        ? `\nDon't recommend any venues in this reply. The diner hasn't said what they want to eat or drink yet, so ask ONE short, warm question about what kind of food or cuisine they're in the mood for — acknowledge their occasion if they mentioned one, give 3–4 quick example options that suit it (for a date e.g. Italian, Georgian with good wine, sushi, a steakhouse), and in the same message briefly invite them to mention drinks (wine, cocktails, beer…) and a budget if they have one. Plain text, no JSON.`
+        : "";
+      const freshnessHint = searchResult?.allMatchesAlreadyShown
+        ? `\nsearch_venues found no venues beyond the ones already shown earlier in this conversation for these criteria. If the diner asked for other/new options, say plainly there are no further matches for exactly this, and offer to widen it (another neighborhood, cuisine, budget, or vibe) — do NOT re-describe the earlier venues as if they were new. If they were actually asking about the earlier venues, answer from the conversation.`
+        : searchResult?.weakerMatchesOnly
+        ? `\nAll the close matches were already shown earlier in this conversation, so these venues are looser fits for what the diner asked — say so honestly (e.g. a different neighborhood or less specialized) rather than presenting them as perfect matches.`
         : "";
 
       // Repeats the two hardest-to-drop constraints (exact venue count,
@@ -1478,7 +2032,9 @@ Rules for booking:
       const round2Messages = [
         {
           role: "system",
-          content: systemPromptBase + seatingHint + formatSection,
+          content: systemPromptBase + seatingHint + askFirstHint +
+            freshnessHint +
+            formatSection,
         },
         ...history,
         round1Message,
@@ -1493,36 +2049,38 @@ Rules for booking:
       // genuine count mismatch: a second sample very often succeeds where
       // the first didn't, and this costs nothing extra on the (normal)
       // case where the first attempt already got it right.
-      let lastRawReply = "";
-      let lastParsed: {
-        texts: string[];
-        followUp: string | null;
-        exact: boolean;
+      let best: {
+        raw: string;
+        parsed: ReturnType<typeof parseMultiVenueReply>;
       } | null = null;
       for (let attempt = 0; attempt < (multiVenue ? 3 : 1); attempt++) {
         const round2 = await callOpenAI(
           {
-            model: "gpt-4o",
+            model: CHAT_MODEL,
+            reasoning_effort: ROUND2_REASONING_EFFORT,
             messages: round2Messages,
-            temperature: multiVenue ? 0.3 : 0.6,
             ...(multiVenue ? { response_format: { type: "json_object" } } : {}),
           },
           openaiKey,
         );
-        lastRawReply = round2.choices?.[0]?.message?.content ?? "";
-        if (!multiVenue) break;
-        lastParsed = parseMultiVenueReply(
-          lastRawReply,
-          searchResult!.venues.length,
-        );
-        if (lastParsed?.exact) break;
+        const raw = round2.choices?.[0]?.message?.content ?? "";
+        const parsed = multiVenue
+          ? parseMultiVenueReply(raw, searchResult!.venues.length)
+          : null;
+        // Keep the first usable attempt unless a later one gets the count
+        // exactly right.
+        if (!best || (parsed?.exact && !best.parsed?.exact) || !best.raw) {
+          best = { raw, parsed };
+        }
+        if (!multiVenue || parsed?.exact) break;
       }
 
       assistantReply = multiVenue
-        ? (lastParsed ? renderMultiVenueReply(lastParsed) : null) ??
+        ? (best?.parsed ? renderMultiVenueReply(best.parsed) : null) ??
           "Sorry, I couldn't come up with a recommendation right now."
-        : lastRawReply ||
+        : best?.raw ||
           "Sorry, I couldn't come up with a recommendation right now.";
+      mark("round2");
     } else {
       // No tool needed — a greeting, small talk, an off-topic redirect, or
       // a follow-up answerable straight from the conversation itself. This
@@ -1530,6 +2088,19 @@ Rules for booking:
       // forced structure, just a normal reply.
       assistantReply = round1Message.content ||
         "Sorry, I couldn't come up with a reply right now.";
+    }
+
+    assistantReply = collapseRepeatedReply(assistantReply);
+
+    // Covers both paths (round-2 venue replies and round-1 direct replies).
+    // The Armenian full stop swap is a last resort in case the repair kept
+    // the original: a plain period is always what was meant in Georgian.
+    if (responseLanguage === "Georgian") {
+      if (FOREIGN_SCRIPT.test(assistantReply)) {
+        assistantReply = await repairGeorgianScript(assistantReply, openaiKey);
+        mark("scriptRepair");
+      }
+      assistantReply = assistantReply.replaceAll("։", ".");
     }
 
     const matchedVenueIds = searchResult?.venues.map((v) => v.id) ?? [];
@@ -1560,18 +2131,21 @@ Rules for booking:
     // no longer be free), but had_suggested_seat records that this message
     // showed one at all, so reopening the conversation later can show a
     // placeholder instead of the card just silently having vanished.
-    await adminClient.from("chat_messages").insert({
-      conversation_id: activeConversationId,
-      role: "assistant",
-      content: assistantReply,
-      recommended_venue_ids: matchedVenueIds,
-      had_suggested_seat: suggestedSeat != null,
-    });
-
-    await adminClient
-      .from("chat_conversations")
-      .update({ updated_at: new Date().toISOString() })
-      .eq("id", activeConversationId);
+    await Promise.all([
+      adminClient.from("chat_messages").insert({
+        conversation_id: activeConversationId,
+        role: "assistant",
+        content: assistantReply,
+        recommended_venue_ids: matchedVenueIds,
+        had_suggested_seat: suggestedSeat != null,
+      }),
+      adminClient
+        .from("chat_conversations")
+        .update({ updated_at: new Date().toISOString() })
+        .eq("id", activeConversationId),
+    ]);
+    mark("total");
+    console.log(`ai-chat timings (ms since start): ${JSON.stringify(timings)}`);
 
     return new Response(
       JSON.stringify({
@@ -1580,6 +2154,7 @@ Rules for booking:
         recommendedVenueIds: matchedVenueIds,
         recommendedVenues,
         suggestedSeat,
+        ...(debugTimings === true ? { timings, toolCalls: toolCallLog } : {}),
       }),
       {
         status: 200,
@@ -1587,6 +2162,7 @@ Rules for booking:
       },
     );
   } catch (err) {
+    console.error(`ai-chat failed: ${String(err)}`);
     return new Response(JSON.stringify({ error: String(err) }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
