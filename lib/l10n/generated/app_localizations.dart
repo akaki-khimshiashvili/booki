@@ -1124,6 +1124,18 @@ abstract class AppLocalizations {
   /// **'Visit'**
   String get visitBookingsButton;
 
+  /// No description provided for @seatMapLinkText.
+  ///
+  /// In en, this message translates to:
+  /// **'See every table at {venue} and pick a time yourself.'**
+  String seatMapLinkText(String venue);
+
+  /// No description provided for @openSeatMapButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Open seat map'**
+  String get openSeatMapButton;
+
   /// No description provided for @bookingConfirmedMessage.
   ///
   /// In en, this message translates to:

@@ -176,6 +176,8 @@
   "browseAllSeatsButton": "ადგილის თავად არჩევა",
   "bookingRequestPlaceholderText": "თქვენი ჯავშნის მოთხოვნა გამოჩნდება ჯავშნების განყოფილებაში.",
   "visitBookingsButton": "ნახვა",
+  "seatMapLinkText": "ნახეთ {venue}-ის ყველა მაგიდა და თავად აირჩიეთ დრო.",
+  "openSeatMapButton": "მაგიდების რუკა",
   "bookingConfirmedMessage": "დადასტურდა! {seat} დაჯავშნილია.",
   "bookingDeclinedMessage": "უარყოფილია — ვენიუმ ვერ დააკმაყოფილა ეს მოთხოვნა.",
   "bookingDeniedDialogTitle": "ჯავშნის მოთხოვნა უარყოფილია",

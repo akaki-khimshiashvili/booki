@@ -285,6 +285,15 @@
   "browseAllSeatsButton": "Find seat myself",
   "bookingRequestPlaceholderText": "Your booking request will appear in the Bookings section.",
   "visitBookingsButton": "Visit",
+  "seatMapLinkText": "See every table at {venue} and pick a time yourself.",
+  "@seatMapLinkText": {
+    "placeholders": {
+      "venue": {
+        "type": "String"
+      }
+    }
+  },
+  "openSeatMapButton": "Open seat map",
   "bookingConfirmedMessage": "Confirmed! {seat} is booked.",
   "@bookingConfirmedMessage": {
     "placeholders": {

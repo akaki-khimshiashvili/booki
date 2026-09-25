@@ -590,6 +590,14 @@ class AppLocalizationsKa extends AppLocalizations {
   String get visitBookingsButton => 'ნახვა';
 
   @override
+  String seatMapLinkText(String venue) {
+    return 'ნახეთ $venue-ის ყველა მაგიდა და თავად აირჩიეთ დრო.';
+  }
+
+  @override
+  String get openSeatMapButton => 'მაგიდების რუკა';
+
+  @override
   String bookingConfirmedMessage(String seat) {
     return 'დადასტურდა! $seat დაჯავშნილია.';
   }

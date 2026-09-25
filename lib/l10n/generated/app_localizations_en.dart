@@ -586,6 +586,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get visitBookingsButton => 'Visit';
 
   @override
+  String seatMapLinkText(String venue) {
+    return 'See every table at $venue and pick a time yourself.';
+  }
+
+  @override
+  String get openSeatMapButton => 'Open seat map';
+
+  @override
   String bookingConfirmedMessage(String seat) {
     return 'Confirmed! $seat is booked.';
   }

@@ -10,6 +10,7 @@ import '../widgets/chat_history_drawer.dart';
 import '../widgets/chat_message_segments.dart';
 import '../widgets/chat_venue_card.dart';
 import '../widgets/chef_bot_avatar.dart';
+import '../widgets/seat_map_link_card.dart';
 import '../widgets/suggested_seat_card.dart';
 import '../widgets/typing_indicator.dart';
 import '../../../../core/providers/locale_provider.dart';
@@ -33,6 +34,9 @@ class ChatMessage {
   // restored from history that had one shows [BookingRequestPlaceholderCard]
   // instead of the (necessarily absent) live card.
   final bool hadSuggestedSeat;
+  // The venue's live seat map, when the AI couldn't put a table on a card
+  // (see SeatMapLink) — like suggestedSeat, only on a live reply.
+  final SeatMapLink? seatMap;
   // False for messages restored in bulk when opening a past conversation —
   // those should just appear, not materialize one-by-one like a wall of
   // notifications. True (the default) for a genuinely new message: the
@@ -46,6 +50,7 @@ class ChatMessage {
     this.venues = const [],
     this.suggestedSeat,
     bool? hadSuggestedSeat,
+    this.seatMap,
     this.animateIn = true,
     this.chefState = ChefBotState.completed,
   }) : hadSuggestedSeat = hadSuggestedSeat ?? suggestedSeat != null;
@@ -160,6 +165,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
             isUser: false,
             venues: result.venues,
             suggestedSeat: result.suggestedSeat,
+            seatMap: result.seatMap,
           ),
         );
         _sending = false;
@@ -658,6 +664,11 @@ class _ChatBubbleContent extends StatelessWidget {
           const Align(
             alignment: Alignment.centerLeft,
             child: BookingRequestPlaceholderCard(),
+          )
+        else if (!isUser && message.seatMap != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SeatMapLinkCard(link: message.seatMap!),
           ),
       ],
     );

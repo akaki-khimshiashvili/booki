@@ -87,6 +87,25 @@ class RecommendedVenue {
   }
 }
 
+/// The venue whose live seat map the AI points to when it couldn't put a
+/// table on a [SuggestedSeatInfo] card — details still missing, nothing free
+/// at the asked time, or fully booked — so the diner can always browse every
+/// table and time themselves instead of hitting a dead end. Ephemeral like
+/// the seat card: only on a reply that just came back from `sendMessage`.
+class SeatMapLink {
+  final String venueId;
+  final String venueTitle;
+
+  SeatMapLink({required this.venueId, required this.venueTitle});
+
+  factory SeatMapLink.fromJson(Map<String, dynamic> json) {
+    return SeatMapLink(
+      venueId: json['venueId'] as String,
+      venueTitle: json['venueTitle'] as String? ?? '',
+    );
+  }
+}
+
 /// A real, currently-available seat the AI found for the diner after they
 /// asked to book a table (see ai-chat's step 6b) — ephemeral, computed
 /// fresh on every `sendMessage` call, never persisted or replayed from

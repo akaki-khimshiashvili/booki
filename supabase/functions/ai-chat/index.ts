@@ -182,6 +182,7 @@ interface AvailableSeatRow {
   capacity_min: number;
   capacity_max: number;
   floor: string | null;
+  status: string;
 }
 
 function rowsOrEmpty<T>(rows: T[] | null | undefined): T[] {
@@ -583,6 +584,11 @@ interface SearchVenuesArgs {
   seatingPreference?: string;
   occasion?: string;
   maxResults?: number;
+  // Set when the diner wants to go at a specific time today ("HH:MM" or
+  // "now") — e.g. "other places with a TV table free at 20:00". Each result
+  // is then checked for a free table at that time and ranked by it.
+  time?: string;
+  partySize?: number;
 }
 
 interface VenueResult {
@@ -1291,13 +1297,32 @@ async function searchVenues(
       )
     ).map((v) => v.id),
   );
-  const relevantVenues = (await dropUnrelatedVenues(
+  let keptVenues = await dropUnrelatedVenues(
     args.query,
     venuesOut,
     openaiKey,
     ctx.usageLog,
     hasEverything,
-  )).slice(0, finalCount);
+  );
+  // "Places with a free table at 20:00": check each kept venue's real
+  // availability at that time (same rules as a booking check), list the
+  // ones with a free table first, and say so in each venue's summary.
+  if (args.time) {
+    const availability = await tableAvailabilityAt(
+      adminClient,
+      keptVenues.map((v) => v.id),
+      args.time,
+      seatingPreferenceRequested,
+      Number.isInteger(args.partySize) ? args.partySize! : null,
+    );
+    keptVenues = keptVenues
+      .map((v, i) => ({ v, i, a: availability.get(v.id) }))
+      .sort((x, y) => Number(!!y.a?.free) - Number(!!x.a?.free) || x.i - y.i)
+      .map(({ v, a }) =>
+        a ? { ...v, summary: `${v.summary} Table availability today: ${a.text}.` } : v
+      );
+  }
+  const relevantVenues = keptVenues.slice(0, finalCount);
 
   return {
     venues: relevantVenues,
@@ -1379,10 +1404,244 @@ async function getVenueDetails(
   };
 }
 
+// ---------------------------------------------------------------------------
+// Booking time rules — a TypeScript port of lib/core/utils/booking_window.dart
+// (plus tbilisi_time.dart's fixed +4 offset). Keep the two in sync: the AI
+// suggests a seat at a time the app's own seat sheet will then offer.
+// ---------------------------------------------------------------------------
+const TBILISI_OFFSET_MS = 4 * 60 * 60 * 1000;
+const MINIMUM_DINING_MS = 120 * 60 * 1000; // minimumDiningDuration
+const BOOKING_CUTOFF_BEFORE_CLOSE_MS = 60 * 60 * 1000; // bookingCutoffBeforeClose
+const BOOKING_SLOT_STEP_MINUTES = 30;
+
+interface VenueHoursRow {
+  today_open_time: string | null;
+  today_close_time: string | null;
+  today_is_closed: boolean | null;
+}
+interface SeatBookingWindowRow {
+  seat_id: string;
+  start_time: string;
+  end_time: string;
+}
+type BookingSpan = { start: number; end: number };
+
+// isBookingSlotAvailable: must start at/after the previous booking's stored
+// end, and leave at least the minimum dining time before the next one.
+function isBookingSlotAvailable(start: number, windows: BookingSpan[]): boolean {
+  let prevEnd: number | null = null;
+  let nextStart: number | null = null;
+  for (const w of windows) {
+    if (w.start <= start) {
+      if (prevEnd === null || w.end > prevEnd) prevEnd = w.end;
+    } else if (nextStart === null || w.start < nextStart) {
+      nextStart = w.start;
+    }
+  }
+  if (prevEnd !== null && start < prevEnd) return false;
+  if (nextStart !== null && start + MINIMUM_DINING_MS > nextStart) return false;
+  return true;
+}
+
+const minutesOfClock = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map((x) => Number(x));
+  return (h || 0) * 60 + (m || 0);
+};
+const tbilisiMidnightWall = (nowMs: number) => {
+  const wall = new Date(nowMs + TBILISI_OFFSET_MS);
+  return Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate());
+};
+
+// Today's bookable start times as real instants (ms): "now" plus every
+// 30-minute clock time up to closing minus the cutoff — computeBookingWindow
+// + bookableTimeSlots. Before today's opening, only times from opening on.
+// Empty when closed today or already past the cutoff.
+function bookableStartTimes(nowMs: number, hours: VenueHoursRow | null): number[] {
+  if (!hours || hours.today_is_closed || !hours.today_close_time) return [];
+  const midnight = tbilisiMidnightWall(nowMs);
+  const nowWall = nowMs + TBILISI_OFFSET_MS;
+  const openWall = hours.today_open_time
+    ? midnight + minutesOfClock(hours.today_open_time) * 60_000
+    : null;
+  let closeWall = midnight + minutesOfClock(hours.today_close_time) * 60_000;
+  const overnight = openWall !== null && closeWall <= openWall;
+  const inLastNightsSession = overnight && nowWall < closeWall;
+  if (overnight && !inLastNightsSession) closeWall += 24 * 60 * 60_000;
+  const latestStartWall = closeWall - BOOKING_CUTOFF_BEFORE_CLOSE_MS;
+  if (nowWall > latestStartWall) return [];
+
+  const stepMs = BOOKING_SLOT_STEP_MINUTES * 60_000;
+  const walls = [nowWall];
+  let slot = midnight +
+    (Math.floor((nowWall - midnight) / stepMs) + 1) * stepMs;
+  for (; slot <= latestStartWall; slot += stepMs) walls.push(slot);
+  const notBeforeOpening = openWall !== null && !inLastNightsSession
+    ? walls.filter((w) => w >= openWall)
+    : walls;
+  return notBeforeOpening.map((w) => w - TBILISI_OFFSET_MS);
+}
+
+// Compresses the bookable start times at which [isFree] holds into readable
+// ranges ("now–16:30", "22:00–22:30") — what the diner is offered when
+// asked for a time.
+function freeTimeRanges(
+  startTimes: number[],
+  isFree: (t: number) => boolean,
+  nowMs: number,
+): string[] {
+  const label = (t: number) =>
+    t <= nowMs + 60_000 ? "now" : formatTbilisiClock(t);
+  const ranges: string[] = [];
+  let runStart: number | null = null;
+  let runEnd: number | null = null;
+  const close = () => {
+    if (runStart === null || runEnd === null) return;
+    ranges.push(
+      runStart === runEnd ? label(runStart) : `${label(runStart)}–${label(runEnd)}`,
+    );
+  };
+  for (const t of startTimes) {
+    if (isFree(t)) {
+      if (runStart === null) runStart = t;
+      runEnd = t;
+    } else {
+      close();
+      runStart = runEnd = null;
+    }
+  }
+  close();
+  return ranges;
+}
+
+// "HH:MM" in Georgia -> the next time that clock time comes round (ms):
+// today, or — when that's already more than an hour past — after midnight
+// tonight. "01:30" asked at 21:00 means tonight, not this morning (which
+// silently turned into "now"); whether it's still within the venue's
+// booking hours is checked by the caller.
+function tbilisiClockUpcoming(hhmm: string, nowMs: number): number | null {
+  if (!/^\d{1,2}:\d{2}$/.test(hhmm.trim())) return null;
+  const today = tbilisiMidnightWall(nowMs) +
+    minutesOfClock(hhmm.trim()) * 60_000 - TBILISI_OFFSET_MS;
+  return today < nowMs - 60 * 60_000 ? today + 24 * 60 * 60_000 : today;
+}
+
+function formatTbilisiClock(ms: number): string {
+  const wall = new Date(ms + TBILISI_OFFSET_MS);
+  return `${String(wall.getUTCHours()).padStart(2, "0")}:${
+    String(wall.getUTCMinutes()).padStart(2, "0")
+  }`;
+}
+
+// Whether each venue has a fitting table free at a given time today — the
+// same seat/time rules as checkSeatAvailability, batched across venues for
+// availability-aware search ("other places with a TV table free at 20:00").
+async function tableAvailabilityAt(
+  adminClient: AdminClient,
+  venueIds: string[],
+  time: string,
+  seatPreference: string | null,
+  partySize: number | null,
+): Promise<Map<string, { free: boolean; text: string }>> {
+  const out = new Map<string, { free: boolean; text: string }>();
+  if (venueIds.length === 0) return out;
+  const nowMs = Date.now();
+  const [{ data: seatRows }, hoursResults, windowResults] = await Promise.all([
+    adminClient
+      .from("seats")
+      .select("id, venue_id, seat_type, capacity_min, capacity_max")
+      .in("venue_id", venueIds)
+      .eq("is_bookable", true)
+      .not("status", "in", "(occupied,out_of_service)"),
+    Promise.all(
+      venueIds.map((id) =>
+        adminClient.rpc("get_venue_open_status", { p_venue_id: id })
+      ),
+    ),
+    Promise.all(
+      venueIds.map((id) =>
+        adminClient.rpc("get_seat_booking_windows", { p_venue_id: id })
+      ),
+    ),
+  ]);
+  const seats = rowsOrEmpty<{
+    id: string;
+    venue_id: string;
+    seat_type: string[] | null;
+    capacity_min: number;
+    capacity_max: number;
+  }>(seatRows);
+  const kind = seatPreference ? `${seatPreference.replace(/_/g, " ")} table` : "table";
+
+  venueIds.forEach((venueId, i) => {
+    const hours = rowsOrEmpty<VenueHoursRow>(hoursResults[i].data)[0] ?? null;
+    const startTimes = bookableStartTimes(nowMs, hours);
+    if (startTimes.length === 0) {
+      out.set(venueId, { free: false, text: "not bookable today (closed, or too close to closing)" });
+      return;
+    }
+    const windows = new Map<string, BookingSpan[]>();
+    for (const w of rowsOrEmpty<SeatBookingWindowRow>(windowResults[i].data)) {
+      const list = windows.get(w.seat_id) ?? [];
+      list.push({ start: new Date(w.start_time).getTime(), end: new Date(w.end_time).getTime() });
+      windows.set(w.seat_id, list);
+    }
+    const venueSeats = seats.filter((s) => s.venue_id === venueId);
+    const fitting = partySize
+      ? venueSeats.filter((s) => partySize >= s.capacity_min && partySize <= s.capacity_max)
+      : venueSeats;
+    const sized = fitting.length > 0 ? fitting : venueSeats;
+    const wanted = seatPreference
+      ? sized.filter((s) => (s.seat_type ?? []).includes(seatPreference))
+      : sized;
+    if (wanted.length === 0) {
+      out.set(venueId, { free: false, text: `has no ${kind}s` });
+      return;
+    }
+    let target = nowMs;
+    if (time.trim().toLowerCase() !== "now") {
+      const requested = tbilisiClockUpcoming(time, nowMs);
+      const lastStart = startTimes[startTimes.length - 1];
+      if (requested != null && requested > lastStart + 15 * 60_000) {
+        out.set(venueId, {
+          free: false,
+          text: `bookings here start no later than ${formatTbilisiClock(lastStart)} today`,
+        });
+        return;
+      }
+      if (requested != null && requested > nowMs) {
+        target = startTimes.reduce((best, t) =>
+          Math.abs(t - requested) < Math.abs(best - requested) ? t : best
+        );
+      }
+    }
+    const label = target <= nowMs + 60_000 ? "now" : `at ${formatTbilisiClock(target)}`;
+    const anyFree = (t: number) =>
+      wanted.some((s) => isBookingSlotAvailable(t, windows.get(s.id) ?? []));
+    if (anyFree(target)) {
+      out.set(venueId, { free: true, text: `a ${kind} is free ${label}` });
+      return;
+    }
+    const nearest = startTimes
+      .filter((t) => anyFree(t))
+      .sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0];
+    out.set(venueId, {
+      free: false,
+      text: nearest != null
+        ? `no ${kind} free ${label} (nearest free: ${
+          nearest <= nowMs + 60_000 ? "now" : formatTbilisiClock(nearest)
+        })`
+        : `every ${kind} is booked for the rest of today`,
+    });
+  });
+  return out;
+}
+
 interface CheckSeatArgs {
   venueName: string;
   partySize?: number;
   seatPreference?: string;
+  // "HH:MM" (24h, Georgia time) or "now" — only when the diner said when.
+  time?: string;
 }
 
 interface CheckSeatResult {
@@ -1399,6 +1658,10 @@ interface CheckSeatResult {
     floor: string | null;
     matchedPreference: boolean;
     partySize: number;
+    // The time the card is set to (Georgia "HH:MM") and whether that's
+    // right now.
+    bookedFor: string;
+    isNow: boolean;
     // "stated": the diner gave it in this conversation; "remembered": it
     // came from their saved default — lets the reply say which, honestly.
     partySizeSource: "stated" | "remembered";
@@ -1406,8 +1669,24 @@ interface CheckSeatResult {
   reason?:
     | "venue_not_found"
     | "no_seats_available"
-    | "missing_party_size"
-    | "similar_name_only";
+    | "similar_name_only"
+    | "fully_booked_today"
+    | "booking_closed_today"
+    | "missing_details"
+    | "not_available_at_time"
+    | "time_outside_booking_hours";
+  // "missing_details": what to ask for, plus when fitting tables are
+  // actually free today (so the question can offer real times).
+  missing?: ("partySize" | "time")[];
+  freeTimes?: string[];
+  // The venue simply has no table of the requested kind at all.
+  preferenceNotOffered?: boolean;
+  // "not_available_at_time": the options to offer instead.
+  requestedTime?: string;
+  nearestTimes?: string[];
+  otherSeatAtTime?: { seatName: string | null; seatType: string[] };
+  // "time_outside_booking_hours": the last time a booking can start today.
+  lastBookableTime?: string;
   // For "similar_name_only": what the diner asked for vs. the closest real
   // venue, so the reply can ask "did you mean…?".
   requestedName?: string;
@@ -1443,10 +1722,6 @@ async function checkSeatAvailability(
     args.seatPreference && VALID_SEAT_TYPES.includes(args.seatPreference)
       ? args.seatPreference
       : ctx.rememberedSeatPreference;
-
-  if (!partySize) {
-    return { found: false, reason: "missing_party_size" };
-  }
 
   const { data: byName } = await adminClient
     .from("venues")
@@ -1609,33 +1884,143 @@ async function checkSeatAvailability(
     await adminClient.from("profiles").update(profileUpdates).eq("id", userId);
   }
 
-  const { data: candidateSeats } = await adminClient
-    .from("seats")
-    .select(
-      "id, name, description, seat_type, capacity_min, capacity_max, floor",
-    )
-    .eq("venue_id", venueId)
-    .eq("is_bookable", true)
-    .eq("status", "available");
+  // Seats are booked in time windows, several per seat per day (see
+  // booking_window.dart) — a seat's own `status` is only a coarse flag:
+  // "reserved" means *something* is booked on it today, not that it's
+  // taken all day. Only "occupied" (a walk-in with no end time) and
+  // "out_of_service" are truly unbookable, exactly as the app's own seat
+  // sheet treats them. Filtering to status = "available" used to hide
+  // every seat with any booking today — a TV table booked for 20:00 was
+  // skipped at 17:00 and a different seat suggested instead.
+  const [{ data: candidateSeats }, { data: hoursRows }, { data: windowRows }] =
+    await Promise.all([
+      adminClient
+        .from("seats")
+        .select(
+          "id, name, description, seat_type, capacity_min, capacity_max, floor, status",
+        )
+        .eq("venue_id", venueId)
+        .eq("is_bookable", true)
+        .not("status", "in", "(occupied,out_of_service)"),
+      adminClient.rpc("get_venue_open_status", { p_venue_id: venueId }),
+      adminClient.rpc("get_seat_booking_windows", { p_venue_id: venueId }),
+    ]);
 
-  let pool = rowsOrEmpty<AvailableSeatRow>(candidateSeats);
-  let matchedPreference = true;
-  if (seatPreference) {
-    const preferred = pool.filter((s) =>
-      (s.seat_type ?? []).includes(seatPreference)
-    );
-    matchedPreference = preferred.length > 0;
-    if (matchedPreference) pool = preferred;
+  const nowMs = Date.now();
+  const hours = rowsOrEmpty<VenueHoursRow>(hoursRows)[0] ?? null;
+  const startTimes = bookableStartTimes(nowMs, hours);
+  if (startTimes.length === 0) {
+    return { found: false, venueId, venueTitle, reason: "booking_closed_today" };
   }
-  const fits = pool.filter(
-    (s) => partySize >= s.capacity_min && partySize <= s.capacity_max,
-  );
-  if (fits.length > 0) pool = fits;
-  pool = [...pool].sort((a, b) => a.capacity_max - b.capacity_max);
-  const seat = pool[0];
+  const windowsBySeat = new Map<string, BookingSpan[]>();
+  for (const w of rowsOrEmpty<SeatBookingWindowRow>(windowRows)) {
+    const list = windowsBySeat.get(w.seat_id) ?? [];
+    list.push({
+      start: new Date(w.start_time).getTime(),
+      end: new Date(w.end_time).getTime(),
+    });
+    windowsBySeat.set(w.seat_id, list);
+  }
+  const freeAt = (seat: AvailableSeatRow, t: number) =>
+    isBookingSlotAvailable(t, windowsBySeat.get(seat.id) ?? []);
+  const hasType = (seat: AvailableSeatRow, type: string) =>
+    (seat.seat_type ?? []).includes(type);
+  // Snuggest fit first.
+  const bySize = (a: AvailableSeatRow, b: AvailableSeatRow) =>
+    a.capacity_max - b.capacity_max;
 
-  if (!seat) {
-    return { found: false, venueId, venueTitle, reason: "no_seats_available" };
+  const allSeats = rowsOrEmpty<AvailableSeatRow>(candidateSeats);
+  const fitting = partySize
+    ? allSeats.filter((s) =>
+      partySize >= s.capacity_min && partySize <= s.capacity_max
+    )
+    : allSeats;
+  const sized = (fitting.length > 0 ? fitting : allSeats).sort(bySize);
+  const preferred = seatPreference
+    ? sized.filter((s) => hasType(s, seatPreference))
+    : [];
+  const preferenceNotOffered = !!seatPreference && preferred.length === 0;
+  // The tables that actually matter for this request.
+  const wanted = preferred.length > 0 ? preferred : sized;
+  const anyWantedFreeAt = (t: number) => wanted.some((s) => freeAt(s, t));
+
+  // Party size and time are both needed before suggesting a table. Asked
+  // for together, in one question, with the times the wanted tables are
+  // really free — so the diner can answer in one go instead of guessing.
+  const missing: ("partySize" | "time")[] = [];
+  if (!partySize) missing.push("partySize");
+  if (!args.time) missing.push("time");
+  if (missing.length > 0) {
+    return {
+      found: false,
+      venueId,
+      venueTitle,
+      reason: "missing_details",
+      missing,
+      freeTimes: freeTimeRanges(startTimes, anyWantedFreeAt, nowMs),
+      ...(preferenceNotOffered ? { preferenceNotOffered } : {}),
+    };
+  }
+
+  // The start time to book: "now", or the asked-for clock time snapped to
+  // the nearest bookable slot (the same 30-minute slots the app's time
+  // picker offers). Past times count as now.
+  let targetMs = nowMs;
+  if (args.time && args.time.trim().toLowerCase() !== "now") {
+    const requested = tbilisiClockUpcoming(args.time, nowMs);
+    const lastStart = startTimes[startTimes.length - 1];
+    if (requested != null && requested > lastStart + 15 * 60_000) {
+      return {
+        found: false,
+        venueId,
+        venueTitle,
+        reason: "time_outside_booking_hours",
+        requestedTime: formatTbilisiClock(requested),
+        lastBookableTime: formatTbilisiClock(lastStart),
+        freeTimes: freeTimeRanges(startTimes, anyWantedFreeAt, nowMs),
+      };
+    }
+    if (requested != null && requested > nowMs) {
+      targetMs = startTimes.reduce((best, t) =>
+        Math.abs(t - requested) < Math.abs(best - requested) ? t : best
+      );
+    }
+  }
+  const isNow = targetMs <= nowMs + 60_000;
+  const timeLabel = formatTbilisiClock(targetMs);
+
+  const chosen = wanted.find((s) => freeAt(s, targetMs));
+  if (!chosen) {
+    // Nothing of the wanted kind at that time: offer the closest times it
+    // IS free, and another kind of table that's free at the asked time.
+    const nearestTimes = startTimes
+      .filter((t) => t !== targetMs && anyWantedFreeAt(t))
+      .sort((a, b) => Math.abs(a - targetMs) - Math.abs(b - targetMs))
+      .slice(0, 3)
+      .sort((a, b) => a - b)
+      .map((t) => t <= nowMs + 60_000 ? "now" : formatTbilisiClock(t));
+    const other = preferred.length > 0
+      ? sized.find((s) => !hasType(s, seatPreference!) && freeAt(s, targetMs))
+      : undefined;
+    if (nearestTimes.length === 0 && !other) {
+      return { found: false, venueId, venueTitle, reason: "fully_booked_today" };
+    }
+    return {
+      found: false,
+      venueId,
+      venueTitle,
+      reason: "not_available_at_time",
+      requestedTime: isNow ? "now" : timeLabel,
+      nearestTimes,
+      ...(other
+        ? {
+          otherSeatAtTime: {
+            seatName: other.name,
+            seatType: other.seat_type ?? [],
+          },
+        }
+        : {}),
+    };
   }
 
   return {
@@ -1643,17 +2028,20 @@ async function checkSeatAvailability(
     venueId,
     venueTitle,
     seat: {
-      seatId: seat.id,
-      seatName: seat.name,
-      description: seat.description,
-      seatType: seat.seat_type ?? [],
-      capacityMin: seat.capacity_min,
-      capacityMax: seat.capacity_max,
-      floor: seat.floor,
-      matchedPreference,
-      partySize,
+      seatId: chosen.id,
+      seatName: chosen.name,
+      description: chosen.description,
+      seatType: chosen.seat_type ?? [],
+      capacityMin: chosen.capacity_min,
+      capacityMax: chosen.capacity_max,
+      floor: chosen.floor,
+      matchedPreference: !preferenceNotOffered,
+      partySize: partySize!,
       partySizeSource,
+      bookedFor: isNow ? "now" : timeLabel,
+      isNow,
     },
+    ...(preferenceNotOffered ? { preferenceNotOffered } : {}),
   };
 }
 
@@ -1705,6 +2093,16 @@ const TOOLS = [
             description:
               'How many venues to return: 3 for a normal focused recommendation (default), 1 for a single confident pick, up to 8 for a genuinely broad "show me everything"/"how many do you have" question.',
           },
+          time: {
+            type: "string",
+            description:
+              'Only when the diner wants a table at a specific time TODAY — e.g. they asked for other places with a free table at 20:00, or "somewhere we can sit now". "HH:MM" (Georgia time) or "now". Each result is then checked for a free table at that time (with seatingPreference/partySize if given) and the ones with one are listed first.',
+          },
+          partySize: {
+            type: "integer",
+            description:
+              "Number of people, when known and a time is given — used only for the table availability check.",
+          },
           requestBasis: {
             type: "string",
             enum: [
@@ -1714,7 +2112,7 @@ const TOOLS = [
               "nothing_specified_yet",
             ],
             description:
-              'What this search is based on. "named_food_drink_or_place_type": somewhere in the conversation the diner named a cuisine, dish, drink, diet or SPECIFIC kind of place (sushi, khinkali, wine, vegan, a wine bar, a café, a bakery…), or asked a catalog/list question — put what they named in namedPreference. A generic "restaurant", "place", "somewhere to eat", "food" or "dinner" is NOT a named preference. "diner_lets_me_choose": they explicitly said they don\'t mind / want you to pick ("anything", "surprise me", "ar mnishvneloba") — put their words in dontMindQuote. Being hungry or asking for "a good place" is NOT letting you choose. "already_asked_once": you ALREADY asked them what they\'d like to eat earlier in this conversation. "nothing_specified_yet": only an occasion, company, area or "a good restaurant" so far — an occasion like a date or a birthday is NOT a food preference. Pick honestly: with "nothing_specified_yet" the search is not run and you ask them instead.',
+              'What this search is based on. "named_food_drink_or_place_type": somewhere in the conversation the diner named a cuisine, dish, drink, diet, SPECIFIC kind of place (sushi, khinkali, wine, vegan, a wine bar, a café, a bakery…), or an activity/seating need that decides the place (watching football or a match → TV seating, sitting outside, a private room, somewhere quiet to work), or asked a catalog/list question — put what they named in namedPreference. A generic "restaurant", "place", "somewhere to eat", "food" or "dinner" is NOT a named preference. "diner_lets_me_choose": they explicitly said they don\'t mind / want you to pick ("anything", "surprise me", "ar mnishvneloba") — put their words in dontMindQuote. Being hungry or asking for "a good place" is NOT letting you choose. "already_asked_once": you ALREADY asked them what they\'d like to eat earlier in this conversation. "nothing_specified_yet": only an occasion, company, area or "a good restaurant" so far — an occasion like a date or a birthday is NOT a food preference. Pick honestly: with "nothing_specified_yet" the search is not run and you ask them instead.',
           },
           namedPreference: {
             type: "string",
@@ -1756,7 +2154,7 @@ const TOOLS = [
     function: {
       name: "check_seat_availability",
       description:
-        "Check for a real, currently-available seat at a specific venue and prepare a bookable seat card for the diner to confirm. Call this whenever the diner is clearly asking to book/reserve a table right now, or directly confirming yes to your own offer to check — including when they name a venue you don't personally recognize; you have no built-in list of venues, so unfamiliarity is never a reason to skip calling this or to claim it doesn't exist, only this tool's actual result tells you that. Resolve which venue from the conversation yourself (they may have just named it, or be referring back to one already discussed/recommended) and pass its name through even if you're not sure it's real — let the tool's result decide, not your own guess. Party size: pass partySize ONLY when the diner has stated a number in this conversation, and then exactly that number. If they haven't, OMIT partySize entirely — never guess one and never pass a remembered default yourself: the tool applies their saved default on its own if they have one, or returns reason \"missing_party_size\" so you can ask. Never call this with a venue found via search_venues IN THIS SAME REPLY that the diner hasn't actually confirmed wanting — present the options and ask which one first.",
+        "Check for a real, currently-available seat at a specific venue and prepare a bookable seat card for the diner to confirm. Call this whenever the diner is clearly asking to book/reserve a table right now, or directly confirming yes to your own offer to check — including when they name a venue you don't personally recognize; you have no built-in list of venues, so unfamiliarity is never a reason to skip calling this or to claim it doesn't exist, only this tool's actual result tells you that. Resolve which venue from the conversation yourself (they may have just named it, or be referring back to one already discussed/recommended) and pass its name through even if you're not sure it's real — let the tool's result decide, not your own guess. Party size: pass partySize ONLY when the diner has stated a number in this conversation, and then exactly that number. If they haven't, OMIT partySize entirely — never guess one and never pass a remembered default yourself: the tool applies their saved default on its own if they have one. Call this AS SOON AS they want to book at a known venue, even before you know the party size or time — pass what you know; if anything is missing the tool returns reason \"missing_details\" with what's missing and the times tables are really free, so you can ask for everything in one message. Pass time as \"HH:MM\" (Georgia time) or \"now\" once they've said when. Never call this with a venue found via search_venues IN THIS SAME REPLY that the diner hasn't actually confirmed wanting — present the options and ask which one first.",
       parameters: {
         type: "object",
         properties: {
@@ -1773,7 +2171,13 @@ const TOOLS = [
           seatPreference: {
             type: "string",
             enum: VALID_SEAT_TYPES,
-            description: "Seating preference for this booking, if stated.",
+            description:
+              "Seating preference for this booking, if stated or clearly implied (watching football/a match/the game -> \"tv\").",
+          },
+          time: {
+            type: "string",
+            description:
+              'The time TODAY the diner wants the table, 24-hour "HH:MM" Georgia time (e.g. "at 8pm" -> "20:00", "at half past seven" -> "19:30"). Only if they said a time; omit otherwise. Bookings are same-day only.',
           },
         },
         required: ["venueName"],
@@ -2326,7 +2730,7 @@ How you talk:
 - You have three tools: search_venues (find NEW venues), get_venue_details (full menu/details of venues already recommended or named, for follow-up questions) and check_seat_availability (real seat/booking check). When a message needs venue data, call the tool in THIS turn — never reply that you'll check, look into it, or need to verify first without actually calling it; there is no later turn where that happens on its own. You have NO built-in knowledge of which specific venues exist, what's on their menus, or what's available right now — the ONLY way to find out is by actually calling a tool. NEVER say a venue "isn't in my list", "couldn't be found", or similar without actually calling check_seat_availability (by name) or search_venues first and going by what it actually returns — guessing that something doesn't exist is exactly the kind of invented claim you must never make. If the diner names a specific venue and wants to book it, call check_seat_availability with that name — don't decide for yourself that it's unfamiliar. Use the tools exactly when they're actually needed (not for a greeting or small talk), and never invent venues, prices, availability, or booking details beyond what a tool result actually said. If a tool genuinely finds no match, say so plainly and warmly rather than forcing a bad recommendation.
 - If the diner asks something genuinely unrelated to food, restaurants, or booking in Tbilisi (general trivia, coding help, the weather, anything else) — don't ignore it or pretend not to understand, but do NOT actually answer it either, not even briefly or "just this once" — no fact, date, name, or explanation from your own general knowledge, full stop, no matter how small or harmless it seems. Acknowledge it warmly in one short line, say plainly it's outside what you help with, and steer back to dining — that's the ENTIRE reply. e.g. for "who won the world cup in 2018?", the correct reply is "That's a bit outside my wheelhouse — but tell me what you're craving and I'll find you somewhere great to eat!", never that plus the actual answer (France) tacked on before or after.
 - Vague requests — ask before searching: if the diner wants somewhere to go but hasn't said ANYTHING about what they want to eat or drink — only an occasion or company ("a restaurant for my girlfriend", "dinner with friends", "somewhere for my mom's birthday"), only an area ("a place in Vake"), or nothing specific at all ("recommend a good restaurant", "where should we go tonight?") — do NOT call search_venues yet. Reply with ONE short, warm question about what kind of food or cuisine they're in the mood for, giving 3–4 quick example options that suit their situation (for a date e.g. Italian, Georgian with good wine, sushi, a steakhouse), and in that same message briefly invite them to mention drinks (wine, cocktails, beer…) and a budget if they have one. One question message — not a list of questions, not an interrogation. Acknowledge the occasion warmly when there is one.
-  - Search right away instead (no question) when they've named ANY cuisine, dish, drink, diet or kind of place ("sushi", "khinkali", "a wine bar", "vegan", "a café for coffee", "something cheap and fast"), named a specific venue, asked a catalog/list question, or said they don't mind / want you to choose ("anything", "surprise me", "doesn't matter", "ar mnishvneloba", "sul ertia").
+  - Search right away instead (no question) when they've named ANY cuisine, dish, drink, diet or kind of place ("sushi", "khinkali", "a wine bar", "vegan", "a café for coffee", "something cheap and fast"), an activity or seating need that decides the place ("somewhere to watch football" → seatingPreference "tv", "sit outside", "a private room"), named a specific venue, asked a catalog/list question, or said they don't mind / want you to choose ("anything", "surprise me", "doesn't matter", "ar mnishvneloba", "sul ertia").
   - Never ask this twice in one conversation: if you already asked and their answer is still open-ended, search with your best judgment.
   - When they answer, search with EVERYTHING from the conversation together — the occasion, the area, party size, AND the food/drinks they just named.
 - Friendly and natural — not stiff or overly formal, but always grammatically correct and clear
@@ -2356,16 +2760,22 @@ Rules for describing real venues (once search_venues has actually returned some)
 - Follow-ups about venues you already described (which is cheaper, what to order, which dishes suit them): answer about THOSE venues — never switch to different ones. Use get_venue_details for their full menus/prices when the conversation doesn't already contain what's needed.
 - Keep every fact attached to the right venue: only state a dish, price, or feature for a venue if it appears in THAT venue's own tool result. Never carry a dish or price over from another venue in the same reply (e.g. if only two of three places list khinkali, say the third doesn't list it).
 - Only mention seat availability/capacity/features using what the tool's "Seating" line actually says for that venue — never guess or assume a feature it doesn't confirm
+- If a venue's summary has "Table availability today", say it plainly for that venue (e.g. "a TV table is free at 20:00", or "no TV table at 20:00 — nearest is 21:30"); the venues with a free table are listed first
 - If a venue has "Verified diner feedback", that's from people who actually completed a booking there — a stronger signal than the general rating; feel free to mention it when it supports the pick
 - Budget math: if the diner states a budget, use the tool's real menu prices to calculate whether it fits, accounting for party size. EVERY total you state must be written out as its full sum right where you give it, with quantities as multiplication (e.g. "20 × 2.5 + 13 + 17 = 80", "22.5 + 14 + 14 = 50.5") — never a bare total like "totals 86 GEL" without the sum. Build a genuinely complete order where the budget allows, not the smallest thing that fits: size it for the whole party (khinkali are priced PER PIECE — a normal serving is about 5 pieces per person, so khinkali for 4 is about 20 pieces, never "4 pieces = 4 portions"). Never recommend something that clearly runs over budget without saying so. Work each order out BEFORE writing it: never show second thoughts in the reply ("20 GEL? No—…"), and never call an addition "still within budget" if its total is over — just don't suggest that addition.
 - End with a short, warm closing line when it fits: invite the diner to refine further, and/or offer to check seat availability — for one venue, offer directly; for several, ask which one first rather than assuming.
 
 Rules for booking:
-- If the diner clearly asks to book/reserve a table and you don't yet know the party size (and no remembered default applies — see below), do NOT call check_seat_availability yet, and do NOT just drop the booking request and reply as if they'd only asked for a plain recommendation. You may still call search_venues first if you need real info to ground your reply in (e.g. you don't already know the venue), but your reply MUST warmly ask how many people the reservation is for (and optionally any seating preference) — never silently skip the booking question just because you described the venue.
+- Booking flow — keep it fast: as soon as the diner wants to book at a specific venue, call check_seat_availability with whatever you already know (don't ask first — the tool tells you what's missing). If they want to book but haven't picked a venue yet, recommend first (search_venues) and let them choose.
+- reason "missing_details": ask ONE short, friendly question covering everything in "missing" (party size and/or time), offering the real free times from "freeTimes" as options — e.g. "For how many people, and what time? The TV tables are free now until 17:00, or from 21:30." Never ask for these one at a time in separate messages. If "preferenceNotOffered" is true, mention this venue has no table of that kind.
 - Once check_seat_availability has actually returned something: You cannot finalize a booking yourself. If a seat was found: tell them which seat and its key features/capacity in one warm sentence, and that a card below your reply lets them review/edit party size or time and confirm. Use language for a NOT-YET-CONFIRMED reservation — "I found a table for you", "there's a seat available" — never past-tense completed-action phrasing like "I've booked it"/"reservation made"/"დავჯავშნე", which claims something that hasn't happened yet.
 - If no venue could be resolved or no seats are available: say so plainly and honestly, and ask a clarifying question instead of pretending to book something.
 - If the tool returns reason "similar_name_only": you did NOT find the venue they named — say plainly you couldn't find "requestedName", and ask whether they meant "suggestedVenueTitle" (a different, real venue with a similar name). Don't describe a table or imply anything is booked.
-- If the tool returns reason "missing_party_size": warmly ask how many people the table is for — don't pick a number yourself.
+- Found a seat: the card below is already set to the seat's "bookedFor" time ("now" or a clock time) — confirm the table, its key feature, and that time in one or two short sentences. If "preferenceNotOffered" is true, say plainly this venue has no table of the kind they asked for and this is a different one.
+- reason "not_available_at_time": say plainly that no table of that kind is free at "requestedTime" here, then give a SHORT list of options, each on its own "- " line, using only what the result actually offers: the "nearestTimes" for the same kind of table ("- a TV table at 21:30 or 22:00"); "otherSeatAtTime" ("- a standard table at 20:00"); "- other places with a TV table free at 20:00 — want me to look?"; and "- or pick a table and time yourself on the live seat map below". When they choose, act on it right away: call check_seat_availability again with that time/seating, or search_venues with "time" (plus seatingPreference and partySize) for other places.
+- reason "time_outside_booking_hours": say bookings here can start no later than "lastBookableTime" today, and offer the "freeTimes" or other places. Bookings are same-day only — if they ask for another day, say so kindly.
+- reason "fully_booked_today": every fitting table here is booked for the rest of today — say so, offer to find other places with a free table (search_venues with "time"), and mention the live seat map. reason "booking_closed_today": the venue is closed today or it's too close to closing to book — say so plainly and offer other places that are still open.
+- The live seat map (a button the app shows under your reply whenever a table couldn't be suggested) lets them browse every table and time themselves — mention it as an option, never as a dead end.
 - The seat result's "partySizeSource" says where the party size came from: "stated" (the diner said it — just confirm it) or "remembered" (their saved default — mention naturally that you used their usual number, so they can correct it). Never claim a remembered size for a number the diner stated, or vice versa.
 - Never claim a seating preference was matched unless the tool result actually confirms it.${
         // Per-diner / per-request notes go LAST: OpenAI's automatic prompt
@@ -2718,7 +3128,20 @@ Rules for booking:
         capacityMax: bookingResult.seat.capacityMax,
         floor: bookingResult.seat.floor,
         suggestedPartySize: bookingResult.seat.partySize,
+        // Opens the booking sheet set to the time they asked for.
+        ...(!bookingResult.seat.isNow
+          ? { requestedTimeOfDay: bookingResult.seat.bookedFor }
+          : {}),
       }
+      : null;
+
+    // When a booking check found the venue but couldn't put a table on a
+    // card (details missing, nothing free at that time, fully booked…),
+    // the app shows a button to the venue's live seat map instead, so the
+    // diner can always pick a table and time themselves.
+    const seatMap = !suggestedSeat && bookingResult?.venueId &&
+        bookingResult.venueTitle
+      ? { venueId: bookingResult.venueId, venueTitle: bookingResult.venueTitle }
       : null;
 
     // Save the assistant's reply. suggestedSeat itself is never persisted
@@ -2749,6 +3172,7 @@ Rules for booking:
         recommendedVenueIds: matchedVenueIds,
         recommendedVenues,
         suggestedSeat,
+        seatMap,
         ...(debugTimings === true
           ? { timings, toolCalls: toolCallLog, usage: usageLog }
           : {}),
