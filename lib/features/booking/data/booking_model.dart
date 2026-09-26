@@ -10,6 +10,7 @@ class Booking {
   final DateTime? endTime;
   final String status;
   final DateTime? feedbackPromptedAt;
+
   /// Set together with status='cancelled' by whoever declined this --
   /// 'food_unavailable' (staff had flagged dish(es) unavailable; see
   /// [declineNote] for which), 'seat_conflict' (a different pending
@@ -18,9 +19,14 @@ class Booking {
   /// for a plain decline with no specific reason given. See
   /// BookingOutcomeListener for where this actually gets shown.
   final String? declineReason;
+
   /// Only meaningful when [declineReason] is 'food_unavailable' -- the
   /// comma-joined names of the dish(es) staff marked unavailable.
   final String? declineNote;
+
+  /// When the diner answered the one-hour "Still coming?" reminder with
+  /// "I'm coming" (see respond_to_booking_reminder) -- null until then.
+  final DateTime? guestConfirmedAt;
 
   const Booking({
     required this.id,
@@ -33,6 +39,7 @@ class Booking {
     this.feedbackPromptedAt,
     this.declineReason,
     this.declineNote,
+    this.guestConfirmedAt,
   });
 
   bool get isPending => status == 'pending';
@@ -65,6 +72,21 @@ class Booking {
   /// it any time), or a resolved (declined/expired) one to clear away.
   bool get isDeletable => !isActive;
 
+  /// How long before a confirmed booking the "Still coming?" reminder
+  /// fires (as a scheduled notification) and the booking card starts
+  /// asking for an answer.
+  static const reminderLead = Duration(hours: 1);
+
+  DateTime get reminderAt => startTime.subtract(reminderLead);
+
+  /// Confirmed, not answered yet, and inside the reminder window -- from an
+  /// hour before the start until the booking's time is over.
+  bool needsArrivalAnswer(DateTime now) =>
+      isConfirmed &&
+      guestConfirmedAt == null &&
+      !now.isBefore(reminderAt) &&
+      !isExpired;
+
   factory Booking.fromJson(Map<String, dynamic> json) {
     return Booking(
       id: json['id'] as String,
@@ -81,6 +103,9 @@ class Booking {
           : null,
       declineReason: json['decline_reason'] as String?,
       declineNote: json['decline_note'] as String?,
+      guestConfirmedAt: json['guest_confirmed_at'] != null
+          ? DateTime.parse(json['guest_confirmed_at'] as String)
+          : null,
     );
   }
 }
@@ -91,12 +116,14 @@ class BookingWithDetails {
   final Booking booking;
   final String venueTitle;
   final String seatName;
+  final String? seatFloor;
   final String? venueCoverImagePath;
 
   const BookingWithDetails({
     required this.booking,
     required this.venueTitle,
     required this.seatName,
+    this.seatFloor,
     this.venueCoverImagePath,
   });
 
@@ -107,6 +134,7 @@ class BookingWithDetails {
       booking: Booking.fromJson(json),
       venueTitle: venue?['title'] as String? ?? 'Venue',
       seatName: seat?['name'] as String? ?? 'Seat',
+      seatFloor: seat?['floor'] as String?,
       venueCoverImagePath: venue?['cover_image_path'] as String?,
     );
   }
@@ -117,8 +145,6 @@ class BookingWithDetails {
   String? get venueCoverImageUrl {
     final path = venueCoverImagePath;
     if (path == null) return null;
-    return SupabaseConfig.client.storage
-        .from('venue-media')
-        .getPublicUrl(path);
+    return SupabaseConfig.client.storage.from('venue-media').getPublicUrl(path);
   }
 }

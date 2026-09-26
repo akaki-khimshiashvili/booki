@@ -1004,4 +1004,90 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get offersCategoryButtonGamingHub => 'Gaming hub';
+
+  @override
+  String reminderNotificationTitle(String venue) {
+    return 'Still coming to $venue?';
+  }
+
+  @override
+  String reminderNotificationBody(String seat, String time) {
+    return '$seat is booked for you at $time. Tap to let the venue know you\'re on your way, or cancel if plans changed.';
+  }
+
+  @override
+  String arrivalPromptTitle(String time) {
+    return 'Still coming at $time?';
+  }
+
+  @override
+  String arrivalPromptBody(String venue) {
+    return 'Let $venue know you\'re on your way — or free the table if your plans changed.';
+  }
+
+  @override
+  String get arrivalComingButton => 'I\'m coming';
+
+  @override
+  String get arrivalCancelButton => 'Cancel booking';
+
+  @override
+  String get arrivalConfirmedLabel => 'You confirmed you\'re coming';
+
+  @override
+  String get arrivalCancelConfirmTitle => 'Cancel this booking?';
+
+  @override
+  String get arrivalCancelConfirmMessage =>
+      'Your table will be released for other guests. This can\'t be undone.';
+
+  @override
+  String get arrivalAnswerFailedMessage =>
+      'Couldn\'t send your answer. Check your connection and try again.';
+
+  @override
+  String get bookingTimeLabel => 'Time';
+
+  @override
+  String get bookingGuestsLabel => 'Guests';
+
+  @override
+  String get bookingFoodLabel => 'Food';
+
+  @override
+  String get todayLabel => 'Today';
+
+  @override
+  String get noFoodOrderedLabel => 'None yet';
+
+  @override
+  String dishCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dishes',
+      one: '1 dish',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String priceGel(String amount) {
+    return '$amount GEL';
+  }
+
+  @override
+  String moreOrderItems(int count) {
+    return '+$count more';
+  }
+
+  @override
+  String get liveSeatingButton => 'Live seating';
+
+  @override
+  String get venuePageButton => 'Venue page';
+
+  @override
+  String get noFoodOrderedMessage =>
+      'You haven\'t ordered any food for this booking.';
 }

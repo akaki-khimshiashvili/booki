@@ -1843,6 +1843,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Gaming hub'**
   String get offersCategoryButtonGamingHub;
+
+  /// No description provided for @reminderNotificationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Still coming to {venue}?'**
+  String reminderNotificationTitle(String venue);
+
+  /// No description provided for @reminderNotificationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{seat} is booked for you at {time}. Tap to let the venue know you\'re on your way, or cancel if plans changed.'**
+  String reminderNotificationBody(String seat, String time);
+
+  /// No description provided for @arrivalPromptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Still coming at {time}?'**
+  String arrivalPromptTitle(String time);
+
+  /// No description provided for @arrivalPromptBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Let {venue} know you\'re on your way — or free the table if your plans changed.'**
+  String arrivalPromptBody(String venue);
+
+  /// No description provided for @arrivalComingButton.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m coming'**
+  String get arrivalComingButton;
+
+  /// No description provided for @arrivalCancelButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel booking'**
+  String get arrivalCancelButton;
+
+  /// No description provided for @arrivalConfirmedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'You confirmed you\'re coming'**
+  String get arrivalConfirmedLabel;
+
+  /// No description provided for @arrivalCancelConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this booking?'**
+  String get arrivalCancelConfirmTitle;
+
+  /// No description provided for @arrivalCancelConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your table will be released for other guests. This can\'t be undone.'**
+  String get arrivalCancelConfirmMessage;
+
+  /// No description provided for @arrivalAnswerFailedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send your answer. Check your connection and try again.'**
+  String get arrivalAnswerFailedMessage;
+
+  /// No description provided for @bookingTimeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get bookingTimeLabel;
+
+  /// No description provided for @bookingGuestsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Guests'**
+  String get bookingGuestsLabel;
+
+  /// No description provided for @bookingFoodLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Food'**
+  String get bookingFoodLabel;
+
+  /// No description provided for @todayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get todayLabel;
+
+  /// No description provided for @noFoodOrderedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'None yet'**
+  String get noFoodOrderedLabel;
+
+  /// No description provided for @dishCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 dish} other{{count} dishes}}'**
+  String dishCount(int count);
+
+  /// No description provided for @priceGel.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} GEL'**
+  String priceGel(String amount);
+
+  /// No description provided for @moreOrderItems.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} more'**
+  String moreOrderItems(int count);
+
+  /// No description provided for @liveSeatingButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Live seating'**
+  String get liveSeatingButton;
+
+  /// No description provided for @venuePageButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Venue page'**
+  String get venuePageButton;
+
+  /// No description provided for @noFoodOrderedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You haven\'t ordered any food for this booking.'**
+  String get noFoodOrderedMessage;
 }
 
 class _AppLocalizationsDelegate

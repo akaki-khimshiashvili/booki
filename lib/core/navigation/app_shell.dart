@@ -1,6 +1,7 @@
 // lib/core/navigation/app_shell.dart
 import 'package:flutter/material.dart';
 import '../services/haptics_service.dart';
+import '../services/notification_service.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/chat_launcher_button.dart';
 import '../../features/ai_chat/presentation/screens/ai_chat_screen.dart';
@@ -35,6 +36,8 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  static const _bookingsTab = 3;
+
   late final PageController _pageController;
   int _index = 0;
 
@@ -42,12 +45,29 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _pageController = PageController();
+    NotificationService.bookingToOpen.addListener(_openBookingsForReminder);
+    // A reminder tap that launched the app may have landed before this
+    // shell existed -- handle it once the PageView is attached.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _openBookingsForReminder(),
+    );
   }
 
   @override
   void dispose() {
+    NotificationService.bookingToOpen.removeListener(_openBookingsForReminder);
     _pageController.dispose();
     super.dispose();
+  }
+
+  /// A "Still coming?" reminder was tapped: close whatever's pushed on top
+  /// (a venue, the AI chat) and land on the Bookings tab, where that
+  /// booking's card is asking for the answer. The Bookings tab itself
+  /// highlights the booking and clears [NotificationService.bookingToOpen].
+  void _openBookingsForReminder() {
+    if (!mounted || NotificationService.bookingToOpen.value == null) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _goToTab(_bookingsTab);
   }
 
   void _goToTab(int index) {

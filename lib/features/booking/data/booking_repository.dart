@@ -222,7 +222,11 @@ class BookingRepository {
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }
-    await saveBookingItems(bookingId: bookingId, venueId: venueId, items: items);
+    await saveBookingItems(
+      bookingId: bookingId,
+      venueId: venueId,
+      items: items,
+    );
   }
 
   Stream<Booking?> watchBooking(String bookingId) {
@@ -252,14 +256,17 @@ class BookingRepository {
       final data = await _client
           .from('bookings')
           .select(
-            'id, seat_id, venue_id, party_size, start_time, end_time, status, feedback_prompted_at, decline_reason, decline_note, seats(name), venues(title)',
+            'id, seat_id, venue_id, party_size, start_time, end_time, status, feedback_prompted_at, decline_reason, decline_note, guest_confirmed_at, seats(name, floor), venues(title)',
           )
           .eq('user_id', userId)
           .gte('start_time', since.toUtc().toIso8601String())
           .order('start_time');
       final rows = (data as List).cast<Map<String, dynamic>>();
 
-      final venueIds = rows.map((r) => r['venue_id'] as String).toSet().toList();
+      final venueIds = rows
+          .map((r) => r['venue_id'] as String)
+          .toSet()
+          .toList();
       final coverPathByVenueId = <String, String?>{};
       if (venueIds.isNotEmpty) {
         final mediaData = await _client
@@ -320,6 +327,25 @@ class BookingRepository {
       await _client.rpc(
         'skip_booking_feedback',
         params: {'p_booking_id': bookingId},
+      );
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  /// The diner's answer to the one-hour "Still coming?" reminder: [coming]
+  /// records that they're on their way (the venue sees it in
+  /// booki-partner); otherwise the booking is cancelled and its seat freed
+  /// up. See respond_to_booking_reminder, which checks ownership and that
+  /// the booking is still confirmed.
+  Future<void> respondToArrivalReminder({
+    required String bookingId,
+    required bool coming,
+  }) async {
+    try {
+      await _client.rpc(
+        'respond_to_booking_reminder',
+        params: {'p_booking_id': bookingId, 'p_coming': coming},
       );
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);

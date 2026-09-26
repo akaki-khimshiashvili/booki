@@ -1011,4 +1011,83 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get offersCategoryButtonGamingHub => 'გეიმინგ ჰაბი';
+
+  @override
+  String reminderNotificationTitle(String venue) {
+    return 'ისევ აპირებთ მოსვლას? · $venue';
+  }
+
+  @override
+  String reminderNotificationBody(String seat, String time) {
+    return '$seat თქვენთვის დაჯავშნილია $time-ზე. შეეხეთ, რომ აცნობოთ მოსვლის შესახებ, ან გააუქმეთ, თუ გეგმები შეიცვალა.';
+  }
+
+  @override
+  String arrivalPromptTitle(String time) {
+    return 'ისევ მოდიხართ $time-ზე?';
+  }
+
+  @override
+  String arrivalPromptBody(String venue) {
+    return 'აცნობეთ $venue-ს, რომ გზაში ხართ — ან გაათავისუფლეთ მაგიდა, თუ გეგმები შეიცვალა.';
+  }
+
+  @override
+  String get arrivalComingButton => 'მოვდივარ';
+
+  @override
+  String get arrivalCancelButton => 'ჯავშნის გაუქმება';
+
+  @override
+  String get arrivalConfirmedLabel => 'თქვენ დაადასტურეთ მოსვლა';
+
+  @override
+  String get arrivalCancelConfirmTitle => 'გავაუქმოთ ჯავშანი?';
+
+  @override
+  String get arrivalCancelConfirmMessage =>
+      'მაგიდა გათავისუფლდება სხვა სტუმრებისთვის. ამის შემდეგ აღდგენა შეუძლებელია.';
+
+  @override
+  String get arrivalAnswerFailedMessage =>
+      'პასუხის გაგზავნა ვერ მოხერხდა. შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.';
+
+  @override
+  String get bookingTimeLabel => 'დრო';
+
+  @override
+  String get bookingGuestsLabel => 'სტუმრები';
+
+  @override
+  String get bookingFoodLabel => 'საკვები';
+
+  @override
+  String get todayLabel => 'დღეს';
+
+  @override
+  String get noFoodOrderedLabel => 'ჯერ არ არის';
+
+  @override
+  String dishCount(int count) {
+    return '$count კერძი';
+  }
+
+  @override
+  String priceGel(String amount) {
+    return '$amount ₾';
+  }
+
+  @override
+  String moreOrderItems(int count) {
+    return '+$count სხვა';
+  }
+
+  @override
+  String get liveSeatingButton => 'ადგილები ახლა';
+
+  @override
+  String get venuePageButton => 'დაწესებულების გვერდი';
+
+  @override
+  String get noFoodOrderedMessage => 'ამ ჯავშნისთვის საკვები არ შეგიკვეთავთ.';
 }

@@ -60,6 +60,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_local_notifications: ^22.3.0
+  timezone: ^0.11.1 # absolute instants for scheduled (zonedSchedule) notifications
 
 dev_dependencies:
   flutter_test:

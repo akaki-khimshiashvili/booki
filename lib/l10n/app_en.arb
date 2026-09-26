@@ -290,6 +290,13 @@
       "count": {"type": "int"}
     }
   },
+  "seatPhotosTitle": "Photos",
+  "viewSeatPhotosButton": "{count, plural, =1{View photo} other{View {count} photos}}",
+  "@viewSeatPhotosButton": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "bookingRequestPlaceholderText": "Your booking request will appear in the Bookings section.",
   "visitBookingsButton": "Visit",
   "seatMapLinkText": "See every table at {venue} and pick a time yourself.",
@@ -489,5 +496,62 @@
   "offersCategoryButtonBar": "Bar",
   "offersCategoryButtonFastFood": "Fast food",
   "offersCategoryButtonBakery": "Bakery",
-  "offersCategoryButtonGamingHub": "Gaming hub"
+  "offersCategoryButtonGamingHub": "Gaming hub",
+  "reminderNotificationTitle": "Still coming to {venue}?",
+  "@reminderNotificationTitle": {
+    "placeholders": {
+      "venue": {"type": "String"}
+    }
+  },
+  "reminderNotificationBody": "{seat} is booked for you at {time}. Tap to let the venue know you're on your way, or cancel if plans changed.",
+  "@reminderNotificationBody": {
+    "placeholders": {
+      "seat": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
+  "arrivalPromptTitle": "Still coming at {time}?",
+  "@arrivalPromptTitle": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "arrivalPromptBody": "Let {venue} know you're on your way — or free the table if your plans changed.",
+  "@arrivalPromptBody": {
+    "placeholders": {
+      "venue": {"type": "String"}
+    }
+  },
+  "arrivalComingButton": "I'm coming",
+  "arrivalCancelButton": "Cancel booking",
+  "arrivalConfirmedLabel": "You confirmed you're coming",
+  "arrivalCancelConfirmTitle": "Cancel this booking?",
+  "arrivalCancelConfirmMessage": "Your table will be released for other guests. This can't be undone.",
+  "arrivalAnswerFailedMessage": "Couldn't send your answer. Check your connection and try again.",
+  "bookingTimeLabel": "Time",
+  "bookingGuestsLabel": "Guests",
+  "bookingFoodLabel": "Food",
+  "todayLabel": "Today",
+  "noFoodOrderedLabel": "None yet",
+  "dishCount": "{count, plural, =1{1 dish} other{{count} dishes}}",
+  "@dishCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "priceGel": "{amount} GEL",
+  "@priceGel": {
+    "placeholders": {
+      "amount": {"type": "String"}
+    }
+  },
+  "moreOrderItems": "+{count} more",
+  "@moreOrderItems": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "liveSeatingButton": "Live seating",
+  "venuePageButton": "Venue page",
+  "noFoodOrderedMessage": "You haven't ordered any food for this booking."
 }

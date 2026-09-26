@@ -45,12 +45,19 @@ final seatBookingWindowsProvider = StreamProvider.family
       }
     });
 
-final myBookingsProvider = StreamProvider.autoDispose<List<BookingWithDetails>>((
-  ref,
-) {
-  final repo = ref.watch(bookingRepositoryProvider);
-  return repo.watchMyBookings();
-});
+final myBookingsProvider = StreamProvider.autoDispose<List<BookingWithDetails>>(
+  (ref) {
+    final repo = ref.watch(bookingRepositoryProvider);
+    return repo.watchMyBookings();
+  },
+);
+
+/// Ticks every 30 seconds while something watches it -- lets the booking
+/// card's "Still coming?" prompt appear on its own once the reminder hour
+/// starts, instead of waiting for some unrelated rebuild.
+final clockTickProvider = StreamProvider.autoDispose<DateTime>(
+  (ref) => Stream.periodic(const Duration(seconds: 30), (_) => DateTime.now()),
+);
 
 /// A seat's photos -- see BookingRepository.fetchSeatPhotos. Shared by the
 /// seat sheet and the AI's suggested-seat card, so opening the sheet from

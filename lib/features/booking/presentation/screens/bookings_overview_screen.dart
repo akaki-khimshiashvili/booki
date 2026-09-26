@@ -1,6 +1,8 @@
 // lib/features/booking/presentation/screens/bookings_overview_screen.dart
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/services/notification_service.dart';
 import '../../../../core/widgets/app_bottom_nav.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/booking_model.dart';
@@ -24,6 +26,57 @@ class BookingsOverviewScreen extends ConsumerStatefulWidget {
 class _BookingsOverviewScreenState
     extends ConsumerState<BookingsOverviewScreen> {
   bool _clearing = false;
+
+  // Arriving from a "Still coming?" reminder tap (see AppShell): that
+  // booking is scrolled into view and outlined for a moment, so the diner
+  // lands right on the card that's asking for their answer.
+  String? _highlightedId;
+  Timer? _highlightTimer;
+  final _cardKeys = <String, GlobalKey>{};
+
+  @override
+  void initState() {
+    super.initState();
+    NotificationService.bookingToOpen.addListener(_onBookingToOpen);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onBookingToOpen());
+  }
+
+  @override
+  void dispose() {
+    NotificationService.bookingToOpen.removeListener(_onBookingToOpen);
+    _highlightTimer?.cancel();
+    super.dispose();
+  }
+
+  void _onBookingToOpen() {
+    final id = NotificationService.bookingToOpen.value;
+    if (id == null || !mounted) return;
+    setState(() => _highlightedId = id);
+    _highlightTimer?.cancel();
+    _highlightTimer = Timer(const Duration(milliseconds: 2600), () {
+      if (mounted) setState(() => _highlightedId = null);
+    });
+    // Cleared after this frame, not synchronously, so AppShell's own
+    // listener on the same notifier still sees the id.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      NotificationService.bookingToOpen.value = null;
+      // Give the tab switch a moment to land before scrolling.
+      Future.delayed(const Duration(milliseconds: 350), () {
+        final ctx = _cardKeys[id]?.currentContext;
+        if (ctx != null && ctx.mounted) {
+          Scrollable.ensureVisible(
+            ctx,
+            alignment: 0.1,
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      });
+    });
+  }
+
+  GlobalKey _keyFor(String bookingId) =>
+      _cardKeys.putIfAbsent(bookingId, GlobalKey.new);
 
   Future<void> _clearAll(List<BookingWithDetails> past) async {
     final l10n = AppLocalizations.of(context)!;
@@ -95,8 +148,12 @@ class _BookingsOverviewScreenState
                   _EmptySection(message: l10n.noCurrentBookingMessage)
                 else
                   for (final booking in current) ...[
-                    BookingCard(booking: booking),
-                    const SizedBox(height: 10),
+                    BookingCard(
+                      key: _keyFor(booking.booking.id),
+                      booking: booking,
+                      highlighted: booking.booking.id == _highlightedId,
+                    ),
+                    const SizedBox(height: 14),
                   ],
                 const SizedBox(height: 28),
                 Row(

@@ -10,6 +10,7 @@ import '../../../ai_chat/presentation/screens/ai_chat_screen.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../booking/presentation/widgets/booking_feedback_listener.dart';
 import '../../../booking/presentation/widgets/booking_outcome_listener.dart';
+import '../../../booking/presentation/widgets/booking_reminder_scheduler.dart';
 import '../../../settings/presentation/providers/profile_provider.dart';
 import '../../../onboarding/presentation/screens/cuisine_interest_screen.dart';
 import '../widgets/randomizer_sheet.dart';
@@ -167,6 +168,7 @@ class CategoryHomeScreen extends ConsumerWidget {
               ),
               const BookingFeedbackListener(),
               const BookingOutcomeListener(),
+              const BookingReminderScheduler(),
             ],
           ),
         ),
