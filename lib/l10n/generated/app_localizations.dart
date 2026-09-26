@@ -1112,6 +1112,18 @@ abstract class AppLocalizations {
   /// **'Find seat myself'**
   String get browseAllSeatsButton;
 
+  /// No description provided for @seatPhotosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get seatPhotosTitle;
+
+  /// No description provided for @viewSeatPhotosButton.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{View photo} other{View {count} photos}}'**
+  String viewSeatPhotosButton(int count);
+
   /// No description provided for @bookingRequestPlaceholderText.
   ///
   /// In en, this message translates to:

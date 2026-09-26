@@ -174,6 +174,8 @@
   "aiSeatSuggestionLabel": "შემოთავაზებული მაგიდა",
   "aiSeatSuggestionButton": "გადახედვა და დაჯავშნა",
   "browseAllSeatsButton": "ადგილის თავად არჩევა",
+  "seatPhotosTitle": "ფოტოები",
+  "viewSeatPhotosButton": "{count, plural, =1{ფოტოს ნახვა} other{{count} ფოტოს ნახვა}}",
   "bookingRequestPlaceholderText": "თქვენი ჯავშნის მოთხოვნა გამოჩნდება ჯავშნების განყოფილებაში.",
   "visitBookingsButton": "ნახვა",
   "seatMapLinkText": "ნახეთ {venue}-ის ყველა მაგიდა და თავად აირჩიეთ დრო.",

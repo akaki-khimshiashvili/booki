@@ -4,10 +4,12 @@ import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/chat_models.dart';
 import '../../../booking/data/booking_model.dart';
+import '../../../booking/data/seat_model.dart';
 import '../../../booking/presentation/providers/booking_provider.dart';
 import '../../../booking/presentation/screens/booking_screen.dart';
 import '../../../booking/presentation/widgets/food_order_sheet.dart';
 import '../../../booking/presentation/widgets/seat_detail_sheet.dart';
+import '../../../booking/presentation/widgets/seat_photos.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/utils/apple_spring.dart';
 import '../../../../core/widgets/press_feedback.dart';
@@ -94,6 +96,11 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard>
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final info = widget.info;
+    // Empty while loading or if the fetch fails -- the card just keeps its
+    // no-photo layout; photos are a bonus on top of the suggestion.
+    final photos =
+        ref.watch(seatPhotosProvider(info.seatId)).valueOrNull ??
+        const <SeatPhoto>[];
 
     return AnimatedBuilder(
       animation: _enterController,
@@ -119,9 +126,9 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard>
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
           color: colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(
-            color: colorScheme.primary.withValues(alpha: 0.22),
+            color: colorScheme.primary.withValues(alpha: 0.18),
           ),
           boxShadow: [
             BoxShadow(
@@ -135,63 +142,50 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header strip — same sparkle/primary language used elsewhere for
-            // "this came from the AI" (app bar icon, search bar sparkle).
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              color: colorScheme.primary.withValues(alpha: 0.10),
-              child: Text(
-                l10n.aiSeatSuggestionLabel.toUpperCase(),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: 0.6,
-                  color: colorScheme.primary,
-                ),
-              ),
+            // Photo header when the venue has uploaded photos of this
+            // table -- seeing the actual spot is the strongest reason to
+            // trust the AI's pick -- otherwise the compact "AI pick" strip.
+            // AnimatedSize so the photo eases in once it's known the seat
+            // has one, rather than the card jumping taller in one frame.
+            AnimatedSize(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: photos.isNotEmpty
+                  ? _PhotoHeader(photos: photos)
+                  : _AiPickStrip(label: l10n.aiSeatSuggestionLabel),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Text(
+                    info.seatName ?? l10n.seatDefaultName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      height: 1.15,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.event_seat_rounded,
-                          size: 18,
-                          color: colorScheme.onPrimaryContainer,
-                        ),
+                      Icon(
+                        Icons.storefront_outlined,
+                        size: 14,
+                        color: colorScheme.onSurfaceVariant,
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 4),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              info.seatName ?? l10n.seatDefaultName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            Text(
-                              info.venueTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                        child: Text(
+                          info.venueTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ],
@@ -225,9 +219,11 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard>
                     const SizedBox(height: 10),
                     Text(
                       info.description!,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        fontStyle: FontStyle.italic,
                         color: colorScheme.onSurfaceVariant,
+                        height: 1.35,
                       ),
                     ),
                   ],
@@ -320,6 +316,145 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard>
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The card's top when the seat has no photos: a slim primary-tinted strip
+/// with the AI sparkle -- same "this came from the AI" language as the app
+/// bar icon and the search bar's sparkle.
+class _AiPickStrip extends StatelessWidget {
+  final String label;
+
+  const _AiPickStrip({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+      color: colorScheme.primary.withValues(alpha: 0.10),
+      child: Row(
+        children: [
+          Icon(Icons.auto_awesome, size: 14, color: colorScheme.primary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              label.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.6,
+                color: colorScheme.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The card's top when the seat has photos: its main photo, full width,
+/// with the AI pick label over it and a "View N photos" button that opens
+/// them all in the fullscreen gallery. The whole photo is tappable too.
+/// No [Hero] here (unlike the seat sheet's strip): the same seat can be
+/// suggested in more than one message of a chat, and two identical hero
+/// tags on one screen would break the transition.
+class _PhotoHeader extends StatelessWidget {
+  final List<SeatPhoto> photos;
+
+  const _PhotoHeader({required this.photos});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    return AspectRatio(
+      aspectRatio: 2 / 1,
+      child: GestureDetector(
+        onTap: () => openSeatPhotoGallery(context, photos),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            SeatPhotoImage(photo: photos.first),
+            // Darkens just the top and bottom edges so the two labels stay
+            // legible on any photo, while the middle stays untouched.
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x66000000),
+                    Color(0x00000000),
+                    Color(0x00000000),
+                    Color(0x80000000),
+                  ],
+                  stops: [0, 0.35, 0.6, 1],
+                ),
+              ),
+            ),
+            Positioned(
+              top: 10,
+              left: 10,
+              child: _OverlayPill(
+                icon: Icons.auto_awesome,
+                label: l10n.aiSeatSuggestionLabel,
+                textStyle: theme.textTheme.labelSmall,
+              ),
+            ),
+            Positioned(
+              right: 10,
+              bottom: 10,
+              child: PressFeedback(
+                child: _OverlayPill(
+                  icon: Icons.photo_library_outlined,
+                  label: l10n.viewSeatPhotosButton(photos.length),
+                  textStyle: theme.textTheme.labelMedium,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Dark translucent icon+label pill laid over a photo.
+class _OverlayPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final TextStyle? textStyle;
+
+  const _OverlayPill({required this.icon, required this.label, this.textStyle});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: Colors.white),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: textStyle?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }

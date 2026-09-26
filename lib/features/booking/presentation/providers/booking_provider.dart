@@ -52,6 +52,15 @@ final myBookingsProvider = StreamProvider.autoDispose<List<BookingWithDetails>>(
   return repo.watchMyBookings();
 });
 
+/// A seat's photos -- see BookingRepository.fetchSeatPhotos. Shared by the
+/// seat sheet and the AI's suggested-seat card, so opening the sheet from
+/// that card reuses the card's already-loaded photos.
+final seatPhotosProvider = FutureProvider.family
+    .autoDispose<List<SeatPhoto>, String>((ref, seatId) {
+      final repo = ref.watch(bookingRepositoryProvider);
+      return repo.fetchSeatPhotos(seatId);
+    });
+
 /// The food order (if any) attached to a booking -- see
 /// BookingRepository.fetchBookingItems.
 final bookingItemsProvider = FutureProvider.family

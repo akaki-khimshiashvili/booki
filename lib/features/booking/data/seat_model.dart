@@ -1,4 +1,6 @@
 // lib/features/booking/data/seat_model.dart
+import '../../../core/config/supabase_config.dart';
+
 class Seat {
   final String id;
   final String venueId;
@@ -57,4 +59,26 @@ class SeatBookingWindow {
     required this.start,
     required this.end,
   });
+}
+
+/// One of a seat's photos, uploaded by the venue in booki-partner (or by
+/// an admin) -- shown in the seat sheet and on the AI's suggested-seat
+/// card. Files live in the public venue-media bucket like every other
+/// venue photo.
+class SeatPhoto {
+  final String id;
+  final String storagePath;
+
+  const SeatPhoto({required this.id, required this.storagePath});
+
+  String get url => SupabaseConfig.client.storage
+      .from('venue-media')
+      .getPublicUrl(storagePath);
+
+  factory SeatPhoto.fromJson(Map<String, dynamic> json) {
+    return SeatPhoto(
+      id: json['id'] as String,
+      storagePath: json['storage_path'] as String,
+    );
+  }
 }

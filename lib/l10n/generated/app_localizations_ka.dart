@@ -583,6 +583,20 @@ class AppLocalizationsKa extends AppLocalizations {
   String get browseAllSeatsButton => 'ადგილის თავად არჩევა';
 
   @override
+  String get seatPhotosTitle => 'ფოტოები';
+
+  @override
+  String viewSeatPhotosButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ფოტოს ნახვა',
+      one: 'ფოტოს ნახვა',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get bookingRequestPlaceholderText =>
       'თქვენი ჯავშნის მოთხოვნა გამოჩნდება ჯავშნების განყოფილებაში.';
 

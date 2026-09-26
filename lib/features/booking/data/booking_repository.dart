@@ -168,6 +168,24 @@ class BookingRepository {
     }
   }
 
+  /// [seatId]'s photos, in the order the venue arranged them (the first
+  /// one is the seat's "main" photo).
+  Future<List<SeatPhoto>> fetchSeatPhotos(String seatId) async {
+    try {
+      final data = await _client
+          .from('seat_photos')
+          .select('id, storage_path')
+          .eq('seat_id', seatId)
+          .order('sort_order')
+          .order('created_at');
+      return (data as List)
+          .map((row) => SeatPhoto.fromJson(row as Map<String, dynamic>))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
   /// The food order attached to [bookingId], if any -- shown alongside the
   /// booking itself (see BookingStatusBanner / _YourBookingCard in
   /// seat_detail_sheet.dart) rather than through a live seat/booking

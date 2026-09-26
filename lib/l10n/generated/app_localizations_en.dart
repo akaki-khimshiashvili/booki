@@ -579,6 +579,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseAllSeatsButton => 'Find seat myself';
 
   @override
+  String get seatPhotosTitle => 'Photos';
+
+  @override
+  String viewSeatPhotosButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'View $count photos',
+      one: 'View photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get bookingRequestPlaceholderText =>
       'Your booking request will appear in the Bookings section.';
 

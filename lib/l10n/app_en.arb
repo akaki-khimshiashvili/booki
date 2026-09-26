@@ -283,6 +283,13 @@
   "aiSeatSuggestionLabel": "Suggested table",
   "aiSeatSuggestionButton": "Review & book",
   "browseAllSeatsButton": "Find seat myself",
+  "seatPhotosTitle": "Photos",
+  "viewSeatPhotosButton": "{count, plural, =1{View photo} other{View {count} photos}}",
+  "@viewSeatPhotosButton": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "bookingRequestPlaceholderText": "Your booking request will appear in the Bookings section.",
   "visitBookingsButton": "Visit",
   "seatMapLinkText": "See every table at {venue} and pick a time yourself.",

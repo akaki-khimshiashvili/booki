@@ -16,6 +16,7 @@ import '../providers/booking_provider.dart';
 import '../providers/cart_provider.dart';
 import 'booking_review_sheet.dart';
 import 'food_order_sheet.dart';
+import 'seat_photos.dart';
 import '../../../venues/presentation/providers/venue_detail_provider.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/services/haptics_service.dart';
@@ -299,8 +300,11 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final seat = widget.seat;
+    // Scrollable now that a seat can carry a photo strip on top of the
+    // booking form -- on a short phone the two together can outgrow the
+    // screen. Content shorter than the screen still sizes the sheet to fit.
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           20,
           20,
@@ -350,6 +354,7 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
                 ),
               ),
             ],
+            SeatPhotoStrip(seatId: seat.id),
             const SizedBox(height: 20),
             if (widget.existingBooking != null)
               _YourBookingCard(booking: widget.existingBooking!)
