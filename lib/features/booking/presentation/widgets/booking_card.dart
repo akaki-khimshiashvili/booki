@@ -7,6 +7,7 @@ import '../../data/booking_model.dart';
 import '../../data/seat_model.dart';
 import '../providers/booking_provider.dart';
 import '../screens/booking_screen.dart';
+import 'seat_detail_sheet.dart' show confirmCancelBookingRequest;
 import 'seat_photos.dart';
 import '../../../venues/presentation/screens/venue_detail_screen.dart';
 import '../../../../core/error/failure.dart';
@@ -116,6 +117,34 @@ Future<bool> _confirmRemove(BuildContext context, Booking booking) async {
   _ => (Colors.orange, l10n.bookingStatusPending),
 };
 
+/// "Cancel this booking?" for a confirmed booking -- separate from the
+/// pending-request dialog, since this one gives up a table the venue has
+/// already set aside.
+Future<bool> _confirmCancelConfirmedBooking(BuildContext context) async {
+  final l10n = AppLocalizations.of(context)!;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(l10n.arrivalCancelConfirmTitle),
+      content: Text(l10n.arrivalCancelConfirmMessage),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: Text(l10n.keepItButton),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(dialogContext).colorScheme.error,
+          ),
+          child: Text(l10n.arrivalCancelButton),
+        ),
+      ],
+    ),
+  );
+  return confirmed ?? false;
+}
+
 void _openVenuePage(BuildContext context, BookingWithDetails booking) {
   HapticsService.tap();
   Navigator.of(context).push(
@@ -170,9 +199,48 @@ class _UpcomingBookingCardState extends ConsumerState<_UpcomingBookingCard> {
     if (widget.highlighted && !oldWidget.highlighted) _expanded = true;
   }
 
+  bool _cancelling = false;
+
   void _toggle() {
     HapticsService.tap();
     setState(() => _expanded = !_expanded);
+  }
+
+  /// A pending request is simply withdrawn (deleted, as everywhere else in
+  /// the app); a confirmed booking is cancelled on the server, which also
+  /// frees the seat if nothing else is booked on it.
+  Future<void> _cancelReservation() async {
+    final b = widget.booking.booking;
+    HapticsService.tap();
+    final bool confirmed;
+    if (b.isPending) {
+      confirmed = await confirmCancelBookingRequest(context);
+    } else {
+      confirmed = await _confirmCancelConfirmedBooking(context);
+    }
+    if (!confirmed || !mounted) return;
+
+    setState(() => _cancelling = true);
+    final repo = ref.read(bookingRepositoryProvider);
+    try {
+      if (b.isPending) {
+        await repo.deleteBooking(b.id);
+      } else {
+        await repo.respondToArrivalReminder(bookingId: b.id, coming: false);
+      }
+      await NotificationService.cancelBookingReminder(b.id);
+      HapticsService.tap();
+      ref.invalidate(myBookingsProvider);
+    } on AppFailure {
+      if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.cancelBookingFailedMessage)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _cancelling = false);
+    }
   }
 
   @override
@@ -295,6 +363,8 @@ class _UpcomingBookingCardState extends ConsumerState<_UpcomingBookingCard> {
                         items: ref
                             .watch(bookingItemsProvider(b.id))
                             .valueOrNull,
+                        onCancel: _cancelReservation,
+                        cancelling: _cancelling,
                       ),
                     )
                   : const SizedBox(width: double.infinity),
@@ -679,7 +749,16 @@ class _BookingDetails extends StatelessWidget {
   /// null while the order is still loading.
   final List<BookingItem>? items;
 
-  const _BookingDetails({required this.booking, required this.items});
+  /// Only upcoming bookings can be cancelled -- null hides the action.
+  final VoidCallback? onCancel;
+  final bool cancelling;
+
+  const _BookingDetails({
+    required this.booking,
+    required this.items,
+    this.onCancel,
+    this.cancelling = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -726,6 +805,33 @@ class _BookingDetails extends StatelessWidget {
             ),
           ],
         ),
+        if (onCancel != null) ...[
+          const SizedBox(height: 6),
+          // Quieter than the two buttons above, and last -- it's the one
+          // action that can't be undone.
+          TextButton.icon(
+            onPressed: cancelling ? null : onCancel,
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+              minimumSize: const Size.fromHeight(44),
+            ),
+            icon: cancelling
+                ? SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  )
+                : const Icon(Icons.event_busy_outlined, size: 18),
+            label: Text(
+              booking.booking.isPending
+                  ? l10n.cancelRequestButton
+                  : l10n.arrivalCancelButton,
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -870,27 +976,8 @@ class _ArrivalPromptState extends ConsumerState<_ArrivalPrompt> {
     HapticsService.tap();
 
     if (!coming) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(l10n.arrivalCancelConfirmTitle),
-          content: Text(l10n.arrivalCancelConfirmMessage),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.keepItButton),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              style: TextButton.styleFrom(
-                foregroundColor: Theme.of(dialogContext).colorScheme.error,
-              ),
-              child: Text(l10n.arrivalCancelButton),
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true || !mounted) return;
+      final confirmed = await _confirmCancelConfirmedBooking(context);
+      if (!confirmed || !mounted) return;
     }
 
     setState(() => _sending = coming);
