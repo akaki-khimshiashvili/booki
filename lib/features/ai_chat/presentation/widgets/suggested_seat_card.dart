@@ -232,6 +232,8 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard>
                     BookingStatusBanner(
                       bookingId: _bookingId!,
                       seatName: info.seatName,
+                      venueTitle: info.venueTitle,
+                      embedded: true,
                       // Reverts the card back to its pre-booking state
                       // (food prompt + Browse/Review buttons) once the
                       // cancel actually goes through, instead of leaving
@@ -240,10 +242,6 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard>
                       // BookingStatusBanner.onCancelled for the bug this
                       // fixes.
                       onCancelled: () => setState(() => _bookingId = null),
-                    ),
-                    OrderedFoodSummary(
-                      bookingId: _bookingId!,
-                      color: colorScheme.primary,
                     ),
                   ] else ...[
                     // Lets a diner queue up food for this table right from

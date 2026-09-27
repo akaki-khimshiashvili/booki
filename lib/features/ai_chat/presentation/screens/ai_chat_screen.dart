@@ -1,14 +1,20 @@
 // lib/features/ai_chat/presentation/screens/ai_chat_screen.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/chat_provider.dart';
+import '../widgets/ai_rating_prompt.dart';
 import '../widgets/booking_request_placeholder_card.dart';
 import '../widgets/chat_formatted_text.dart';
 import '../widgets/chat_help_sheet.dart';
 import '../widgets/chat_history_drawer.dart';
 import '../widgets/chat_message_segments.dart';
+import '../widgets/chat_booking_form_sheet.dart';
 import '../widgets/chat_venue_card.dart';
+import '../../../booking/presentation/screens/booking_screen.dart';
 import '../widgets/chef_bot_avatar.dart';
 import '../widgets/seat_map_link_card.dart';
 import '../widgets/suggested_seat_card.dart';
@@ -91,6 +97,21 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   bool _initialMessageSent = false;
   bool _hasText = false;
 
+  // "How is Booki AI doing?" — asked once a conversation reaches
+  // [_ratingAfterMessages] diner messages, at most once per conversation and
+  // at most once per [_ratingCooldown] overall (answered or dismissed), so
+  // it never nags. Shown above the composer; after a vote the same spot
+  // says thanks, then collapses on its own.
+  static const _ratingAfterMessages = 3;
+  static const _ratingCooldown = Duration(hours: 24);
+  static const _ratingPromptedAtKey = 'ai_rating_prompted_at';
+  bool _ratingVisible = false;
+  bool _ratingThanked = false;
+  final Set<String> _ratingSettledConversations = {};
+  Timer? _ratingThanksTimer;
+
+  int get _userMessageCount => _messages.where((m) => m.isUser).length;
+
   @override
   void initState() {
     super.initState();
@@ -105,6 +126,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
 
   @override
   void dispose() {
+    _ratingThanksTimer?.cancel();
     _controller.removeListener(_handleTextChanged);
     _controller.dispose();
     _inputFocusNode.dispose();
@@ -134,15 +156,24 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     });
   }
 
-  Future<void> _sendMessage({int? maxResults}) async {
-    final text = _controller.text.trim();
+  Future<void> _sendMessage({
+    int? maxResults,
+    String? textOverride,
+    Map<String, dynamic>? bookingRequest,
+  }) async {
+    final text = (textOverride ?? _controller.text).trim();
     if (text.isEmpty || _sending) return;
 
     setState(() {
       _messages.add(ChatMessage(text: text, isUser: true));
       _sending = true;
     });
-    _controller.clear();
+    // A booking-form message never touches what's in the composer.
+    if (textOverride == null) _controller.clear();
+    // Put the keyboard away on every send, so the reply (and its venue
+    // cards) get the whole screen — on iPhone there's no other way to
+    // collapse it once the message is out.
+    _inputFocusNode.unfocus();
     _scrollToBottom();
 
     try {
@@ -154,6 +185,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
         conversationId: _conversationId,
         languageCode: locale.languageCode,
         maxResults: maxResults,
+        bookingRequest: bookingRequest,
       );
 
       if (!mounted) return;
@@ -172,18 +204,155 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       });
       ref.invalidate(conversationsProvider);
       _scrollToBottom();
+      _maybeAskForRating();
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _messages.add(
           ChatMessage(
-            text: "Sorry, something went wrong. Please try again.",
+            text: AppLocalizations.of(context)!.aiChatErrorMessage,
             isUser: false,
           ),
         );
         _sending = false;
       });
       _scrollToBottom();
+    }
+  }
+
+  Future<void> _maybeAskForRating() async {
+    final conversationId = _conversationId;
+    if (conversationId == null ||
+        _ratingVisible ||
+        _userMessageCount < _ratingAfterMessages ||
+        _ratingSettledConversations.contains(conversationId)) {
+      return;
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final lastMs = prefs.getInt(_ratingPromptedAtKey);
+      if (lastMs != null &&
+          DateTime.now().difference(
+                DateTime.fromMillisecondsSinceEpoch(lastMs),
+              ) <
+              _ratingCooldown) {
+        return;
+      }
+      // A conversation reopened from history may already have a rating.
+      final repo = ref.read(chatRepositoryProvider);
+      if (await repo.hasRatedConversation(conversationId)) {
+        _ratingSettledConversations.add(conversationId);
+        return;
+      }
+    } catch (_) {
+      return; // Never worth an error for an optional question.
+    }
+
+    // Still on the same conversation, and nothing changed meanwhile.
+    if (!mounted || _conversationId != conversationId || _ratingVisible) {
+      return;
+    }
+    setState(() {
+      _ratingThanked = false;
+      _ratingVisible = true;
+    });
+  }
+
+  /// Marks the current conversation as asked, and starts the global
+  /// cooldown — whether the diner voted or dismissed.
+  void _settleRating() {
+    final conversationId = _conversationId;
+    if (conversationId != null) {
+      _ratingSettledConversations.add(conversationId);
+    }
+    SharedPreferences.getInstance().then(
+      (prefs) => prefs.setInt(
+        _ratingPromptedAtKey,
+        DateTime.now().millisecondsSinceEpoch,
+      ),
+      onError: (_) => false,
+    );
+  }
+
+  void _rateConversation(AiRating rating) {
+    final conversationId = _conversationId;
+    if (conversationId == null || _ratingThanked) return;
+    setState(() => _ratingThanked = true);
+    _settleRating();
+    ref
+        .read(chatRepositoryProvider)
+        .rateConversation(
+          conversationId: conversationId,
+          rating: rating.value,
+          userMessageCount: _userMessageCount,
+        )
+        .catchError((Object e) => debugPrint('ai rating failed: $e'));
+    _ratingThanksTimer?.cancel();
+    _ratingThanksTimer = Timer(const Duration(milliseconds: 2600), () {
+      if (mounted) setState(() => _ratingVisible = false);
+    });
+  }
+
+  void _dismissRating() {
+    _settleRating();
+    setState(() => _ratingVisible = false);
+  }
+
+  /// Hides the prompt instantly-but-animated when leaving a conversation,
+  /// without counting it as asked.
+  void _resetRatingPrompt() {
+    _ratingThanksTimer?.cancel();
+    _ratingVisible = false;
+  }
+
+  /// Book on a suggested venue card: instead of jumping to the seat map,
+  /// the diner fills in a short form and Booki AI finds the table from
+  /// exactly those answers (sent as a normal message, so the chat shows
+  /// what was asked). The form can also open the live seat map.
+  Future<void> _openBookingForm(String venueId, String venueTitle) async {
+    _inputFocusNode.unfocus();
+    final outcome = await showChatBookingForm(
+      context,
+      venueTitle: venueTitle,
+      seats: ref.read(chatRepositoryProvider).fetchVenueSeatShapes(venueId),
+    );
+    if (outcome == null || !mounted) return;
+
+    switch (outcome) {
+      case ChatBookingFormOpenLiveSeats():
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) =>
+                BookingScreen(venueId: venueId, venueTitle: venueTitle),
+          ),
+        );
+      case ChatBookingFormSubmitted(:final form):
+        final l10n = AppLocalizations.of(context)!;
+        final text = StringBuffer(
+          l10n.bookFormMessage(venueTitle, form.partySize),
+        );
+        text.write(
+          form.time == 'now'
+              ? l10n.bookFormMessageNow
+              : l10n.bookFormMessageAt(form.time),
+        );
+        if (form.seatPreference != null) {
+          text.write(
+            l10n.bookFormMessageSeat(chatSeatLabel(l10n, form.seatPreference!)),
+          );
+        }
+        if (form.note != null) text.write(l10n.bookFormMessageNote(form.note!));
+        await _sendMessage(
+          textOverride: text.toString(),
+          bookingRequest: {
+            'venueTitle': venueTitle,
+            'partySize': form.partySize,
+            'time': form.time,
+            'seatPreference': ?form.seatPreference,
+            'note': ?form.note,
+          },
+        );
     }
   }
 
@@ -228,6 +397,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   void _startNewChat() {
     final l10n = AppLocalizations.of(context)!;
     setState(() {
+      _resetRatingPrompt();
       _conversationId = null;
       _messages.clear();
       _messages.add(
@@ -242,6 +412,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
 
   Future<void> _selectHistoryChat(String chatId) async {
     setState(() {
+      _resetRatingPrompt();
       _conversationId = chatId;
       _messages.clear();
     });
@@ -279,7 +450,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       if (!mounted) return;
       setState(() {
         _messages.add(
-          ChatMessage(text: 'Failed to load this conversation.', isUser: false),
+          ChatMessage(
+            text: AppLocalizations.of(context)!.aiChatLoadConversationFailed,
+            isUser: false,
+          ),
         );
       });
     }
@@ -305,7 +479,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Failed to delete chat')));
+      ).showSnackBar(SnackBar(content: Text(l10n.chatDeleteFailed)));
     }
   }
 
@@ -342,9 +516,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
           width: 300,
           child: Center(child: CircularProgressIndicator()),
         ),
-        error: (_, _) => const Drawer(
+        error: (_, _) => Drawer(
           width: 300,
-          child: Center(child: Text('Failed to load chats')),
+          child: Center(child: Text(l10n.chatsLoadFailed)),
         ),
       ),
       appBar: AppBar(
@@ -367,112 +541,126 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
           PressFeedback(
             child: IconButton(
               icon: const Icon(Icons.menu_open),
-              tooltip: 'Previous chats',
+              tooltip: l10n.previousChatsTooltip,
               onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
             ),
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(16),
-              itemCount: _messages.length,
-              itemBuilder: (context, index) {
-                final message = _messages[index];
-                // Keyed by the message's own identity, not its list
-                // position — so switching conversations (a full clear +
-                // bulk re-add) never lets a bubble's entrance-animation
-                // state leak onto different content that lands at the
-                // same index.
-                return _ChatBubble(key: ValueKey(message), message: message);
-              },
+      body: ChatBookingScope(
+        onBook: _openBookingForm,
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView.builder(
+                controller: _scrollController,
+                // Scrolling the conversation also puts the keyboard away.
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.all(16),
+                itemCount: _messages.length,
+                itemBuilder: (context, index) {
+                  final message = _messages[index];
+                  // Keyed by the message's own identity, not its list
+                  // position — so switching conversations (a full clear +
+                  // bulk re-add) never lets a bubble's entrance-animation
+                  // state leak onto different content that lands at the
+                  // same index.
+                  return _ChatBubble(key: ValueKey(message), message: message);
+                },
+              ),
             ),
-          ),
-          if (_sending)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: ChefThinkingIndicator(),
+            if (_sending)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: ChefThinkingIndicator(),
+              ),
+            AiRatingPrompt(
+              visible: _ratingVisible,
+              thanked: _ratingThanked,
+              onRate: _rateConversation,
+              onDismiss: _dismissRating,
             ),
-          // AiChatScreen is always pushed as its own standalone route now
-          // (BookiAI isn't a bottom-nav tab anymore) — there's no floating
-          // nav bar behind it to clear, so a plain SafeArea is what
-          // actually pins this to the real bottom of the screen. The old
-          // AppBottomNav.reservedHeight() padding here was a leftover from
-          // when this screen used to live inside AppShell's tab stack —
-          // it added a large empty gap below the composer with no nav bar
-          // in it, which is why the input looked like it was floating.
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: GlassSurface(
-                      borderRadius: BorderRadius.circular(24),
-                      // A quiet accent ring the instant the field is
-                      // focused — the composer's own "respond on
-                      // touch-down" cue, animated rather than popping (see
-                      // GlassSurface.borderAnimationDuration).
-                      borderColor: _inputFocusNode.hasFocus
-                          ? colorScheme.primary.withValues(
-                              alpha: isDark ? 0.6 : 0.5,
-                            )
-                          : null,
-                      borderWidth: _inputFocusNode.hasFocus ? 1.5 : 1,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 120),
-                        child: SingleChildScrollView(
-                          reverse: true,
-                          child: TextField(
-                            controller: _controller,
-                            focusNode: _inputFocusNode,
-                            minLines: 1,
-                            maxLines: null,
-                            keyboardType: TextInputType.multiline,
-                            textInputAction: TextInputAction.newline,
-                            style: TextStyle(color: colorScheme.onSurface),
-                            decoration: InputDecoration(
-                              hintText: l10n.aiInputHint,
-                              hintStyle: TextStyle(
-                                color: colorScheme.onSurfaceVariant.withValues(
-                                  alpha: 0.8,
+            // AiChatScreen is always pushed as its own standalone route now
+            // (BookiAI isn't a bottom-nav tab anymore) — there's no floating
+            // nav bar behind it to clear, so a plain SafeArea is what
+            // actually pins this to the real bottom of the screen. The old
+            // AppBottomNav.reservedHeight() padding here was a leftover from
+            // when this screen used to live inside AppShell's tab stack —
+            // it added a large empty gap below the composer with no nav bar
+            // in it, which is why the input looked like it was floating.
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: GlassSurface(
+                        borderRadius: BorderRadius.circular(24),
+                        // A quiet accent ring the instant the field is
+                        // focused — the composer's own "respond on
+                        // touch-down" cue, animated rather than popping (see
+                        // GlassSurface.borderAnimationDuration).
+                        borderColor: _inputFocusNode.hasFocus
+                            ? colorScheme.primary.withValues(
+                                alpha: isDark ? 0.6 : 0.5,
+                              )
+                            : null,
+                        borderWidth: _inputFocusNode.hasFocus ? 1.5 : 1,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 120),
+                          child: SingleChildScrollView(
+                            reverse: true,
+                            child: TextField(
+                              controller: _controller,
+                              focusNode: _inputFocusNode,
+                              // Tapping anywhere outside the composer (the
+                              // conversation, a card) closes the keyboard.
+                              onTapOutside: (_) => _inputFocusNode.unfocus(),
+                              minLines: 1,
+                              maxLines: null,
+                              keyboardType: TextInputType.multiline,
+                              textInputAction: TextInputAction.newline,
+                              style: TextStyle(color: colorScheme.onSurface),
+                              decoration: InputDecoration(
+                                hintText: l10n.aiInputHint,
+                                hintStyle: TextStyle(
+                                  color: colorScheme.onSurfaceVariant
+                                      .withValues(alpha: 0.8),
                                 ),
-                              ),
-                              filled: false,
-                              border: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                                vertical: 12,
+                                filled: false,
+                                border: InputBorder.none,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 12,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  // Sending is a high-frequency action in this screen
-                  // (tens of times per conversation) — the animate skill's
-                  // frequency gate puts that at "near-imperceptible only,"
-                  // so this stays a plain instant press dip, not a
-                  // flourish like the Randomizer's one-shot dice roll.
-                  // Disabled (dimmed, not hidden — apple-design §16,
-                  // nothing should jump) until there's actually something
-                  // to send.
-                  GlassIconButton(
-                    onPressed: (_sending || !_hasText) ? null : _sendMessage,
-                    icon: const Icon(Icons.arrow_upward_rounded),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    // Sending is a high-frequency action in this screen
+                    // (tens of times per conversation) — the animate skill's
+                    // frequency gate puts that at "near-imperceptible only,"
+                    // so this stays a plain instant press dip, not a
+                    // flourish like the Randomizer's one-shot dice roll.
+                    // Disabled (dimmed, not hidden — apple-design §16,
+                    // nothing should jump) until there's actually something
+                    // to send.
+                    GlassIconButton(
+                      onPressed: (_sending || !_hasText) ? null : _sendMessage,
+                      icon: const Icon(Icons.arrow_upward_rounded),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

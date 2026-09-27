@@ -15,6 +15,26 @@ import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../favorites/presentation/widgets/favorite_button.dart';
 
+/// Lets the chat screen take over the card's Book button: inside Booki AI it
+/// opens the booking form (so Booki AI finds the table from the diner's
+/// answers) instead of jumping straight to the seat map.
+class ChatBookingScope extends InheritedWidget {
+  final void Function(String venueId, String venueTitle) onBook;
+
+  const ChatBookingScope({
+    super.key,
+    required this.onBook,
+    required super.child,
+  });
+
+  static ChatBookingScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ChatBookingScope>();
+
+  @override
+  bool updateShouldNotify(ChatBookingScope oldWidget) =>
+      onBook != oldWidget.onBook;
+}
+
 /// BookiAI's suggested-restaurant card — stretched full bubble width, one
 /// per recommended venue, sitting right under that venue's own paragraph
 /// in the reply (see [buildChatMessageSegments]) rather than in a detached
@@ -210,6 +230,11 @@ class ChatVenueCard extends ConsumerWidget {
                               tooltip: l10n.bookATable,
                               onTap: () {
                                 HapticsService.tap();
+                                final scope = ChatBookingScope.maybeOf(context);
+                                if (scope != null) {
+                                  scope.onBook(venue.id, venue.title);
+                                  return;
+                                }
                                 Navigator.of(context).push(
                                   MaterialPageRoute(
                                     builder: (_) => BookingScreen(

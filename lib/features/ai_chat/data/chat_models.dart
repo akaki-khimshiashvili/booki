@@ -96,12 +96,23 @@ class SeatMapLink {
   final String venueId;
   final String venueTitle;
 
-  SeatMapLink({required this.venueId, required this.venueTitle});
+  /// Why the AI couldn't put a table on a card (the backend's
+  /// check_seat_availability reason, e.g. "missing_details",
+  /// "fully_booked_today") — null from older backends.
+  final String? reason;
+
+  SeatMapLink({required this.venueId, required this.venueTitle, this.reason});
+
+  /// The venue can't take a booking today at all, so a booking form
+  /// wouldn't help — only the seat map is worth offering.
+  bool get isUnbookableToday =>
+      reason == 'booking_closed_today' || reason == 'fully_booked_today';
 
   factory SeatMapLink.fromJson(Map<String, dynamic> json) {
     return SeatMapLink(
       venueId: json['venueId'] as String,
       venueTitle: json['venueTitle'] as String? ?? '',
+      reason: json['reason'] as String?,
     );
   }
 }
@@ -181,4 +192,22 @@ class SuggestedSeatInfo {
       floor: floor,
     );
   }
+}
+
+/// One bookable table's seating types and how many people it takes — what
+/// the booking form needs to offer only seating that can really seat the
+/// party (same fit rule as the backend: min <= party <= max).
+class BookableSeatShape {
+  final Set<String> types;
+  final int capacityMin;
+  final int capacityMax;
+
+  const BookableSeatShape({
+    required this.types,
+    required this.capacityMin,
+    required this.capacityMax,
+  });
+
+  bool fits(int partySize) =>
+      partySize >= capacityMin && partySize <= capacityMax;
 }

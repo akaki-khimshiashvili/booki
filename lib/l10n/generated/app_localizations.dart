@@ -1969,6 +1969,324 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You haven\'t ordered any food for this booking.'**
   String get noFoodOrderedMessage;
+
+  /// No description provided for @aiRatingQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'How is Booki AI doing?'**
+  String get aiRatingQuestion;
+
+  /// No description provided for @aiRatingBad.
+  ///
+  /// In en, this message translates to:
+  /// **'Bad'**
+  String get aiRatingBad;
+
+  /// No description provided for @aiRatingFine.
+  ///
+  /// In en, this message translates to:
+  /// **'Fine'**
+  String get aiRatingFine;
+
+  /// No description provided for @aiRatingGreat.
+  ///
+  /// In en, this message translates to:
+  /// **'Great'**
+  String get aiRatingGreat;
+
+  /// No description provided for @aiRatingDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get aiRatingDismiss;
+
+  /// No description provided for @aiRatingThanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Thanks for the feedback!'**
+  String get aiRatingThanks;
+
+  /// No description provided for @aiRatingThanksSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It helps us make Booki AI better.'**
+  String get aiRatingThanksSubtitle;
+
+  /// No description provided for @bookFormTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Book a table'**
+  String get bookFormTitle;
+
+  /// No description provided for @bookFormIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell Booki AI what you need and it will find the best free table for you. Fill in the required parts — anything optional you can leave blank.'**
+  String get bookFormIntro;
+
+  /// No description provided for @bookFormRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get bookFormRequired;
+
+  /// No description provided for @bookFormOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get bookFormOptional;
+
+  /// No description provided for @bookFormPartySize.
+  ///
+  /// In en, this message translates to:
+  /// **'How many people?'**
+  String get bookFormPartySize;
+
+  /// No description provided for @bookFormTime.
+  ///
+  /// In en, this message translates to:
+  /// **'When?'**
+  String get bookFormTime;
+
+  /// No description provided for @bookFormTimeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookings are for today.'**
+  String get bookFormTimeHint;
+
+  /// No description provided for @bookFormNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get bookFormNow;
+
+  /// No description provided for @bookFormOtherTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Other time'**
+  String get bookFormOtherTime;
+
+  /// No description provided for @bookFormTimeTooEarly.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a time later today.'**
+  String get bookFormTimeTooEarly;
+
+  /// No description provided for @bookFormSeating.
+  ///
+  /// In en, this message translates to:
+  /// **'Where would you like to sit?'**
+  String get bookFormSeating;
+
+  /// No description provided for @bookFormSeatingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave blank and Booki AI picks the best fit.'**
+  String get bookFormSeatingHint;
+
+  /// No description provided for @bookFormNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Anything else?'**
+  String get bookFormNote;
+
+  /// No description provided for @bookFormNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. birthday, high chair, quiet corner'**
+  String get bookFormNoteHint;
+
+  /// No description provided for @bookFormSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Find my table'**
+  String get bookFormSubmit;
+
+  /// No description provided for @bookFormPickTimeFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a time to continue'**
+  String get bookFormPickTimeFirst;
+
+  /// No description provided for @bookFormLiveSeats.
+  ///
+  /// In en, this message translates to:
+  /// **'View live seats'**
+  String get bookFormLiveSeats;
+
+  /// No description provided for @bookFormMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Book a table at {venue} for {count, plural, =1{1 person} other{{count} people}}'**
+  String bookFormMessage(String venue, int count);
+
+  /// No description provided for @bookFormMessageNow.
+  ///
+  /// In en, this message translates to:
+  /// **', as soon as possible'**
+  String get bookFormMessageNow;
+
+  /// No description provided for @bookFormMessageAt.
+  ///
+  /// In en, this message translates to:
+  /// **', at {time}'**
+  String bookFormMessageAt(String time);
+
+  /// No description provided for @bookFormMessageSeat.
+  ///
+  /// In en, this message translates to:
+  /// **', seating: {seat}'**
+  String bookFormMessageSeat(String seat);
+
+  /// No description provided for @bookFormMessageNote.
+  ///
+  /// In en, this message translates to:
+  /// **'. Note: {note}'**
+  String bookFormMessageNote(String note);
+
+  /// No description provided for @bookFormSeatingLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking which seating this venue has…'**
+  String get bookFormSeatingLoading;
+
+  /// No description provided for @bookFormSeatingOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'All tables here are {seat}.'**
+  String bookFormSeatingOnly(String seat);
+
+  /// No description provided for @bookFormSeatingNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Booki AI will pick the best free table here.'**
+  String get bookFormSeatingNone;
+
+  /// No description provided for @bookFormSeatingNoFit.
+  ///
+  /// In en, this message translates to:
+  /// **'No single table here seats {count} — Booki AI will find the closest fit.'**
+  String bookFormSeatingNoFit(int count);
+
+  /// No description provided for @bookingStatusPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent'**
+  String get bookingStatusPendingTitle;
+
+  /// No description provided for @bookingStatusPendingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {venue} to confirm your table.'**
+  String bookingStatusPendingSubtitle(String venue);
+
+  /// No description provided for @bookingStatusPendingSubtitleGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the venue to confirm your table.'**
+  String get bookingStatusPendingSubtitleGeneric;
+
+  /// No description provided for @bookingStatusConfirmedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Table confirmed'**
+  String get bookingStatusConfirmedTitle;
+
+  /// No description provided for @bookingStatusConfirmedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{seat} is reserved for you.'**
+  String bookingStatusConfirmedSubtitle(String seat);
+
+  /// No description provided for @bookingStatusDeclinedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Request declined'**
+  String get bookingStatusDeclinedTitle;
+
+  /// No description provided for @bookingStatusDeclinedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The venue couldn\'t take this booking. Try another time or table.'**
+  String get bookingStatusDeclinedSubtitle;
+
+  /// No description provided for @bookingStatusCompletedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Visit completed'**
+  String get bookingStatusCompletedTitle;
+
+  /// No description provided for @bookingStatusCompletedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Thanks for dining with Booki.'**
+  String get bookingStatusCompletedSubtitle;
+
+  /// No description provided for @aiChatErrorMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Sorry, something went wrong. Please try again.'**
+  String get aiChatErrorMessage;
+
+  /// No description provided for @aiChatLoadConversationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this conversation.'**
+  String get aiChatLoadConversationFailed;
+
+  /// No description provided for @chatDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the chat.'**
+  String get chatDeleteFailed;
+
+  /// No description provided for @chatsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your chats.'**
+  String get chatsLoadFailed;
+
+  /// No description provided for @previousChatsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous chats'**
+  String get previousChatsTooltip;
+
+  /// No description provided for @bookingsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your bookings.'**
+  String get bookingsLoadFailed;
+
+  /// No description provided for @bookingErrorNotLoggedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Log in to book a table.'**
+  String get bookingErrorNotLoggedIn;
+
+  /// No description provided for @bookingErrorSlotTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'That table is already booked around this time. Pick another time or table.'**
+  String get bookingErrorSlotTaken;
+
+  /// No description provided for @bookingErrorRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many booking requests. Please wait a few minutes and try again.'**
+  String get bookingErrorRateLimited;
+
+  /// No description provided for @bookingErrorGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send your booking request. Please try again.'**
+  String get bookingErrorGeneric;
+
+  /// No description provided for @seatMapFormText.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell Booki AI how many of you are coming and when — it will find the right table. You can view the live seats from there too.'**
+  String get seatMapFormText;
 }
 
 class _AppLocalizationsDelegate

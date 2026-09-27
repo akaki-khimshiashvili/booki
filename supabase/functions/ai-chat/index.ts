@@ -288,7 +288,11 @@ function dishWordMatches(wanted: string, menuWord: string): boolean {
   return menuWord.startsWith(wanted) && menuWord.length - wanted.length <= 2;
 }
 
-async function embedText(text: string, openaiKey: string): Promise<number[]> {
+async function embedText(
+  text: string,
+  openaiKey: string,
+  usageLog?: UsageEntry[],
+): Promise<number[]> {
   const res = await fetch("https://api.openai.com/v1/embeddings", {
     method: "POST",
     headers: {
@@ -304,6 +308,7 @@ async function embedText(text: string, openaiKey: string): Promise<number[]> {
   if (!data.data?.[0]?.embedding) {
     throw new Error(`Embedding failed: ${JSON.stringify(data)}`);
   }
+  recordUsage(usageLog, "embedding", "text-embedding-3-small", data.usage);
   return data.data[0].embedding;
 }
 
@@ -389,6 +394,7 @@ async function generateConversationTitle(
   message: string,
   openaiKey: string,
   responseLanguage: string,
+  usageLog?: UsageEntry[],
 ): Promise<string> {
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -411,6 +417,7 @@ async function generateConversationTitle(
     }),
   });
   const data = await res.json();
+  recordUsage(usageLog, "title", "gpt-4o-mini", data.usage);
   const title = data.choices?.[0]?.message?.content?.trim();
   return title && title.length > 0 ? title : message.slice(0, 60);
 }
@@ -426,6 +433,7 @@ async function generateConversationTitle(
 async function transliterateToGeorgianScript(
   text: string,
   openaiKey: string,
+  usageLog?: UsageEntry[],
 ): Promise<string> {
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -447,6 +455,7 @@ async function transliterateToGeorgianScript(
     }),
   });
   const data = await res.json();
+  recordUsage(usageLog, "transliteration", "gpt-4o-mini", data.usage);
   return data.choices?.[0]?.message?.content?.trim() ?? text;
 }
 
@@ -461,6 +470,7 @@ async function transliterateToGeorgianScript(
 async function repairGeorgianScript(
   text: string,
   openaiKey: string,
+  usageLog?: UsageEntry[],
 ): Promise<string> {
   // The Armenian full stop is always just a period.
   const cleaned = text.replaceAll("։", ".");
@@ -508,6 +518,7 @@ async function repairGeorgianScript(
       }),
     });
     const data = await res.json();
+    recordUsage(usageLog, "script repair", "gpt-4o-mini", data.usage);
     const parsed = JSON.parse(data.choices?.[0]?.message?.content ?? "{}");
     rewritten = Array.isArray(parsed.sentences) ? parsed.sentences : [];
   } catch (err) {
@@ -1001,7 +1012,7 @@ async function searchVenues(
   ].map((w) => `name.ilike.%${w}%`).join(",");
   const shownIdsPromise = loadShownVenueIds(conversationId, adminClient);
   const [queryEmbedding, districtId, dishMatchResult] = await Promise.all([
-    embedText(embeddingInput, openaiKey),
+    embedText(embeddingInput, openaiKey, ctx.usageLog),
     args.district
       ? resolveDistrictId(args.district, adminClient)
       : Promise.resolve(null),
@@ -1662,9 +1673,6 @@ interface CheckSeatResult {
     // right now.
     bookedFor: string;
     isNow: boolean;
-    // "stated": the diner gave it in this conversation; "remembered": it
-    // came from their saved default — lets the reply say which, honestly.
-    partySizeSource: "stated" | "remembered";
   };
   reason?:
     | "venue_not_found"
@@ -1674,7 +1682,8 @@ interface CheckSeatResult {
     | "booking_closed_today"
     | "missing_details"
     | "not_available_at_time"
-    | "time_outside_booking_hours";
+    | "time_outside_booking_hours"
+    | "no_table_for_party_size";
   // "missing_details": what to ask for, plus when fitting tables are
   // actually free today (so the question can offer real times).
   missing?: ("partySize" | "time")[];
@@ -1687,6 +1696,11 @@ interface CheckSeatResult {
   otherSeatAtTime?: { seatName: string | null; seatType: string[] };
   // "time_outside_booking_hours": the last time a booking can start today.
   lastBookableTime?: string;
+  // "no_table_for_party_size": the group size asked for, and the range of
+  // table sizes the venue actually has.
+  partySize?: number;
+  smallestTable?: number;
+  largestTable?: number;
   // For "similar_name_only": what the diner asked for vs. the closest real
   // venue, so the reply can ask "did you mean…?".
   requestedName?: string;
@@ -1705,23 +1719,22 @@ async function checkSeatAvailability(
   ctx: {
     adminClient: AdminClient;
     openaiKey: string;
-    userId: string;
-    rememberedPartySize: number | null;
-    rememberedSeatPreference: string | null;
+    usageLog?: UsageEntry[];
   },
 ): Promise<CheckSeatResult> {
-  const { adminClient, openaiKey, userId } = ctx;
+  const { adminClient, openaiKey } = ctx;
 
   const statedPartySize = Number.isInteger(args.partySize) &&
       args.partySize! > 0
     ? args.partySize!
     : null;
-  const partySize = statedPartySize ?? ctx.rememberedPartySize;
-  const partySizeSource = statedPartySize ? "stated" : "remembered";
+  // Every conversation starts fresh: only what the diner said in THIS chat
+  // counts — nothing is carried over from earlier chats or bookings.
+  const partySize = statedPartySize;
   const seatPreference =
     args.seatPreference && VALID_SEAT_TYPES.includes(args.seatPreference)
       ? args.seatPreference
-      : ctx.rememberedSeatPreference;
+      : null;
 
   const { data: byName } = await adminClient
     .from("venues")
@@ -1800,6 +1813,7 @@ async function checkSeatAvailability(
     const georgianScript = await transliterateToGeorgianScript(
       args.venueName,
       openaiKey,
+      ctx.usageLog,
     );
     const georgianWords = [
       ...new Set(
@@ -1869,21 +1883,6 @@ async function checkSeatAvailability(
     return { found: false, reason: "venue_not_found" };
   }
 
-  // Remember a party size / seating the diner actually stated, so the next
-  // booking (here or in a brand new conversation) defaults to it without
-  // having to ask again. Only a stated size is saved — a default the tool
-  // filled in itself is already what's stored.
-  const profileUpdates: Record<string, unknown> = {};
-  if (statedPartySize && statedPartySize !== ctx.rememberedPartySize) {
-    profileUpdates.usual_party_size = statedPartySize;
-  }
-  if (seatPreference && seatPreference !== ctx.rememberedSeatPreference) {
-    profileUpdates.preferred_seat_type = seatPreference;
-  }
-  if (Object.keys(profileUpdates).length > 0) {
-    await adminClient.from("profiles").update(profileUpdates).eq("id", userId);
-  }
-
   // Seats are booked in time windows, several per seat per day (see
   // booking_window.dart) — a seat's own `status` is only a coarse flag:
   // "reserved" means *something* is booked on it today, not that it's
@@ -1935,6 +1934,19 @@ async function checkSeatAvailability(
       partySize >= s.capacity_min && partySize <= s.capacity_max
     )
     : allSeats;
+  // No table here takes this many people: say so, rather than putting the
+  // party on a card for a table that can't seat them.
+  if (partySize && allSeats.length > 0 && fitting.length === 0) {
+    return {
+      found: false,
+      venueId,
+      venueTitle,
+      reason: "no_table_for_party_size",
+      partySize,
+      smallestTable: Math.min(...allSeats.map((s) => s.capacity_min)),
+      largestTable: Math.max(...allSeats.map((s) => s.capacity_max)),
+    };
+  }
   const sized = (fitting.length > 0 ? fitting : allSeats).sort(bySize);
   const preferred = seatPreference
     ? sized.filter((s) => hasType(s, seatPreference))
@@ -2037,7 +2049,6 @@ async function checkSeatAvailability(
       floor: chosen.floor,
       matchedPreference: !preferenceNotOffered,
       partySize: partySize!,
-      partySizeSource,
       bookedFor: isNow ? "now" : timeLabel,
       isNow,
     },
@@ -2154,7 +2165,7 @@ const TOOLS = [
     function: {
       name: "check_seat_availability",
       description:
-        "Check for a real, currently-available seat at a specific venue and prepare a bookable seat card for the diner to confirm. Call this whenever the diner is clearly asking to book/reserve a table right now, or directly confirming yes to your own offer to check — including when they name a venue you don't personally recognize; you have no built-in list of venues, so unfamiliarity is never a reason to skip calling this or to claim it doesn't exist, only this tool's actual result tells you that. Resolve which venue from the conversation yourself (they may have just named it, or be referring back to one already discussed/recommended) and pass its name through even if you're not sure it's real — let the tool's result decide, not your own guess. Party size: pass partySize ONLY when the diner has stated a number in this conversation, and then exactly that number. If they haven't, OMIT partySize entirely — never guess one and never pass a remembered default yourself: the tool applies their saved default on its own if they have one. Call this AS SOON AS they want to book at a known venue, even before you know the party size or time — pass what you know; if anything is missing the tool returns reason \"missing_details\" with what's missing and the times tables are really free, so you can ask for everything in one message. Pass time as \"HH:MM\" (Georgia time) or \"now\" once they've said when. Never call this with a venue found via search_venues IN THIS SAME REPLY that the diner hasn't actually confirmed wanting — present the options and ask which one first.",
+        "Check for a real, currently-available seat at a specific venue and prepare a bookable seat card for the diner to confirm. Call this whenever the diner is clearly asking to book/reserve a table right now, or directly confirming yes to your own offer to check — including when they name a venue you don't personally recognize; you have no built-in list of venues, so unfamiliarity is never a reason to skip calling this or to claim it doesn't exist, only this tool's actual result tells you that. Resolve which venue from the conversation yourself (they may have just named it, or be referring back to one already discussed/recommended) and pass its name through even if you're not sure it's real — let the tool's result decide, not your own guess. Party size: pass partySize ONLY when the diner has stated a number in this conversation, and then exactly that number. If they haven't, OMIT partySize entirely — never guess one, and never carry one over from an earlier conversation. Call this AS SOON AS they want to book at a known venue, even before you know the party size or time — pass what you know; if anything is missing the tool returns reason \"missing_details\" with what's missing and the times tables are really free, so you can ask for everything in one message. Pass time as \"HH:MM\" (Georgia time) or \"now\" once they've said when. Never call this with a venue found via search_venues IN THIS SAME REPLY that the diner hasn't actually confirmed wanting — present the options and ask which one first.",
       parameters: {
         type: "object",
         properties: {
@@ -2470,6 +2481,43 @@ function renderMultiVenueReply(
     : result.texts.join(`\n\n${VENUE_SPLIT_MARKER}\n\n`);
 }
 
+// The in-chat booking form (tapping "Book" on a suggested venue card): the
+// diner filled in who/when/where, so the table check runs with exactly
+// those values instead of the model re-reading them out of the message
+// text. Anything malformed is dropped; the venue title is required.
+interface BookingRequest {
+  venueTitle: string;
+  partySize?: number;
+  time?: string;
+  seatPreference?: string;
+  note?: string;
+}
+
+function parseBookingRequest(raw: unknown): BookingRequest | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.venueTitle !== "string" || !r.venueTitle.trim()) return null;
+  const partySize = Number(r.partySize);
+  const time = typeof r.time === "string" &&
+      (r.time === "now" || /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))
+    ? r.time
+    : undefined;
+  return {
+    venueTitle: r.venueTitle.trim(),
+    partySize: Number.isInteger(partySize) && partySize >= 1 && partySize <= 50
+      ? partySize
+      : undefined,
+    time,
+    seatPreference: typeof r.seatPreference === "string" &&
+        VALID_SEAT_TYPES.includes(r.seatPreference)
+      ? r.seatPreference
+      : undefined,
+    note: typeof r.note === "string" && r.note.trim()
+      ? r.note.trim().slice(0, 300)
+      : undefined,
+  };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -2501,8 +2549,15 @@ serve(async (req) => {
       });
     }
 
-    const { message, conversationId, languageCode, maxResults, debugTimings } =
-      await req.json();
+    const {
+      message,
+      conversationId,
+      languageCode,
+      maxResults,
+      debugTimings,
+      bookingRequest: rawBookingRequest,
+    } = await req.json();
+    const bookingRequest = parseBookingRequest(rawBookingRequest);
     if (!message || typeof message !== "string") {
       return new Response(JSON.stringify({ error: "Missing message" }), {
         status: 400,
@@ -2545,19 +2600,21 @@ serve(async (req) => {
     );
     const titlePromise = conversationId
       ? null
-      : generateConversationTitle(message, openaiKey, responseLanguage).catch(
+      : generateConversationTitle(
+        message,
+        openaiKey,
+        responseLanguage,
+        usageLog,
+      ).catch(
         () => message.slice(0, 60),
       );
 
-    // The diner's standing cuisine interests (onboarding, or later from
-    // Settings/Home) plus their remembered booking defaults (usual party
-    // size / seat type, learned the last time they actually booked, in ANY
-    // conversation) — both fed into the system prompt below so the model
-    // can use them on its own judgment, the same way a person would recall
-    // what a regular usually orders.
+    // The diner's favorite cuisines, chosen by them in onboarding/Settings.
+    // Nothing learned from earlier chats is read: every conversation starts
+    // with a clean memory.
     const profilePromise = adminClient
       .from("profiles")
-      .select("cuisine_interests, usual_party_size, preferred_seat_type")
+      .select("cuisine_interests")
       .eq("id", user.id)
       .maybeSingle();
 
@@ -2605,10 +2662,6 @@ serve(async (req) => {
         profilePromise,
       ]);
     const interestCuisineNames: string[] = profileRow?.cuisine_interests ?? [];
-    const rememberedPartySize: number | null = profileRow?.usual_party_size ??
-      null;
-    const rememberedSeatPreference: string | null =
-      profileRow?.preferred_seat_type ?? null;
     // The insert and the history read race, so the read may or may not
     // already include the message just saved — drop it by id either way
     // (and keep 19 earlier rows) before appending it once, in memory.
@@ -2682,26 +2735,21 @@ serve(async (req) => {
     };
     mark("translation");
 
-    const rememberedPrefsNote =
-      (rememberedPartySize || rememberedSeatPreference)
-        ? `\nThis diner's remembered booking defaults from a previous visit: ${
-          [
-            rememberedPartySize
-              ? `usually books for ${rememberedPartySize} people`
-              : null,
-            rememberedSeatPreference
-              ? `usually prefers ${
-                rememberedSeatPreference.replace(/_/g, " ")
-              } seating`
-              : null,
-          ].filter(Boolean).join(", ")
-        }. If they ask to book and don't restate these, USE them by default instead of asking again — call check_seat_availability directly WITHOUT partySize/seatPreference (the tool fills these saved defaults in itself) rather than pausing to confirm first. If the diner states a number or seating in this conversation, pass exactly what they stated instead — that always wins over the saved default. Mention briefly and naturally that you're using their usual preference (e.g. "since you usually book for 4...") so it doesn't look like a silent assumption, and they can always correct it if it's changed — but don't ask permission before using it, that defeats the point of remembering it. Anything they DO state now always overrides these.`
-        : "";
 
     const clientRequestedMaxResults = Number.isInteger(Number(maxResults)) &&
         Number(maxResults) >= 1
       ? Number(maxResults)
       : null;
+    const bookingFormNote = bookingRequest
+      ? `
+The diner's latest message came from the app's booking form for ${bookingRequest.venueTitle}, so they've already told you everything they want: party size ${
+        bookingRequest.partySize ?? "left blank"
+      }, time ${bookingRequest.time ?? "left blank"}, seating ${
+        bookingRequest.seatPreference?.replace(/_/g, " ") ?? "no preference"
+      }${
+        bookingRequest.note ? `, note: "${bookingRequest.note}"` : ""
+      }. check_seat_availability has already been run with exactly these. Reply briefly with what was found and, if they wrote a note, acknowledge it naturally (e.g. a birthday). Don't ask again for anything they left blank unless the tool result says it's genuinely missing, and don't suggest other venues unless no table was found.`
+      : "";
     const clientCountNote = clientRequestedMaxResults
       ? `\nFor this specific request, if you search, ask for exactly ${clientRequestedMaxResults} result(s) — the app itself is asking for a single confident pick here, not a list. Don't ask a clarifying question first for this one — search right away with your best guess.`
       : "";
@@ -2774,15 +2822,15 @@ Rules for booking:
 - Found a seat: the card below is already set to the seat's "bookedFor" time ("now" or a clock time) — confirm the table, its key feature, and that time in one or two short sentences. If "preferenceNotOffered" is true, say plainly this venue has no table of the kind they asked for and this is a different one.
 - reason "not_available_at_time": say plainly that no table of that kind is free at "requestedTime" here, then give a SHORT list of options, each on its own "- " line, using only what the result actually offers: the "nearestTimes" for the same kind of table ("- a TV table at 21:30 or 22:00"); "otherSeatAtTime" ("- a standard table at 20:00"); "- other places with a TV table free at 20:00 — want me to look?"; and "- or pick a table and time yourself on the live seat map below". When they choose, act on it right away: call check_seat_availability again with that time/seating, or search_venues with "time" (plus seatingPreference and partySize) for other places.
 - reason "time_outside_booking_hours": say bookings here can start no later than "lastBookableTime" today, and offer the "freeTimes" or other places. Bookings are same-day only — if they ask for another day, say so kindly.
+- reason "no_table_for_party_size": no single table at this venue seats that many people (the result gives the smallest and largest table sizes) — say so plainly with those sizes, never suggest a table that doesn't fit, and offer to find other places that can seat the whole group (search_venues with the party size) or to split across tables via the live seat map.
 - reason "fully_booked_today": every fitting table here is booked for the rest of today — say so, offer to find other places with a free table (search_venues with "time"), and mention the live seat map. reason "booking_closed_today": the venue is closed today or it's too close to closing to book — say so plainly and offer other places that are still open.
 - The live seat map (a button the app shows under your reply whenever a table couldn't be suggested) lets them browse every table and time themselves — mention it as an option, never as a dead end.
-- The seat result's "partySizeSource" says where the party size came from: "stated" (the diner said it — just confirm it) or "remembered" (their saved default — mention naturally that you used their usual number, so they can correct it). Never claim a remembered size for a number the diner stated, or vice versa.
 - Never claim a seating preference was matched unless the tool result actually confirms it.${
         // Per-diner / per-request notes go LAST: OpenAI's automatic prompt
         // caching only discounts the longest identical prefix across
         // requests, so anything that varies must come after all the
         // static text above or it cuts the cached prefix short.
-        rememberedPrefsNote}${favoriteCuisinesNote}${clientCountNote}`;
+        favoriteCuisinesNote}${clientCountNote}${bookingFormNote}`;
 
     const toolCtx = {
       adminClient,
@@ -2804,7 +2852,13 @@ Rules for booking:
         reasoning_effort: ROUND1_REASONING_EFFORT,
         messages: round1Messages,
         tools: TOOLS,
-        tool_choice: "auto",
+        // A booking-form submission always checks a table at that venue.
+        tool_choice: bookingRequest
+          ? {
+            type: "function",
+            function: { name: "check_seat_availability" },
+          }
+          : "auto",
       },
       openaiKey,
       usageLog,
@@ -2887,6 +2941,21 @@ Rules for booking:
         } catch {
           args = {};
         }
+        // The booking form's own values win over the model's reading of them.
+        if (
+          bookingRequest && call.function.name === "check_seat_availability"
+        ) {
+          args = {
+            venueName: bookingRequest.venueTitle,
+            ...(bookingRequest.partySize
+              ? { partySize: bookingRequest.partySize }
+              : {}),
+            ...(bookingRequest.time ? { time: bookingRequest.time } : {}),
+            ...(bookingRequest.seatPreference
+              ? { seatPreference: bookingRequest.seatPreference }
+              : {}),
+          };
+        }
         // What the model actually asked for — the first thing to check when
         // a recommendation misses what the diner said.
         console.log(`tool call: ${call.function.name} ${JSON.stringify(args)}`);
@@ -2931,9 +3000,7 @@ Rules for booking:
             {
               adminClient,
               openaiKey,
-              userId: user.id,
-              rememberedPartySize,
-              rememberedSeatPreference,
+              usageLog,
             },
           );
           bookingResult = result;
@@ -3102,7 +3169,11 @@ Rules for booking:
     // the original: a plain period is always what was meant in Georgian.
     if (responseLanguage === "Georgian") {
       if (FOREIGN_SCRIPT.test(assistantReply)) {
-        assistantReply = await repairGeorgianScript(assistantReply, openaiKey);
+        assistantReply = await repairGeorgianScript(
+          assistantReply,
+          openaiKey,
+          usageLog,
+        );
         mark("scriptRepair");
       }
       assistantReply = assistantReply.replaceAll("։", ".");
@@ -3141,7 +3212,14 @@ Rules for booking:
     // diner can always pick a table and time themselves.
     const seatMap = !suggestedSeat && bookingResult?.venueId &&
         bookingResult.venueTitle
-      ? { venueId: bookingResult.venueId, venueTitle: bookingResult.venueTitle }
+      ? {
+        venueId: bookingResult.venueId,
+        venueTitle: bookingResult.venueTitle,
+        // Why no table card: lets the app offer the booking form when the
+        // diner just hasn't said who/when yet, and only the seat map when
+        // the venue is closed or full today.
+        reason: bookingResult.reason ?? null,
+      }
       : null;
 
     // Save the assistant's reply. suggestedSeat itself is never persisted
@@ -3149,6 +3227,11 @@ Rules for booking:
     // no longer be free), but had_suggested_seat records that this message
     // showed one at all, so reopening the conversation later can show a
     // placeholder instead of the card just silently having vanished.
+    //
+    // Every OpenAI call made for this message goes into ai_usage alongside
+    // it; the table's trigger prices it (ai_model_pricing) for the admin
+    // dashboard's cost-per-message numbers. A failed usage write is logged,
+    // never allowed to fail the diner's reply.
     await Promise.all([
       adminClient.from("chat_messages").insert({
         conversation_id: activeConversationId,
@@ -3156,6 +3239,14 @@ Rules for booking:
         content: assistantReply,
         recommended_venue_ids: matchedVenueIds,
         had_suggested_seat: suggestedSeat != null,
+      }).select("id").single().then(async ({ data: saved }) => {
+        const { error } = await adminClient.from("ai_usage").insert({
+          user_id: user.id,
+          conversation_id: activeConversationId,
+          message_id: saved?.id ?? null,
+          calls: usageLog,
+        });
+        if (error) console.error(`ai_usage insert failed: ${error.message}`);
       }),
       adminClient
         .from("chat_conversations")

@@ -618,7 +618,7 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get bookingDeclinedMessage =>
-      'უარყოფილია — ვენიუმ ვერ დააკმაყოფილა ეს მოთხოვნა.';
+      'უარყოფილია — დაწესებულებამ ვერ დააკმაყოფილა ეს მოთხოვნა.';
 
   @override
   String get bookingDeniedDialogTitle => 'ჯავშნის მოთხოვნა უარყოფილია';
@@ -668,7 +668,7 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get bookingPendingMessage =>
-      'მოთხოვნა გაგზავნილია — ველოდებით ვენიუს პასუხს...';
+      'მოთხოვნა გაგზავნილია — ველოდებით დაწესებულების პასუხს...';
 
   @override
   String get yourBookingTitle => 'თქვენ დაჯავშნეთ ეს ადგილი';
@@ -1090,4 +1090,194 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get noFoodOrderedMessage => 'ამ ჯავშნისთვის საკვები არ შეგიკვეთავთ.';
+
+  @override
+  String get aiRatingQuestion => 'როგორ მუშაობს Booki AI?';
+
+  @override
+  String get aiRatingBad => 'ცუდად';
+
+  @override
+  String get aiRatingFine => 'ნორმალურად';
+
+  @override
+  String get aiRatingGreat => 'შესანიშნავად';
+
+  @override
+  String get aiRatingDismiss => 'ახლა არა';
+
+  @override
+  String get aiRatingThanks => 'გმადლობთ შეფასებისთვის!';
+
+  @override
+  String get aiRatingThanksSubtitle =>
+      'ეს გვეხმარება Booki AI-ის გაუმჯობესებაში.';
+
+  @override
+  String get bookFormTitle => 'მაგიდის დაჯავშნა';
+
+  @override
+  String get bookFormIntro =>
+      'უთხარით Booki AI-ს რა გჭირდებათ და ის საუკეთესო თავისუფალ მაგიდას მოგიძებნით. შეავსეთ სავალდებულო ველები — არასავალდებულო შეგიძლიათ ცარიელი დატოვოთ.';
+
+  @override
+  String get bookFormRequired => 'სავალდებულო';
+
+  @override
+  String get bookFormOptional => 'არასავალდებულო';
+
+  @override
+  String get bookFormPartySize => 'რამდენი ადამიანი?';
+
+  @override
+  String get bookFormTime => 'როდის?';
+
+  @override
+  String get bookFormTimeHint => 'ჯავშანი დღევანდელ დღეზეა.';
+
+  @override
+  String get bookFormNow => 'ახლა';
+
+  @override
+  String get bookFormOtherTime => 'სხვა დრო';
+
+  @override
+  String get bookFormTimeTooEarly => 'აირჩიეთ დღეს უფრო გვიანი დრო.';
+
+  @override
+  String get bookFormSeating => 'სად გსურთ დაჯდომა?';
+
+  @override
+  String get bookFormSeatingHint =>
+      'დატოვეთ ცარიელი და Booki AI საუკეთესოს შეარჩევს.';
+
+  @override
+  String get bookFormNote => 'კიდევ რამე?';
+
+  @override
+  String get bookFormNoteHint =>
+      'მაგ. დაბადების დღე, ბავშვის სკამი, წყნარი კუთხე';
+
+  @override
+  String get bookFormSubmit => 'მაგიდის მოძებნა';
+
+  @override
+  String get bookFormPickTimeFirst => 'გასაგრძელებლად აირჩიეთ დრო';
+
+  @override
+  String get bookFormLiveSeats => 'ადგილების ნახვა ახლა';
+
+  @override
+  String bookFormMessage(String venue, int count) {
+    return 'დამიჯავშნე მაგიდა $venue-ში $count კაცზე';
+  }
+
+  @override
+  String get bookFormMessageNow => ', რაც შეიძლება მალე';
+
+  @override
+  String bookFormMessageAt(String time) {
+    return ', $time-ზე';
+  }
+
+  @override
+  String bookFormMessageSeat(String seat) {
+    return ', ადგილი: $seat';
+  }
+
+  @override
+  String bookFormMessageNote(String note) {
+    return '. შენიშვნა: $note';
+  }
+
+  @override
+  String get bookFormSeatingLoading =>
+      'ვამოწმებთ, როგორი ადგილები აქვს დაწესებულებას…';
+
+  @override
+  String bookFormSeatingOnly(String seat) {
+    return 'აქ ყველა მაგიდა ერთი ტიპისაა: $seat.';
+  }
+
+  @override
+  String get bookFormSeatingNone =>
+      'Booki AI აქ საუკეთესო თავისუფალ მაგიდას შეარჩევს.';
+
+  @override
+  String bookFormSeatingNoFit(int count) {
+    return 'აქ $count კაცზე ერთი მაგიდა არ არის — Booki AI ყველაზე ახლო ვარიანტს მოძებნის.';
+  }
+
+  @override
+  String get bookingStatusPendingTitle => 'მოთხოვნა გაგზავნილია';
+
+  @override
+  String bookingStatusPendingSubtitle(String venue) {
+    return 'ველოდებით, როდის დაადასტურებს $venue თქვენს მაგიდას.';
+  }
+
+  @override
+  String get bookingStatusPendingSubtitleGeneric =>
+      'ველოდებით, როდის დაადასტურებს დაწესებულება თქვენს მაგიდას.';
+
+  @override
+  String get bookingStatusConfirmedTitle => 'მაგიდა დადასტურებულია';
+
+  @override
+  String bookingStatusConfirmedSubtitle(String seat) {
+    return '$seat თქვენთვის არის დაჯავშნილი.';
+  }
+
+  @override
+  String get bookingStatusDeclinedTitle => 'მოთხოვნა უარყოფილია';
+
+  @override
+  String get bookingStatusDeclinedSubtitle =>
+      'დაწესებულებამ ეს ჯავშანი ვერ მიიღო. სცადეთ სხვა დრო ან მაგიდა.';
+
+  @override
+  String get bookingStatusCompletedTitle => 'ვიზიტი დასრულებულია';
+
+  @override
+  String get bookingStatusCompletedSubtitle =>
+      'გმადლობთ, რომ Booki-ით ისარგებლეთ.';
+
+  @override
+  String get aiChatErrorMessage =>
+      'ბოდიში, რაღაც შეცდომა მოხდა. სცადეთ თავიდან.';
+
+  @override
+  String get aiChatLoadConversationFailed =>
+      'ამ საუბრის ჩატვირთვა ვერ მოხერხდა.';
+
+  @override
+  String get chatDeleteFailed => 'ჩატის წაშლა ვერ მოხერხდა.';
+
+  @override
+  String get chatsLoadFailed => 'ჩატების ჩატვირთვა ვერ მოხერხდა.';
+
+  @override
+  String get previousChatsTooltip => 'წინა ჩატები';
+
+  @override
+  String get bookingsLoadFailed => 'ჯავშნების ჩატვირთვა ვერ მოხერხდა.';
+
+  @override
+  String get bookingErrorNotLoggedIn => 'მაგიდის დასაჯავშნად შედით ანგარიშში.';
+
+  @override
+  String get bookingErrorSlotTaken =>
+      'ეს მაგიდა ამ დროს უკვე დაჯავშნილია. აირჩიეთ სხვა დრო ან მაგიდა.';
+
+  @override
+  String get bookingErrorRateLimited =>
+      'ძალიან ბევრი მოთხოვნაა. დაელოდეთ რამდენიმე წუთს და სცადეთ თავიდან.';
+
+  @override
+  String get bookingErrorGeneric =>
+      'ჯავშნის მოთხოვნა ვერ გაიგზავნა. სცადეთ თავიდან.';
+
+  @override
+  String get seatMapFormText =>
+      'უთხარით Booki AI-ს რამდენი მოხვალთ და როდის — ის შესაფერის მაგიდას მოგიძებნით. იქიდან ადგილების ნახვაც შეგიძლიათ.';
 }

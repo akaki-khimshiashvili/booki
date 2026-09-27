@@ -1090,4 +1090,196 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get noFoodOrderedMessage =>
       'You haven\'t ordered any food for this booking.';
+
+  @override
+  String get aiRatingQuestion => 'How is Booki AI doing?';
+
+  @override
+  String get aiRatingBad => 'Bad';
+
+  @override
+  String get aiRatingFine => 'Fine';
+
+  @override
+  String get aiRatingGreat => 'Great';
+
+  @override
+  String get aiRatingDismiss => 'Not now';
+
+  @override
+  String get aiRatingThanks => 'Thanks for the feedback!';
+
+  @override
+  String get aiRatingThanksSubtitle => 'It helps us make Booki AI better.';
+
+  @override
+  String get bookFormTitle => 'Book a table';
+
+  @override
+  String get bookFormIntro =>
+      'Tell Booki AI what you need and it will find the best free table for you. Fill in the required parts — anything optional you can leave blank.';
+
+  @override
+  String get bookFormRequired => 'Required';
+
+  @override
+  String get bookFormOptional => 'Optional';
+
+  @override
+  String get bookFormPartySize => 'How many people?';
+
+  @override
+  String get bookFormTime => 'When?';
+
+  @override
+  String get bookFormTimeHint => 'Bookings are for today.';
+
+  @override
+  String get bookFormNow => 'Now';
+
+  @override
+  String get bookFormOtherTime => 'Other time';
+
+  @override
+  String get bookFormTimeTooEarly => 'Pick a time later today.';
+
+  @override
+  String get bookFormSeating => 'Where would you like to sit?';
+
+  @override
+  String get bookFormSeatingHint =>
+      'Leave blank and Booki AI picks the best fit.';
+
+  @override
+  String get bookFormNote => 'Anything else?';
+
+  @override
+  String get bookFormNoteHint => 'e.g. birthday, high chair, quiet corner';
+
+  @override
+  String get bookFormSubmit => 'Find my table';
+
+  @override
+  String get bookFormPickTimeFirst => 'Choose a time to continue';
+
+  @override
+  String get bookFormLiveSeats => 'View live seats';
+
+  @override
+  String bookFormMessage(String venue, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people',
+      one: '1 person',
+    );
+    return 'Book a table at $venue for $_temp0';
+  }
+
+  @override
+  String get bookFormMessageNow => ', as soon as possible';
+
+  @override
+  String bookFormMessageAt(String time) {
+    return ', at $time';
+  }
+
+  @override
+  String bookFormMessageSeat(String seat) {
+    return ', seating: $seat';
+  }
+
+  @override
+  String bookFormMessageNote(String note) {
+    return '. Note: $note';
+  }
+
+  @override
+  String get bookFormSeatingLoading => 'Checking which seating this venue has…';
+
+  @override
+  String bookFormSeatingOnly(String seat) {
+    return 'All tables here are $seat.';
+  }
+
+  @override
+  String get bookFormSeatingNone =>
+      'Booki AI will pick the best free table here.';
+
+  @override
+  String bookFormSeatingNoFit(int count) {
+    return 'No single table here seats $count — Booki AI will find the closest fit.';
+  }
+
+  @override
+  String get bookingStatusPendingTitle => 'Request sent';
+
+  @override
+  String bookingStatusPendingSubtitle(String venue) {
+    return 'Waiting for $venue to confirm your table.';
+  }
+
+  @override
+  String get bookingStatusPendingSubtitleGeneric =>
+      'Waiting for the venue to confirm your table.';
+
+  @override
+  String get bookingStatusConfirmedTitle => 'Table confirmed';
+
+  @override
+  String bookingStatusConfirmedSubtitle(String seat) {
+    return '$seat is reserved for you.';
+  }
+
+  @override
+  String get bookingStatusDeclinedTitle => 'Request declined';
+
+  @override
+  String get bookingStatusDeclinedSubtitle =>
+      'The venue couldn\'t take this booking. Try another time or table.';
+
+  @override
+  String get bookingStatusCompletedTitle => 'Visit completed';
+
+  @override
+  String get bookingStatusCompletedSubtitle => 'Thanks for dining with Booki.';
+
+  @override
+  String get aiChatErrorMessage =>
+      'Sorry, something went wrong. Please try again.';
+
+  @override
+  String get aiChatLoadConversationFailed =>
+      'Couldn\'t load this conversation.';
+
+  @override
+  String get chatDeleteFailed => 'Couldn\'t delete the chat.';
+
+  @override
+  String get chatsLoadFailed => 'Couldn\'t load your chats.';
+
+  @override
+  String get previousChatsTooltip => 'Previous chats';
+
+  @override
+  String get bookingsLoadFailed => 'Couldn\'t load your bookings.';
+
+  @override
+  String get bookingErrorNotLoggedIn => 'Log in to book a table.';
+
+  @override
+  String get bookingErrorSlotTaken =>
+      'That table is already booked around this time. Pick another time or table.';
+
+  @override
+  String get bookingErrorRateLimited =>
+      'Too many booking requests. Please wait a few minutes and try again.';
+
+  @override
+  String get bookingErrorGeneric =>
+      'Couldn\'t send your booking request. Please try again.';
+
+  @override
+  String get seatMapFormText =>
+      'Tell Booki AI how many of you are coming and when — it will find the right table. You can view the live seats from there too.';
 }

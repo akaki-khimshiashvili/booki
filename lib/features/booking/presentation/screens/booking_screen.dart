@@ -123,6 +123,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             BookingStatusBanner(
               bookingId: _activeBookingId!,
               seatName: _activeBookingSeatName,
+              venueTitle: widget.venueTitle,
               onCancelled: () => setState(() {
                 _activeBookingId = null;
                 _activeBookingSeatName = null;
@@ -467,7 +468,9 @@ class _SeatTiles extends StatelessWidget {
                         isMine
                             ? l10n.reservedByYouLabel
                             : showPending
-                            ? l10n.seatPendingLabel(formatTbilisiClock(pendingWindow))
+                            ? l10n.seatPendingLabel(
+                                formatTbilisiClock(pendingWindow),
+                              )
                             : seatStatusLabel(l10n, seat.status),
                         textAlign: TextAlign.center,
                         maxLines: 2,

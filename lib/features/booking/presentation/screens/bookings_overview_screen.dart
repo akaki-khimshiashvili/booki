@@ -188,7 +188,7 @@ class _BookingsOverviewScreenState
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(child: Text('Failed to load bookings: $err')),
+        error: (_, _) => Center(child: Text(l10n.bookingsLoadFailed)),
       ),
     );
   }

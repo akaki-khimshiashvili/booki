@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import '../../data/chat_models.dart';
+import 'chat_venue_card.dart' show ChatBookingScope;
 import '../../../booking/presentation/screens/booking_screen.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/utils/apple_spring.dart';
@@ -11,9 +12,14 @@ import '../../../../l10n/generated/app_localizations.dart';
 /// Shown under an AI reply when a booking check found the venue but
 /// couldn't put a table on a [SuggestedSeatCard] — the diner still has to
 /// say when/for how many, nothing of the wanted kind is free at that time,
-/// or it's fully booked. Opens the venue's live seat map (the same
-/// [BookingScreen] "Find seat myself" leads to), so there's always a
-/// one-tap way to pick a table and time themselves instead of a dead end.
+/// or it's fully booked.
+///
+/// Inside Booki AI (a [ChatBookingScope] above) and when the venue can still
+/// take a booking today, its action opens the booking form — the diner
+/// answers who/when there instead of typing it out, and the form itself
+/// links to the live seat map. When the venue is closed or full today, or
+/// outside the chat, it opens the live seat map directly (the same
+/// [BookingScreen] "Find seat myself" leads to), so there's never a dead end.
 ///
 /// Stacked rather than one row: header (icon + venue), then the
 /// explanation at full card width, then a full-width action — so the copy
@@ -75,6 +81,8 @@ class _SeatMapLinkCardState extends State<SeatMapLinkCard>
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final link = widget.link;
+    final bookingScope = ChatBookingScope.maybeOf(context);
+    final useForm = bookingScope != null && !link.isUnbookableToday;
 
     return AnimatedBuilder(
       animation: _enterController,
@@ -122,7 +130,9 @@ class _SeatMapLinkCardState extends State<SeatMapLinkCard>
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
-                    Icons.grid_view_rounded,
+                    useForm
+                        ? Icons.event_seat_rounded
+                        : Icons.grid_view_rounded,
                     size: 18,
                     color: colorScheme.onPrimaryContainer,
                   ),
@@ -142,7 +152,9 @@ class _SeatMapLinkCardState extends State<SeatMapLinkCard>
             ),
             const SizedBox(height: 10),
             Text(
-              l10n.seatMapLinkText(link.venueTitle),
+              useForm
+                  ? l10n.seatMapFormText
+                  : l10n.seatMapLinkText(link.venueTitle),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
                 height: 1.45,
@@ -151,17 +163,33 @@ class _SeatMapLinkCardState extends State<SeatMapLinkCard>
             const SizedBox(height: 14),
             PressFeedback(
               scale: 0.97,
-              child: FilledButton.tonalIcon(
-                onPressed: _openSeatMap,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(44),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                icon: const Icon(Icons.map_outlined, size: 18),
-                label: Text(l10n.openSeatMapButton),
-              ),
+              child: useForm
+                  // The form is the primary path here, so a filled button.
+                  ? FilledButton.icon(
+                      onPressed: () {
+                        HapticsService.tap();
+                        bookingScope.onBook(link.venueId, link.venueTitle);
+                      },
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: const Icon(Icons.event_seat_rounded, size: 18),
+                      label: Text(l10n.bookFormTitle),
+                    )
+                  : FilledButton.tonalIcon(
+                      onPressed: _openSeatMap,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: const Icon(Icons.map_outlined, size: 18),
+                      label: Text(l10n.openSeatMapButton),
+                    ),
             ),
           ],
         ),

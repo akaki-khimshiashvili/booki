@@ -39,6 +39,64 @@ class ChatRepository {
     }
   }
 
+  /// Every bookable table at a venue as (seat types, capacity), so the
+  /// booking form only offers seating the venue really has for the party.
+  Future<List<BookableSeatShape>> fetchVenueSeatShapes(String venueId) async {
+    try {
+      final data = await _client
+          .from('seats')
+          .select('seat_type, capacity_min, capacity_max')
+          .eq('venue_id', venueId)
+          .eq('is_bookable', true);
+      return [
+        for (final row in (data as List).cast<Map<String, dynamic>>())
+          BookableSeatShape(
+            types: {
+              ...(row['seat_type'] as List? ?? const []).whereType<String>(),
+            },
+            capacityMin: (row['capacity_min'] as num?)?.toInt() ?? 1,
+            capacityMax: (row['capacity_max'] as num?)?.toInt() ?? 99,
+          ),
+      ];
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  /// Records the diner's "How is Booki AI doing?" answer for a conversation
+  /// ('bad' | 'fine' | 'great'). One rating per conversation — voting again
+  /// replaces it.
+  Future<void> rateConversation({
+    required String conversationId,
+    required String rating,
+    required int userMessageCount,
+  }) async {
+    try {
+      await _client.from('ai_chat_ratings').upsert({
+        'conversation_id': conversationId,
+        'rating': rating,
+        'user_message_count': userMessageCount,
+      }, onConflict: 'conversation_id');
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  /// Whether this conversation was already rated, so reopening it from
+  /// history never asks twice.
+  Future<bool> hasRatedConversation(String conversationId) async {
+    try {
+      final data = await _client
+          .from('ai_chat_ratings')
+          .select('id')
+          .eq('conversation_id', conversationId)
+          .limit(1);
+      return (data as List).isNotEmpty;
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
   /// Reconstructs venue cards for previously recommended venues (used when
   /// reopening a chat from history, where only the venue ids are stored).
   Future<List<RecommendedVenue>> fetchVenuesByIds(List<String> ids) async {
@@ -120,6 +178,10 @@ class ChatRepository {
     // pick should read as one confident answer, not a padded-out
     // recommendation list. Left null for normal typed messages.
     int? maxResults,
+    // Set when the message came from the booking form (tapping Book on a
+    // suggested venue): the backend checks a table with exactly these
+    // values instead of re-reading them from the message text.
+    Map<String, dynamic>? bookingRequest,
   }) async {
     try {
       final response = await _client.functions.invoke(
@@ -129,6 +191,7 @@ class ChatRepository {
           'languageCode': languageCode,
           'conversationId': ?conversationId,
           'maxResults': ?maxResults,
+          'bookingRequest': ?bookingRequest,
         },
       );
 

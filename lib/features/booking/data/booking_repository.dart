@@ -71,7 +71,10 @@ class BookingRepository {
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) {
-      throw const AppFailure('You must be logged in to book a table');
+      throw const AppFailure(
+        'You must be logged in to book a table',
+        code: 'not_logged_in',
+      );
     }
 
     try {
@@ -83,6 +86,7 @@ class BookingRepository {
       if (!isBookingSlotAvailable(startInstant, seatWindows)) {
         throw const AppFailure(
           'That seat is already booked, or too close to another booking, around this time',
+          code: 'slot_taken',
         );
       }
       final endInstant = bookingEndTime(startInstant, seatWindows);
@@ -101,7 +105,15 @@ class BookingRepository {
           .single();
       return Booking.fromJson(row);
     } on PostgrestException catch (e) {
-      throw AppFailure(e.message, code: e.code);
+      // The booking rate limit (20260914120000_booking_rate_limit.sql)
+      // raises a plain P0001 — tagged here so the app can say it in the
+      // diner's language instead of showing the database's English text.
+      throw AppFailure(
+        e.message,
+        code: e.message.contains('Too many booking requests')
+            ? 'rate_limited'
+            : e.code,
+      );
     }
   }
 

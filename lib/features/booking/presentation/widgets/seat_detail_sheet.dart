@@ -77,9 +77,7 @@ String formatBookingDateTime(AppLocalizations l10n, DateTime dt) {
       tbilisi.month == now.month &&
       tbilisi.day == now.day;
   final time = formatTbilisiClock(dt);
-  return isToday
-      ? l10n.todayAt(time)
-      : '${tbilisi.month}/${tbilisi.day} $time';
+  return isToday ? l10n.todayAt(time) : '${tbilisi.month}/${tbilisi.day} $time';
 }
 
 /// Same confirm dialog used everywhere a pending request can be withdrawn
@@ -191,7 +189,8 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
   void _applyInitialTimeIfNeeded(BookingWindow window) {
     if (_appliedInitialTime) return;
     final requested = widget.initialTimeOfDay;
-    if (requested == null || widget.existingBooking != null ||
+    if (requested == null ||
+        widget.existingBooking != null ||
         !widget.seat.isAvailable) {
       _appliedInitialTime = true;
       return;
@@ -290,7 +289,16 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
       widget.onBooked(booking, widget.seat.name ?? l10n.seatDefaultName);
       Navigator.of(context).pop();
     } on AppFailure catch (e) {
-      setState(() => _error = e.message);
+      // Always in the diner's language — never the raw (English) database
+      // text.
+      setState(
+        () => _error = switch (e.code) {
+          'not_logged_in' => l10n.bookingErrorNotLoggedIn,
+          'slot_taken' => l10n.bookingErrorSlotTaken,
+          'rate_limited' => l10n.bookingErrorRateLimited,
+          _ => l10n.bookingErrorGeneric,
+        },
+      );
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -358,7 +366,8 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
             const SizedBox(height: 20),
             if (widget.existingBooking != null)
               _YourBookingCard(booking: widget.existingBooking!)
-            else if (seat.status == 'occupied' || seat.status == 'out_of_service')
+            else if (seat.status == 'occupied' ||
+                seat.status == 'out_of_service')
               // These two have no schedule to speak of -- occupied is an
               // indefinite walk-in with no end time, blocked is blocked --
               // so there's genuinely nothing to offer here.
@@ -462,9 +471,7 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
             .watch(seatBookingWindowsProvider(widget.seat.venueId))
             .valueOrNull?[widget.seat.id] ??
         const <SeatBookingWindow>[];
-    final seatWindows = seatWindowEntries
-        .map((w) => (w.start, w.end))
-        .toList();
+    final seatWindows = seatWindowEntries.map((w) => (w.start, w.end)).toList();
     // slots (and therefore `time` here) are Georgia wall-clock readings --
     // see tbilisiNow() above -- but seatWindows are real DB instants, so
     // this has to convert before the two can be compared at all. Left as
@@ -543,8 +550,9 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final w in [...seatWindowEntries]
-                      ..sort((a, b) => a.start.compareTo(b.start)))
+                    for (final w in [
+                      ...seatWindowEntries,
+                    ]..sort((a, b) => a.start.compareTo(b.start)))
                       Chip(
                         // Only the start time -- the end is just this
                         // app's own turnover-rule estimate for scheduling
@@ -811,11 +819,7 @@ class _BookingClosedNotice extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.schedule_outlined,
-                color: colorScheme.error,
-                size: 22,
-              ),
+              Icon(Icons.schedule_outlined, color: colorScheme.error, size: 22),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -893,9 +897,9 @@ class _YourBookingCard extends ConsumerWidget {
       // instead of leaving the sheet open with no feedback at all.
       if (context.mounted) {
         final l10n = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.cancelBookingFailedMessage)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.cancelBookingFailedMessage)),
+        );
       }
     }
   }
@@ -1034,13 +1038,27 @@ class OrderedFoodSummary extends ConsumerWidget {
   }
 }
 
-/// Live status banner for a booking just made through [SeatDetailSheet] —
-/// used both by the venue's own booking screen (right after tapping a
-/// seat) and by the AI chat's suggested-seat card (right after tapping
-/// Book), so "you just booked this" reads the same everywhere.
+/// Live status of a booking just made through [SeatDetailSheet] — used both
+/// by the venue's own booking screen (right after tapping a seat) and by the
+/// AI chat's suggested-seat card (right after tapping Book), so "you just
+/// booked this" reads the same everywhere.
+///
+/// One quiet surface that belongs to whatever it sits in (no loud colored
+/// border box): a tinted status glyph, a title saying where things stand and
+/// a subtitle saying what happens next, the ordered food once, and — only
+/// while the venue hasn't answered — a full-width cancel button shaped like
+/// the card's own buttons. Pending gets a softly breathing dot so it reads
+/// as "in progress" without an alarm color; status changes cross-fade.
 class BookingStatusBanner extends ConsumerWidget {
   final String bookingId;
   final String? seatName;
+
+  /// Names the venue in the pending line ("Waiting for Baho to confirm…").
+  final String? venueTitle;
+
+  /// True inside another card (the AI chat's suggested table): no outer
+  /// margin, so it lines up with the card's own content.
+  final bool embedded;
 
   /// Called once the booking is actually deleted -- lets a caller that
   /// tracks "the booking I just made" as its own local state (booking
@@ -1058,6 +1076,8 @@ class BookingStatusBanner extends ConsumerWidget {
     super.key,
     required this.bookingId,
     this.seatName,
+    this.venueTitle,
+    this.embedded = false,
     this.onCancelled,
   });
 
@@ -1073,9 +1093,9 @@ class BookingStatusBanner extends ConsumerWidget {
       // previously-silent failure, same fix.
       if (context.mounted) {
         final l10n = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.cancelBookingFailedMessage)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.cancelBookingFailedMessage)),
+        );
       }
     }
   }
@@ -1083,85 +1103,204 @@ class BookingStatusBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final bookingAsync = ref.watch(bookingStatusProvider(bookingId));
     return bookingAsync.when(
       data: (booking) {
         if (booking == null) return const SizedBox.shrink();
         final seat = seatName ?? l10n.seatDefaultName;
         final (
-          String label,
-          Color color,
+          String title,
+          String subtitle,
+          Color accent,
           IconData icon,
         ) = switch (booking.status) {
           'confirmed' => (
-            l10n.bookingConfirmedMessage(seat),
-            Colors.green,
-            Icons.check_circle_outline,
+            l10n.bookingStatusConfirmedTitle,
+            l10n.bookingStatusConfirmedSubtitle(seat),
+            const Color(0xFF34C759),
+            Icons.check_rounded,
           ),
           'cancelled' => (
-            l10n.bookingDeclinedMessage,
-            Colors.red,
-            Icons.cancel_outlined,
+            l10n.bookingStatusDeclinedTitle,
+            l10n.bookingStatusDeclinedSubtitle,
+            colorScheme.error,
+            Icons.close_rounded,
           ),
           'completed' => (
-            l10n.bookingCompletedMessage(seat),
-            Colors.grey,
-            Icons.check_circle_outline,
+            l10n.bookingStatusCompletedTitle,
+            l10n.bookingStatusCompletedSubtitle,
+            colorScheme.onSurfaceVariant,
+            Icons.done_all_rounded,
           ),
           _ => (
-            l10n.bookingPendingMessage,
-            Colors.orange,
-            Icons.hourglass_top_outlined,
+            l10n.bookingStatusPendingTitle,
+            venueTitle != null
+                ? l10n.bookingStatusPendingSubtitle(venueTitle!)
+                : l10n.bookingStatusPendingSubtitleGeneric,
+            colorScheme.primary,
+            Icons.schedule_rounded,
           ),
         };
-        return Container(
-          width: double.infinity,
-          margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: color.withValues(alpha: 0.4)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+
+        return Padding(
+          padding: embedded
+              ? EdgeInsets.zero
+              : const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            child: Container(
+              key: ValueKey(booking.status),
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: theme.brightness == Brightness.dark ? 0.5 : 0.7,
+                ),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(icon, color: color),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.w600,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.16),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(icon, size: 19, color: accent),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    title,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.1,
+                                    ),
+                                  ),
+                                ),
+                                if (booking.isPending) ...[
+                                  const SizedBox(width: 8),
+                                  _PendingDot(color: accent),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                height: 1.35,
+                              ),
+                            ),
+                            OrderedFoodSummary(
+                              bookingId: bookingId,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  // Only while the venue hasn't responded yet — once
+                  // confirmed it's a locked-in reservation (matches My
+                  // Bookings' swipe rule, isDeletable = !isActive).
+                  if (booking.isPending) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => _cancel(context, ref),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colorScheme.error,
+                        side: BorderSide(
+                          color: colorScheme.error.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      label: Text(
+                        l10n.cancelRequestButton,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
-              OrderedFoodSummary(bookingId: bookingId, color: color),
-              // Only while the venue hasn't responded yet — once confirmed
-              // it's a locked-in reservation (matches My Bookings' swipe
-              // rule, isDeletable = !isActive).
-              if (booking.isPending) ...[
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => _cancel(context, ref),
-                    style: TextButton.styleFrom(foregroundColor: color),
-                    child: Text(l10n.cancelRequestButton),
-                  ),
-                ),
-              ],
-            ],
+            ),
           ),
         );
       },
       loading: () => const SizedBox.shrink(),
       error: (_, _) => const SizedBox.shrink(),
+    );
+  }
+}
+
+/// A small dot that gently breathes while a request waits for the venue —
+/// "still in progress" without spinning or flashing. Static under reduced
+/// motion.
+class _PendingDot extends StatefulWidget {
+  final Color color;
+
+  const _PendingDot({required this.color});
+
+  @override
+  State<_PendingDot> createState() => _PendingDotState();
+}
+
+class _PendingDotState extends State<_PendingDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+  late final Animation<double> _opacity = Tween(
+    begin: 0.35,
+    end: 1.0,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduceMotion) {
+      _controller
+        ..stop()
+        ..value = 1;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
+      ),
     );
   }
 }
