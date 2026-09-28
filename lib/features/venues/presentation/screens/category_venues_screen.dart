@@ -152,6 +152,12 @@ class CategoryVenuesScreen extends ConsumerWidget {
                         venue: venue,
                         matchedDishes: item.matchedDishes,
                         onTap: () {
+                          // Only taps from this list count towards the
+                          // venue's listing-click metrics -- not the AI
+                          // chat or the home screen tiles.
+                          ref
+                              .read(venueRepositoryProvider)
+                              .logListingClick(venue.id);
                           Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => VenueDetailScreen(

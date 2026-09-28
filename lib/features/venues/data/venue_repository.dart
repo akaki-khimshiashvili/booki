@@ -214,4 +214,18 @@ class VenueRepository {
       throw AppFailure(e.message, code: e.code);
     }
   }
+
+  /// Logs a tap on a venue card in the category list, for the owner and
+  /// admin listing-click metrics. Fire-and-forget: analytics must never
+  /// block or break opening the venue, so every error is swallowed.
+  Future<void> logListingClick(String venueId) async {
+    try {
+      await _client.rpc(
+        'log_venue_listing_click',
+        params: {'p_venue_id': venueId},
+      );
+    } catch (e) {
+      debugPrint('log_venue_listing_click failed: $e');
+    }
+  }
 }
