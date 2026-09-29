@@ -138,6 +138,30 @@ class AppLocalizationsKa extends AppLocalizations {
   String get emailInvalid => 'შეიყვანე სწორი ელფოსტა';
 
   @override
+  String get firstName => 'სახელი';
+
+  @override
+  String get lastName => 'გვარი';
+
+  @override
+  String get firstNameRequired => 'სახელი სავალდებულოა';
+
+  @override
+  String get lastNameRequired => 'გვარი სავალდებულოა';
+
+  @override
+  String get phoneNumber => 'მობილურის ნომერი';
+
+  @override
+  String get phoneHint => '5XX XXX XXX';
+
+  @override
+  String get phoneRequired => 'მობილურის ნომერი სავალდებულოა';
+
+  @override
+  String get phoneInvalid => 'შეიყვანე სწორი მობილურის ნომერი';
+
+  @override
   String get passwordRequired => 'პაროლი სავალდებულოა';
 
   @override

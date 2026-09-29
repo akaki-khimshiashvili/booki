@@ -25,9 +25,24 @@ class AuthRepository {
     return AppFailure(e.message, code: e.code);
   }
 
-  Future<void> signUp({required String email, required String password}) async {
+  /// [firstName], [lastName] and [phone] ride along as sign-up metadata;
+  /// the database's new-user trigger (handle_new_user) copies them into the
+  /// profile. They can't be written from here directly: with email
+  /// confirmation on, there's no session yet to pass the profiles
+  /// row-level security.
+  Future<void> signUp({
+    required String email,
+    required String password,
+    required String firstName,
+    required String lastName,
+    required String phone,
+  }) async {
     try {
-      await _client.auth.signUp(email: email, password: password);
+      await _client.auth.signUp(
+        email: email,
+        password: password,
+        data: {'first_name': firstName, 'last_name': lastName, 'phone': phone},
+      );
     } on AuthException catch (e) {
       throw _mapAuthException(e);
     }
@@ -93,9 +108,7 @@ class AuthRepository {
 
   Future<void> updatePassword({required String newPassword}) async {
     try {
-      await _client.auth.updateUser(
-        UserAttributes(password: newPassword),
-      );
+      await _client.auth.updateUser(UserAttributes(password: newPassword));
     } on AuthException catch (e) {
       throw _mapAuthException(e);
     }

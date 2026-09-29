@@ -34,10 +34,22 @@ class AuthController extends StateNotifier<AsyncValue<void>> {
     }
   }
 
-  Future<bool> signUp({required String email, required String password}) async {
+  Future<bool> signUp({
+    required String email,
+    required String password,
+    required String firstName,
+    required String lastName,
+    required String phone,
+  }) async {
     state = const AsyncLoading();
     try {
-      await _repository.signUp(email: email, password: password);
+      await _repository.signUp(
+        email: email,
+        password: password,
+        firstName: firstName,
+        lastName: lastName,
+        phone: phone,
+      );
       state = const AsyncData(null);
       return true;
     } on AppFailure catch (e, st) {

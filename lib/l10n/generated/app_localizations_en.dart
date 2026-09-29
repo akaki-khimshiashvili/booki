@@ -139,6 +139,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emailInvalid => 'Enter a valid email';
 
   @override
+  String get firstName => 'First name';
+
+  @override
+  String get lastName => 'Last name';
+
+  @override
+  String get firstNameRequired => 'First name is required';
+
+  @override
+  String get lastNameRequired => 'Last name is required';
+
+  @override
+  String get phoneNumber => 'Mobile phone';
+
+  @override
+  String get phoneHint => '5XX XXX XXX';
+
+  @override
+  String get phoneRequired => 'Mobile phone is required';
+
+  @override
+  String get phoneInvalid => 'Enter a valid mobile number';
+
+  @override
   String get passwordRequired => 'Password is required';
 
   @override

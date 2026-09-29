@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../providers/auth_provider.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/services/haptics_service.dart';
+import '../../../../core/utils/phone_number.dart';
 import '../../../../core/widgets/language_switcher.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/screens/onboarding_screen.dart';
@@ -27,6 +28,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _firstNameController = TextEditingController();
+  final _lastNameController = TextEditingController();
 
   late bool _isSignUp = widget.initialSignUp;
   bool _obscurePassword = true;
@@ -35,6 +39,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _phoneController.dispose();
+    _firstNameController.dispose();
+    _lastNameController.dispose();
     super.dispose();
   }
 
@@ -49,7 +56,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final password = _passwordController.text;
 
     final success = _isSignUp
-        ? await controller.signUp(email: email, password: password)
+        ? await controller.signUp(
+            email: email,
+            password: password,
+            firstName: _firstNameController.text.trim(),
+            lastName: _lastNameController.text.trim(),
+            // Validated just above, so this is never null here.
+            phone: normalizePhoneNumber(_phoneController.text)!,
+          )
         : await controller.signIn(email: email, password: password);
 
     if (!mounted) return;
@@ -138,6 +152,62 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // Sign-up only: first and last name side by side —
+                      // together they're the name venues see on a booking
+                      // (changeable later in Settings, where a username can
+                      // be shown instead).
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 220),
+                        curve: const Cubic(0.23, 1, 0.32, 1),
+                        alignment: Alignment.topCenter,
+                        child: _isSignUp
+                            ? Padding(
+                                padding: const EdgeInsets.only(bottom: 18),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: _LuxuryField(
+                                        controller: _firstNameController,
+                                        label: l10n.firstName,
+                                        keyboardType: TextInputType.name,
+                                        textCapitalization:
+                                            TextCapitalization.words,
+                                        autofillHints: const [
+                                          AutofillHints.givenName,
+                                        ],
+                                        enabled: !isLoading,
+                                        validator: (value) =>
+                                            (value == null ||
+                                                value.trim().isEmpty)
+                                            ? l10n.firstNameRequired
+                                            : null,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: _LuxuryField(
+                                        controller: _lastNameController,
+                                        label: l10n.lastName,
+                                        keyboardType: TextInputType.name,
+                                        textCapitalization:
+                                            TextCapitalization.words,
+                                        autofillHints: const [
+                                          AutofillHints.familyName,
+                                        ],
+                                        enabled: !isLoading,
+                                        validator: (value) =>
+                                            (value == null ||
+                                                value.trim().isEmpty)
+                                            ? l10n.lastNameRequired
+                                            : null,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : const SizedBox(width: double.infinity),
+                      ),
                       _LuxuryField(
                         controller: _emailController,
                         label: l10n.email,
@@ -155,6 +225,40 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           }
                           return null;
                         },
+                      ),
+                      // Sign-up only: a mobile number is required to make
+                      // an account (venues use it to reach diners about a
+                      // booking). Slides open between email and password
+                      // when switching modes rather than popping in.
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 220),
+                        curve: const Cubic(0.23, 1, 0.32, 1),
+                        alignment: Alignment.topCenter,
+                        child: _isSignUp
+                            ? Padding(
+                                padding: const EdgeInsets.only(top: 18),
+                                child: _LuxuryField(
+                                  controller: _phoneController,
+                                  label: l10n.phoneNumber,
+                                  hintText: l10n.phoneHint,
+                                  prefixText: '$kDefaultDialCode ',
+                                  keyboardType: TextInputType.phone,
+                                  autofillHints: const [
+                                    AutofillHints.telephoneNumber,
+                                  ],
+                                  enabled: !isLoading,
+                                  validator: (value) {
+                                    if (value == null || value.trim().isEmpty) {
+                                      return l10n.phoneRequired;
+                                    }
+                                    if (normalizePhoneNumber(value) == null) {
+                                      return l10n.phoneInvalid;
+                                    }
+                                    return null;
+                                  },
+                                ),
+                              )
+                            : const SizedBox(width: double.infinity),
                       ),
                       const SizedBox(height: 18),
                       _LuxuryField(
@@ -374,6 +478,10 @@ class _LuxuryField extends StatelessWidget {
   final bool obscureText;
   final TextInputType? keyboardType;
   final Widget? suffixIcon;
+  final String? hintText;
+  final String? prefixText;
+  final Iterable<String>? autofillHints;
+  final TextCapitalization textCapitalization;
   final String? Function(String?)? validator;
   final void Function(String)? onFieldSubmitted;
 
@@ -384,6 +492,10 @@ class _LuxuryField extends StatelessWidget {
     this.obscureText = false,
     this.keyboardType,
     this.suffixIcon,
+    this.hintText,
+    this.prefixText,
+    this.autofillHints,
+    this.textCapitalization = TextCapitalization.none,
     this.validator,
     this.onFieldSubmitted,
   });
@@ -418,11 +530,22 @@ class _LuxuryField extends StatelessWidget {
             autocorrect: false,
             enableSuggestions: !obscureText,
             keyboardType: keyboardType,
+            autofillHints: autofillHints,
+            textCapitalization: textCapitalization,
             validator: validator,
             onFieldSubmitted: onFieldSubmitted,
             style: TextStyle(color: colorScheme.onSurface),
             decoration: InputDecoration(
               suffixIcon: suffixIcon,
+              hintText: hintText,
+              hintStyle: TextStyle(
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+              ),
+              prefixText: prefixText,
+              prefixStyle: TextStyle(
+                color: colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
               filled: true,
               fillColor: colorScheme.surfaceContainer,
               contentPadding: const EdgeInsets.symmetric(

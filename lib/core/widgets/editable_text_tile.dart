@@ -8,6 +8,17 @@ class EditableTextTile extends StatefulWidget {
   final Future<bool> Function(String newValue) onSave;
   final int? maxLength;
 
+  /// Checked before saving; a non-null result is shown instead of saving.
+  final String? Function(String value)? validator;
+
+  /// Read after a failed save for a specific reason ("already taken")
+  /// instead of the generic "Failed to update".
+  final String? Function()? failureMessage;
+  final TextInputType? keyboardType;
+
+  /// Shown before the value while editing and viewing (e.g. "@").
+  final String? prefixText;
+
   const EditableTextTile({
     super.key,
     required this.label,
@@ -15,6 +26,10 @@ class EditableTextTile extends StatefulWidget {
     required this.onSave,
     this.placeholder = 'Not set',
     this.maxLength,
+    this.validator,
+    this.failureMessage,
+    this.keyboardType,
+    this.prefixText,
   });
 
   @override
@@ -70,6 +85,14 @@ class _EditableTextTileState extends State<EditableTextTile> {
       return;
     }
 
+    final invalid = widget.validator?.call(trimmed);
+    if (invalid != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(invalid)));
+      return;
+    }
+
     setState(() => _saving = true);
     final success = await widget.onSave(trimmed);
     if (!mounted) return;
@@ -79,7 +102,11 @@ class _EditableTextTileState extends State<EditableTextTile> {
     });
     if (!success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to update ${widget.label}')),
+        SnackBar(
+          content: Text(
+            widget.failureMessage?.call() ?? 'Failed to update ${widget.label}',
+          ),
+        ),
       );
     }
   }
@@ -105,7 +132,7 @@ class _EditableTextTileState extends State<EditableTextTile> {
                   child: Text(
                     (widget.value == null || widget.value!.isEmpty)
                         ? widget.placeholder
-                        : widget.value!,
+                        : '${widget.prefixText ?? ''}${widget.value!}',
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       color: (widget.value == null || widget.value!.isEmpty)
                           ? Theme.of(context).colorScheme.onSurfaceVariant
@@ -133,9 +160,11 @@ class _EditableTextTileState extends State<EditableTextTile> {
                         controller: _controller,
                         autofocus: true,
                         maxLength: widget.maxLength,
-                        decoration: const InputDecoration(
+                        keyboardType: widget.keyboardType,
+                        decoration: InputDecoration(
                           isDense: true,
-                          border: OutlineInputBorder(),
+                          border: const OutlineInputBorder(),
+                          prefixText: widget.prefixText,
                         ),
                       ),
                     ),

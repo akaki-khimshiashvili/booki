@@ -1,21 +1,50 @@
 // lib/features/settings/presentation/providers/profile_provider.dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
+import '../../../../core/utils/phone_number.dart';
+
+/// Which of the diner's names others see when they book or review.
+enum NameDisplay {
+  fullName('full_name'),
+  username('username');
+
+  final String dbValue;
+  const NameDisplay(this.dbValue);
+
+  static NameDisplay fromDb(String? value) =>
+      value == 'username' ? NameDisplay.username : NameDisplay.fullName;
+}
+
+/// Same rule as the database's profiles_username_format check.
+final RegExp usernamePattern = RegExp(r'^[a-zA-Z0-9_]{3,32}$');
 
 class UserProfile {
   final String email;
+  final String? firstName;
+  final String? lastName;
   final String? fullName;
-  /// Optional, diner-entered contact number (see Settings) -- shown to
-  /// venue staff alongside a booking so they can actually reach the diner
-  /// if needed, same as they already can for a manual walk-in booking.
-  /// Null for anyone who hasn't set one yet.
+  final String? username;
+  final NameDisplay nameDisplay;
+
+  /// The name venues and other diners see — "@username" or the full name,
+  /// per [nameDisplay]. Derived by the database (profiles.public_name).
+  final String? publicName;
+
+  /// Contact number, required at sign-up — shown to venue staff alongside
+  /// a booking so they can actually reach the diner if needed.
   final String? phone;
   final List<String> cuisineInterests;
   final bool interestsOnboarded;
 
   UserProfile({
     required this.email,
+    this.firstName,
+    this.lastName,
     this.fullName,
+    this.username,
+    this.nameDisplay = NameDisplay.fullName,
+    this.publicName,
     this.phone,
     this.cuisineInterests = const [],
     this.interestsOnboarded = false,
@@ -34,13 +63,21 @@ final userProfileProvider = FutureProvider.autoDispose<UserProfile>((
 
   final data = await client
       .from('profiles')
-      .select('full_name, phone, cuisine_interests, interests_onboarded')
+      .select(
+        'first_name, last_name, full_name, username, name_display, '
+        'public_name, phone, cuisine_interests, interests_onboarded',
+      )
       .eq('id', user.id)
       .single();
 
   return UserProfile(
     email: user.email ?? '',
+    firstName: data['first_name'] as String?,
+    lastName: data['last_name'] as String?,
     fullName: data['full_name'] as String?,
+    username: data['username'] as String?,
+    nameDisplay: NameDisplay.fromDb(data['name_display'] as String?),
+    publicName: data['public_name'] as String?,
     phone: data['phone'] as String?,
     cuisineInterests: (data['cuisine_interests'] as List<dynamic>? ?? [])
         .map((e) => e.toString())
@@ -59,48 +96,69 @@ class ProfileUpdateController extends StateNotifier<AsyncValue<void>> {
 
   final Ref _ref;
 
-  Future<bool> updateFullName(String fullName) async {
+  /// Why the last update failed, in words fit to show the diner — null
+  /// when there's nothing more specific than "it didn't save".
+  String? lastErrorMessage;
+
+  /// Writes [fields] to the signed-in diner's profile row and refreshes it.
+  Future<bool> _update(Map<String, dynamic> fields) async {
     state = const AsyncLoading();
+    lastErrorMessage = null;
     try {
       final client = SupabaseConfig.client;
       final userId = client.auth.currentUser?.id;
       if (userId == null) throw Exception('Not logged in');
 
-      await client
-          .from('profiles')
-          .update({
-            'full_name': fullName.trim().isEmpty ? null : fullName.trim(),
-          })
-          .eq('id', userId);
+      await client.from('profiles').update(fields).eq('id', userId);
 
       state = const AsyncData(null);
       _ref.invalidate(userProfileProvider);
       return true;
+    } on PostgrestException catch (e, st) {
+      // 23505: the case-insensitive unique index on username.
+      if (e.code == '23505') {
+        lastErrorMessage = 'That username is already taken';
+      }
+      state = AsyncError(e, st);
+      return false;
     } catch (e, st) {
       state = AsyncError(e, st);
       return false;
     }
   }
 
+  static String? _orNull(String value) =>
+      value.trim().isEmpty ? null : value.trim();
+
+  /// full_name is rebuilt from these by the database.
+  Future<bool> updateFirstName(String value) =>
+      _update({'first_name': _orNull(value)});
+
+  Future<bool> updateLastName(String value) =>
+      _update({'last_name': _orNull(value)});
+
+  /// Clearing the username also switches the display back to the full
+  /// name, so nobody is left "showing" a username they no longer have.
+  Future<bool> updateUsername(String value) {
+    final username = _orNull(value);
+    return _update({
+      'username': username,
+      if (username == null) 'name_display': NameDisplay.fullName.dbValue,
+    });
+  }
+
+  Future<bool> updateNameDisplay(NameDisplay display) =>
+      _update({'name_display': display.dbValue});
+
+  /// Stored in the same +995… format sign-up uses; anything that can't be
+  /// a mobile number is rejected before it's saved.
   Future<bool> updatePhone(String phone) async {
-    state = const AsyncLoading();
-    try {
-      final client = SupabaseConfig.client;
-      final userId = client.auth.currentUser?.id;
-      if (userId == null) throw Exception('Not logged in');
-
-      await client
-          .from('profiles')
-          .update({'phone': phone.trim().isEmpty ? null : phone.trim()})
-          .eq('id', userId);
-
-      state = const AsyncData(null);
-      _ref.invalidate(userProfileProvider);
-      return true;
-    } catch (e, st) {
-      state = AsyncError(e, st);
+    final normalized = normalizePhoneNumber(phone);
+    if (normalized == null) {
+      lastErrorMessage = 'Enter a valid mobile number';
       return false;
     }
+    return _update({'phone': normalized});
   }
 
   /// Saves the diner's cuisine interests. [markOnboarded] is true for the
@@ -110,24 +168,10 @@ class ProfileUpdateController extends StateNotifier<AsyncValue<void>> {
   Future<bool> updateCuisineInterests(
     List<String> cuisines, {
     bool markOnboarded = true,
-  }) async {
-    state = const AsyncLoading();
-    try {
-      final client = SupabaseConfig.client;
-      final userId = client.auth.currentUser?.id;
-      if (userId == null) throw Exception('Not logged in');
-
-      final update = <String, dynamic>{'cuisine_interests': cuisines};
-      if (markOnboarded) update['interests_onboarded'] = true;
-
-      await client.from('profiles').update(update).eq('id', userId);
-
-      state = const AsyncData(null);
-      _ref.invalidate(userProfileProvider);
-      return true;
-    } catch (e, st) {
-      state = AsyncError(e, st);
-      return false;
-    }
+  }) {
+    return _update({
+      'cuisine_interests': cuisines,
+      if (markOnboarded) 'interests_onboarded': true,
+    });
   }
 }

@@ -56,46 +56,57 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Account',
             child: profileAsync.when(
               data: (profile) => _SettingsRows([
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Email',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        profile.email,
-                        style: Theme.of(context).textTheme.bodyLarge,
-                      ),
-                    ],
-                  ),
-                ),
+                _AccountHeader(profile: profile),
                 EditableTextTile(
-                  label: 'Name',
-                  value: profile.fullName,
-                  placeholder: 'Add your name',
+                  label: 'First name',
+                  value: profile.firstName,
+                  placeholder: 'Add your first name',
                   maxLength: 50,
                   onSave: (newValue) => ref
                       .read(profileUpdateProvider.notifier)
-                      .updateFullName(newValue),
+                      .updateFirstName(newValue),
                 ),
-                // Optional -- shown to venue staff alongside a booking
-                // request so they can actually reach the diner, same as
-                // they already can for a manual walk-in booking.
+                EditableTextTile(
+                  label: 'Last name',
+                  value: profile.lastName,
+                  placeholder: 'Add your last name',
+                  maxLength: 50,
+                  onSave: (newValue) => ref
+                      .read(profileUpdateProvider.notifier)
+                      .updateLastName(newValue),
+                ),
+                EditableTextTile(
+                  label: 'Username',
+                  value: profile.username,
+                  placeholder: 'Choose a username',
+                  prefixText: '@',
+                  maxLength: 32,
+                  validator: (value) =>
+                      value.isEmpty || usernamePattern.hasMatch(value)
+                      ? null
+                      : 'Use 3–32 letters, numbers or _',
+                  failureMessage: () =>
+                      ref.read(profileUpdateProvider.notifier).lastErrorMessage,
+                  onSave: (newValue) => ref
+                      .read(profileUpdateProvider.notifier)
+                      .updateUsername(newValue),
+                ),
+                // Shown to venue staff alongside a booking request so they
+                // can actually reach the diner, same as they already can
+                // for a manual walk-in booking.
                 EditableTextTile(
                   label: 'Phone number',
                   value: profile.phone,
                   placeholder: 'Add your phone number',
+                  keyboardType: TextInputType.phone,
                   maxLength: 30,
+                  failureMessage: () =>
+                      ref.read(profileUpdateProvider.notifier).lastErrorMessage,
                   onSave: (newValue) => ref
                       .read(profileUpdateProvider.notifier)
                       .updatePhone(newValue),
                 ),
+                _NameDisplayPicker(profile: profile),
                 PressFeedback(
                   child: ListTile(
                     leading: const Icon(Icons.restaurant_menu),
@@ -337,6 +348,153 @@ class _SettingsRows extends StatelessWidget {
           entry.$2,
         ],
       ],
+    );
+  }
+}
+
+/// Top of the Account card: who you are to everyone else. The big line is
+/// your public name — exactly what venues and other diners see, so a
+/// change to the "Show my name as" choice below is reflected right here —
+/// with your email under it.
+class _AccountHeader extends StatelessWidget {
+  final UserProfile profile;
+
+  const _AccountHeader({required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final name = profile.publicName;
+    final hasName = name != null && name.isNotEmpty;
+    final initialsSource = profile.nameDisplay == NameDisplay.username
+        ? (profile.username ?? '')
+        : '${profile.firstName ?? ''} ${profile.lastName ?? ''}';
+    final initials = initialsSource
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w.characters.first.toUpperCase())
+        .join();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colorScheme.primary.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+            ),
+            child: initials.isEmpty
+                ? Icon(Icons.person_rounded, color: colorScheme.primary)
+                : Text(
+                    initials,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: colorScheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: Text(
+                    hasName ? name : 'Add your name',
+                    key: ValueKey(name),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.3,
+                      color: hasName ? null : colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  profile.email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Show my name as": full name or @username — what venues see on a
+/// booking and what appears on the diner's reviews. The username side
+/// stays tappable even before one is set, but says why it can't switch
+/// yet instead of silently doing nothing.
+class _NameDisplayPicker extends ConsumerWidget {
+  final UserProfile profile;
+
+  const _NameDisplayPicker({required this.profile});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final hasUsername = profile.username != null;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Show my name as',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          PillTabBar(
+            labels: [
+              'Full name',
+              hasUsername ? '@${profile.username}' : 'Username',
+            ],
+            activeIndex: profile.nameDisplay == NameDisplay.username ? 1 : 0,
+            onChanged: (i) {
+              final choice = i == 1
+                  ? NameDisplay.username
+                  : NameDisplay.fullName;
+              if (choice == profile.nameDisplay) return;
+              if (choice == NameDisplay.username && !hasUsername) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Add a username first')),
+                );
+                return;
+              }
+              HapticsService.tap();
+              ref
+                  .read(profileUpdateProvider.notifier)
+                  .updateNameDisplay(choice);
+            },
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Venues see this when you book, and it appears on your reviews.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
