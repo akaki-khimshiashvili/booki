@@ -25,6 +25,41 @@ class ChatBookingFormResult {
   });
 }
 
+/// The chat message a submitted form is sent as — what the diner sees they
+/// asked for, in their own language.
+String chatBookingMessage(
+  AppLocalizations l10n,
+  String venueTitle,
+  ChatBookingFormResult form,
+) {
+  final text = StringBuffer(l10n.bookFormMessage(venueTitle, form.partySize));
+  text.write(
+    form.time == 'now'
+        ? l10n.bookFormMessageNow
+        : l10n.bookFormMessageAt(form.time),
+  );
+  if (form.seatPreference != null) {
+    text.write(
+      l10n.bookFormMessageSeat(chatSeatLabel(l10n, form.seatPreference!)),
+    );
+  }
+  if (form.note != null) text.write(l10n.bookFormMessageNote(form.note!));
+  return text.toString();
+}
+
+/// The structured request the ai-chat backend books from, alongside
+/// [chatBookingMessage].
+Map<String, dynamic> chatBookingRequest(
+  String venueTitle,
+  ChatBookingFormResult form,
+) => {
+  'venueTitle': venueTitle,
+  'partySize': form.partySize,
+  'time': form.time,
+  'seatPreference': ?form.seatPreference,
+  'note': ?form.note,
+};
+
 /// The sheet either hands back a filled-in form, or asks the caller to open
 /// the venue's live seat map instead.
 sealed class ChatBookingFormOutcome {

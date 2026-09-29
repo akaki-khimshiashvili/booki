@@ -1,23 +1,20 @@
 // lib/features/venues/presentation/screens/venue_detail_screen.dart
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../providers/venue_detail_provider.dart';
 import '../../data/venue_detail_model.dart';
 import '../widgets/review_section.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../widgets/venue_location_section.dart';
-import '../widgets/fullscreen_gallery.dart';
 import '../widgets/venue_photo_sections.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '../widgets/venue_highlights.dart';
+import '../widgets/venue_social_links.dart';
 import '../../../../core/utils/cuisine_visuals.dart';
 import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/open_status_badge.dart';
 import '../../../../core/widgets/shimmer_box.dart';
-import '../../../../core/services/haptics_service.dart';
 import '../../../../core/widgets/press_feedback.dart';
-import '../../../booking/presentation/screens/booking_screen.dart';
+import '../../../ai_chat/presentation/book_with_ai.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../favorites/presentation/widgets/favorite_button.dart';
 
@@ -126,7 +123,6 @@ class VenueDetailScreen extends ConsumerWidget {
                     _OverviewTab(venue: venue, mediaAsync: mediaAsync),
                     _MenuTab(
                       venueId: venueId,
-                      mediaAsync: mediaAsync,
                       dishesAsync: dishesAsync,
                       initialSearchQuery: initialMenuSearch,
                     ),
@@ -453,11 +449,10 @@ class _OverviewTab extends StatelessWidget {
         width: double.infinity,
         child: PressFeedback(
           child: FilledButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    BookingScreen(venueId: venue.id, venueTitle: venue.title),
-              ),
+            onPressed: () => bookTableWithAi(
+              context,
+              venueId: venue.id,
+              venueTitle: venue.title,
             ),
             icon: const Icon(Icons.event_seat_outlined),
             label: Text(l10n.bookATable),
@@ -484,20 +479,7 @@ class _OverviewTab extends StatelessWidget {
         ),
         const SizedBox(height: 20),
       ],
-      if (venue.whatsapp != null ||
-          venue.instagramUrl != null ||
-          venue.facebookUrl != null ||
-          venue.telegramUrl != null ||
-          venue.websiteUrl != null) ...[
-        Text(
-          'Socials',
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),
-        ),
-        const SizedBox(height: 10),
-      ],
-      _buildContactRow(context, venue),
+      ..._buildSocials(context),
       mediaAsync.when(
         data: (mediaList) {
           final highlights = mediaList
@@ -506,189 +488,80 @@ class _OverviewTab extends StatelessWidget {
               )
               .toList();
           if (highlights.isEmpty) return const SizedBox.shrink();
-
           return Padding(
-            padding: const EdgeInsets.only(top: 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Highlights',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  height: 180,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: highlights.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 10),
-                    itemBuilder: (context, index) {
-                      return PressFeedback(
-                        scale: 0.97,
-                        child: GestureDetector(
-                          onTap: () {
-                            HapticsService.tap();
-                            _openGallery(context, highlights, index);
-                          },
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
-                            child: Hero(
-                              tag: mediaHeroTag(highlights[index].id),
-                              child: Image.network(
-                                highlights[index].url,
-                                width: 220,
-                                height: 180,
-                                fit: BoxFit.cover,
-                                loadingBuilder: (context, child, progress) {
-                                  if (progress == null) return child;
-                                  return AppShimmer(
-                                    child: Container(
-                                      width: 220,
-                                      height: 180,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.surfaceContainerHigh,
-                                    ),
-                                  );
-                                },
-                                errorBuilder: (_, _, _) => Container(
-                                  width: 220,
-                                  height: 180,
-                                  color: Colors.grey.shade300,
-                                  child: const Icon(
-                                    Icons.broken_image_outlined,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
+            padding: const EdgeInsets.only(top: 28),
+            child: VenueHighlights(items: highlights),
           );
         },
         loading: () => const Padding(
-          padding: EdgeInsets.only(top: 24),
-          child: Center(child: CircularProgressIndicator()),
+          padding: EdgeInsets.only(top: 28),
+          child: VenueHighlightsSkeleton(),
         ),
         error: (_, _) => const SizedBox.shrink(),
       ),
     ];
   }
 
-  Widget _buildContactRow(BuildContext context, VenueDetail venue) {
-    final actions = <Widget>[];
-
-    if (venue.whatsapp != null) {
-      actions.add(
-        _ContactButton(
-          icon: FontAwesomeIcons.whatsapp,
-          label: 'WhatsApp',
-          onTap: () => launchUrl(Uri.parse('https://wa.me/${venue.whatsapp}')),
-        ),
-      );
-    }
-    if (venue.instagramUrl != null) {
-      actions.add(
-        _ContactButton(
-          icon: FontAwesomeIcons.instagram,
-          label: 'Instagram',
-          onTap: () => launchUrl(Uri.parse(venue.instagramUrl!)),
-        ),
-      );
-    }
-    if (venue.facebookUrl != null) {
-      actions.add(
-        _ContactButton(
-          icon: FontAwesomeIcons.facebook,
-          label: 'Facebook',
-          onTap: () => launchUrl(Uri.parse(venue.facebookUrl!)),
-        ),
-      );
-    }
-    if (venue.telegramUrl != null) {
-      actions.add(
-        _ContactButton(
-          icon: FontAwesomeIcons.telegram,
-          label: 'Telegram',
-          onTap: () => launchUrl(Uri.parse(venue.telegramUrl!)),
-        ),
-      );
-    }
-    if (venue.websiteUrl != null) {
-      actions.add(
-        _ContactButton(
-          icon: FontAwesomeIcons.globe,
-          label: 'Website',
-          onTap: () => launchUrl(Uri.parse(venue.websiteUrl!)),
-        ),
-      );
-    }
-
-    if (actions.isEmpty) return const SizedBox.shrink();
-
-    return Wrap(spacing: 12, runSpacing: 8, children: actions);
-  }
-
-  void _openGallery(
-    BuildContext context,
-    List<VenueMediaItem> items,
-    int initialIndex,
-  ) {
-    Navigator.of(context).push(
-      galleryRoute(
-        items: items.map((m) => GalleryPhoto(id: m.id, url: m.url)).toList(),
-        initialIndex: initialIndex,
-      ),
+  List<Widget> _buildSocials(BuildContext context) {
+    final links = venueSocialLinks(
+      whatsapp: venue.whatsapp,
+      instagramUrl: venue.instagramUrl,
+      facebookUrl: venue.facebookUrl,
+      telegramUrl: venue.telegramUrl,
+      websiteUrl: venue.websiteUrl,
     );
+    if (links.isEmpty) return const [];
+    return [
+      Text(
+        'Socials',
+        style: Theme.of(
+          context,
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),
+      ),
+      const SizedBox(height: 10),
+      VenueSocialLinks(links: links),
+    ];
   }
 }
 
 // ---------------------------------------------------------------------
-// Menu tab
+// Menu tab — the real menu (venue_dishes) only; menu photo uploads are
+// retired, so there's no photo grid under it anymore.
 // ---------------------------------------------------------------------
 class _MenuTab extends StatelessWidget {
   final String venueId;
-  final AsyncValue<List<VenueMediaItem>> mediaAsync;
   final AsyncValue<List<VenueDish>> dishesAsync;
   final String? initialSearchQuery;
 
   const _MenuTab({
     required this.venueId,
-    required this.mediaAsync,
     required this.dishesAsync,
     this.initialSearchQuery,
   });
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Builder(
       builder: (context) {
-        return mediaAsync.when(
-          data: (mediaList) {
-            final menuItems = mediaList
-                .where((m) => m.category == 'menu')
-                .toList();
-
-            if (menuItems.isEmpty) {
-              return CustomScrollView(
-                slivers: [
-                  SliverOverlapInjector(
-                    handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
-                      context,
+        return CustomScrollView(
+          slivers: [
+            SliverOverlapInjector(
+              handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+            ),
+            ...dishesAsync.when(
+              data: (dishes) => [
+                if (dishes.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Text(
+                        'No menu yet',
+                        style: TextStyle(color: colorScheme.onSurfaceVariant),
+                      ),
                     ),
-                  ),
-                  // The real menu (venue_dishes — the same data behind the
-                  // AI's own recommendations and budget math) can still be
-                  // non-empty even when there are no raw menu/food photo
-                  // uploads, so it's shown regardless of the branch below.
+                  )
+                else ...[
                   SliverToBoxAdapter(
                     child: FullMenuSection(
                       venueId: venueId,
@@ -697,176 +570,23 @@ class _MenuTab extends StatelessWidget {
                       initialSearchQuery: initialSearchQuery,
                     ),
                   ),
-                  const SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(child: Text('No menu photos yet')),
-                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
                 ],
-              );
-            }
-
-            return CustomScrollView(
-              slivers: [
-                SliverOverlapInjector(
-                  handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
-                    context,
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: FullMenuSection(
-                    venueId: venueId,
-                    dishesAsync: dishesAsync,
-                    showSearch: true,
-                    initialSearchQuery: initialSearchQuery,
-                  ),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.all(20),
-                  sliver: SliverList(
-                    delegate: SliverChildListDelegate([
-                      if (menuItems.isNotEmpty) ...[
-                        Text(
-                          'Menu',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w500),
-                        ),
-                        const SizedBox(height: 4),
-                        _PhotoGrid(items: menuItems),
-                      ],
-                    ]),
-                  ),
+              ],
+              loading: () => const [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(child: CircularProgressIndicator()),
                 ),
               ],
-            );
-          },
-          loading: () => CustomScrollView(
-            slivers: [
-              SliverOverlapInjector(
-                handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
-                  context,
+              error: (_, _) => const [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(child: Text('Failed to load menu')),
                 ),
-              ),
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            ],
-          ),
-          error: (_, _) => CustomScrollView(
-            slivers: [
-              SliverOverlapInjector(
-                handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
-                  context,
-                ),
-              ),
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(child: Text('Failed to load photos')),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-// venue_detail_screen.dart — update _PhotoGrid
-class _PhotoGrid extends StatelessWidget {
-  final List<VenueMediaItem> items;
-
-  const _PhotoGrid({required this.items});
-
-  @override
-  Widget build(BuildContext context) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: items.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-        childAspectRatio: 1,
-      ),
-      itemBuilder: (context, index) {
-        final item = items[index];
-        return PressFeedback(
-          scale: 0.97,
-          child: GestureDetector(
-            onTap: () {
-              HapticsService.tap();
-              Navigator.of(context).push(
-                galleryRoute(
-                  items: items
-                      .map((m) => GalleryPhoto(id: m.id, url: m.url))
-                      .toList(),
-                  initialIndex: index,
-                ),
-              );
-            },
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Hero(
-                    tag: mediaHeroTag(item.id),
-                    child: Image.network(
-                      item.url,
-                      fit: BoxFit.cover,
-                      loadingBuilder: (context, child, progress) {
-                        if (progress == null) return child;
-                        return AppShimmer(
-                          child: Container(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHigh,
-                          ),
-                        );
-                      },
-                      errorBuilder: (_, _, _) => Container(
-                        color: Colors.grey.shade300,
-                        child: const Icon(Icons.broken_image_outlined),
-                      ),
-                    ),
-                  ),
-                  // venue_detail_screen.dart — replace the label block inside _PhotoGrid
-                  if (item.label != null && item.label!.isNotEmpty)
-                    Positioned(
-                      left: 8,
-                      bottom: 8,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.55),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              item.label!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+              ],
             ),
-          ),
+          ],
         );
       },
     );
@@ -915,29 +635,6 @@ class _AboutTab extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-class _ContactButton extends StatelessWidget {
-  final FaIconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const _ContactButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return PressFeedback(
-      child: OutlinedButton.icon(
-        onPressed: onTap,
-        icon: FaIcon(icon, size: 16),
-        label: Text(label),
-      ),
     );
   }
 }

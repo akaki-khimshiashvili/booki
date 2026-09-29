@@ -1,0 +1,855 @@
+// lib/features/venues/presentation/widgets/venue_map.dart
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart' hide Path;
+
+import '../../../../core/providers/user_location_provider.dart';
+import '../../../../core/services/haptics_service.dart';
+import '../../../../core/utils/apple_spring.dart';
+import '../../../../core/widgets/liquid_glass.dart';
+import '../../../../core/widgets/press_feedback.dart';
+import '../../../../core/widgets/shimmer_box.dart';
+import '../../data/venue_map_pin.dart';
+import '../providers/venue_provider.dart';
+import '../screens/venue_detail_screen.dart';
+
+/// Where the map opens when the diner's location isn't available (central
+/// Tbilisi), and how close it starts.
+const LatLng kMapFallbackCenter = LatLng(41.7151, 44.8271);
+const double _kInitialZoom = 13;
+
+/// Pin head diameter for a zoom level. Pins grow as you zoom in and shrink
+/// as you zoom out, like real map pins, but never below a size that's
+/// easy to spot and tap, and never so big they bury the streets.
+double pinHeadForZoom(double zoom) =>
+    (44 * math.pow(1.15, zoom - 14)).clamp(32.0, 64.0).toDouble();
+
+/// Full pin height (round head + point) for a head diameter.
+double pinHeightFor(double head) => head * 1.3;
+
+/// From this zoom up, each pin also shows the venue's name under it (the
+/// way Apple Maps labels places once there's room).
+const double _kLabelZoom = 15;
+const double _kLabelWidth = 120;
+const double _kLabelHeight = 32;
+
+// Popup geometry. The popup is its own marker anchored to the same point
+// as the pin, sitting just above the pin's head, so it moves with the map
+// like it's attached to the pin instead of floating over it.
+const double _kPopupWidth = 248;
+const double _kPopupCardHeight = 150;
+const double _kPopupArrow = 8;
+const double _kPopupGap = 6;
+double _popupMarkerHeight(double pinHeight) =>
+    _kPopupCardHeight + _kPopupArrow + _kPopupGap + pinHeight;
+
+/// Map tiles in the palette people know from Google/Apple Maps (soft
+/// beige land, white roads, blue water, green parks: CARTO Voyager), and
+/// CARTO's matching dark style in dark mode, instead of OSM's default
+/// high-contrast look or an inverted copy of it.
+TileLayer appMapTileLayer(BuildContext context) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  return TileLayer(
+    urlTemplate: isDark
+        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+        : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+    subdomains: const ['a', 'b', 'c', 'd'],
+    retinaMode: RetinaMode.isHighDensity(context),
+    userAgentPackageName: 'com.booki.app',
+  );
+}
+
+/// Tile credit the CARTO/OSM terms require, sized to stay out of the way.
+class MapAttribution extends StatelessWidget {
+  const MapAttribution({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return IgnorePointer(
+      child: Text(
+        '© OpenStreetMap © CARTO',
+        style: TextStyle(
+          fontSize: 9,
+          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.5),
+        ),
+      ),
+    );
+  }
+}
+
+/// Every venue on the app as a pin, centered on the diner. Tapping a pin
+/// opens a small card right above it — cover photo, name, rating, and
+/// "View details" — tied to the pin, so it pans and zooms with the map.
+/// Tapping empty map closes it; tapping another pin moves it there.
+///
+/// [compact] is the home-screen widget: it doesn't pan or zoom by touch (so
+/// it never fights the page's own scroll), and a tap on empty map calls
+/// [onExpand] to open the fullscreen map instead. The camera still moves
+/// on its own to keep a selected pin's card fully in view.
+class VenueMap extends ConsumerStatefulWidget {
+  final bool compact;
+  final VoidCallback? onExpand;
+
+  /// Space along the top that floating chrome covers (the fullscreen
+  /// map's buttons), so a selected pin's card is never framed under it.
+  final double topInset;
+
+  const VenueMap({
+    super.key,
+    this.compact = false,
+    this.onExpand,
+    this.topInset = 0,
+  });
+
+  @override
+  ConsumerState<VenueMap> createState() => VenueMapState();
+}
+
+class VenueMapState extends ConsumerState<VenueMap>
+    with SingleTickerProviderStateMixin {
+  final MapController _mapController = MapController();
+  late final AnimationController _camera = AnimationController.unbounded(
+    vsync: this,
+  );
+  bool _mapReady = false;
+  bool _centeredOnUser = false;
+  String? _selectedId;
+
+  /// The camera's zoom, rounded so pins only resize in small steps rather
+  /// than rebuilding on every sub-pixel of a pinch.
+  double _zoom = _kInitialZoom;
+
+  void _onCameraChanged(MapCamera camera, bool _) {
+    final zoom = (camera.zoom * 10).round() / 10;
+    if (zoom == _zoom) return;
+    // Camera events can fire mid-build (while the map lays out); resize
+    // on the next frame then instead of during this one.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _zoom = zoom);
+      });
+    } else {
+      setState(() => _zoom = zoom);
+    }
+  }
+
+  @override
+  void dispose() {
+    _camera.dispose();
+    super.dispose();
+  }
+
+  /// Glides the camera to [target] on a critically damped spring, always
+  /// starting from wherever the map is right now — so a second tap mid-
+  /// glide just redirects it rather than jumping (apple-design §3).
+  void _glideTo(LatLng target, {double? zoom}) {
+    if (!_mapReady) return;
+    final camera = _mapController.camera;
+    final from = camera.center;
+    final fromZoom = camera.zoom;
+    final toZoom = zoom ?? fromZoom;
+
+    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
+      _mapController.move(target, toZoom);
+      return;
+    }
+
+    _camera.stop();
+    _camera.value = 0;
+    void tick() {
+      final t = _camera.value.clamp(0.0, 1.0);
+      _mapController.move(
+        LatLng(
+          from.latitude + (target.latitude - from.latitude) * t,
+          from.longitude + (target.longitude - from.longitude) * t,
+        ),
+        fromZoom + (toZoom - fromZoom) * t,
+      );
+    }
+
+    _camera.addListener(tick);
+    _camera
+        .animateWith(SpringSimulation(appleSpring(response: 0.45), 0, 1, 0))
+        .whenCompleteOrCancel(() => _camera.removeListener(tick));
+  }
+
+  /// Recenters on the diner (or the fallback center when unknown).
+  void recenter() {
+    final position = ref.read(userPositionProvider).valueOrNull;
+    setState(() => _selectedId = null);
+    _glideTo(
+      position != null
+          ? LatLng(position.latitude, position.longitude)
+          : kMapFallbackCenter,
+      zoom: _kInitialZoom,
+    );
+  }
+
+  void _select(VenueMapPin pin) {
+    HapticsService.tap();
+    setState(() => _selectedId = pin.id);
+    if (!_mapReady) return;
+
+    // Frame the pin + its card together: center the map on a point above
+    // the pin by half the card's height, so the whole thing sits in the
+    // middle of whatever space is actually visible.
+    final camera = _mapController.camera;
+    final pinPx = camera.project(LatLng(pin.latitude, pin.longitude));
+    final visibleShift = widget.topInset / 2;
+    final pinHeight = pinHeightFor(pinHeadForZoom(camera.zoom));
+    final centerPx = math.Point<double>(
+      pinPx.x,
+      pinPx.y - _popupMarkerHeight(pinHeight) / 2 - visibleShift,
+    );
+    _glideTo(camera.unproject(centerPx));
+  }
+
+  void _deselectOrExpand() {
+    if (_selectedId != null) {
+      setState(() => _selectedId = null);
+    } else if (widget.compact) {
+      widget.onExpand?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pinsAsync = ref.watch(venueMapPinsProvider);
+    final position = ref.watch(userPositionProvider).valueOrNull;
+    final userPoint = position != null
+        ? LatLng(position.latitude, position.longitude)
+        : null;
+
+    // The first fix of the diner's location arrives after the map is
+    // built — glide there once, unless they've already picked a pin.
+    if (userPoint != null && !_centeredOnUser && _mapReady) {
+      _centeredOnUser = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _selectedId == null) {
+          _glideTo(userPoint, zoom: _kInitialZoom);
+        }
+      });
+    }
+
+    final pins = pinsAsync.valueOrNull ?? const <VenueMapPin>[];
+    VenueMapPin? selected;
+    for (final p in pins) {
+      if (p.id == _selectedId) selected = p;
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        FlutterMap(
+          mapController: _mapController,
+          options: MapOptions(
+            initialCenter: userPoint ?? kMapFallbackCenter,
+            initialZoom: _kInitialZoom,
+            minZoom: 5,
+            maxZoom: 18,
+            backgroundColor: theme.colorScheme.surfaceContainerHigh,
+            interactionOptions: InteractionOptions(
+              flags: widget.compact
+                  ? InteractiveFlag.none
+                  : InteractiveFlag.all & ~InteractiveFlag.rotate,
+            ),
+            onMapReady: () {
+              _mapReady = true;
+              if (userPoint != null) _centeredOnUser = true;
+            },
+            onTap: (_, _) => _deselectOrExpand(),
+            onPositionChanged: _onCameraChanged,
+          ),
+          children: [
+            appMapTileLayer(context),
+            if (userPoint != null)
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: userPoint,
+                    width: 44,
+                    height: 44,
+                    child: const _UserLocationDot(),
+                  ),
+                ],
+              ),
+            MarkerLayer(
+              markers: [
+                for (final pin in pins)
+                  if (pin.id != _selectedId) _pinMarker(pin, selected: false),
+                // The selected pin is drawn last so it's never under a
+                // neighbour, and its card last of all.
+                if (selected != null) _pinMarker(selected, selected: true),
+                if (selected != null)
+                  Marker(
+                    key: ValueKey('popup-${selected.id}'),
+                    point: LatLng(selected.latitude, selected.longitude),
+                    width: _kPopupWidth,
+                    height: _popupMarkerHeight(_selectedPinHeight),
+                    alignment: Alignment.topCenter,
+                    child: _PinPopup(
+                      pin: selected,
+                      pinHeight: _selectedPinHeight,
+                      onViewDetails: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              VenueDetailScreen(venueId: selected!.id),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+        if (pinsAsync.isLoading)
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 12,
+            child: Center(child: _LoadingPill()),
+          ),
+        const Positioned(left: 8, bottom: 4, child: MapAttribution()),
+      ],
+    );
+  }
+
+  static const double _selectedScale = 1.2;
+
+  double get _selectedPinHeight =>
+      pinHeightFor(pinHeadForZoom(_zoom) * _selectedScale);
+
+  Marker _pinMarker(VenueMapPin pin, {required bool selected}) {
+    final head = pinHeadForZoom(_zoom) * (selected ? _selectedScale : 1);
+    final pinHeight = pinHeightFor(head);
+    final showLabel = _zoom >= _kLabelZoom && !selected;
+    final width = showLabel ? math.max(head + 8, _kLabelWidth) : head + 8;
+    final height = pinHeight + (showLabel ? _kLabelHeight : 0);
+
+    return Marker(
+      key: ValueKey('pin-${pin.id}'),
+      point: LatLng(pin.latitude, pin.longitude),
+      width: width,
+      height: height,
+      // The pin's tip sits exactly on the venue; any label hangs below it.
+      alignment: Alignment(0, 1 - 2 * pinHeight / height),
+      child: _VenuePin(
+        pin: pin,
+        head: head,
+        showLabel: showLabel,
+        selected: selected,
+        onTap: () => _select(pin),
+      ),
+    );
+  }
+}
+
+/// A classic map pin (a round head narrowing to a point whose tip marks
+/// the exact spot) in the app's own color, with a glyph for what kind of
+/// place it is. Dips on touch-down (apple-design §1); up close, the
+/// venue's name sits under it with a halo so it reads over any street.
+class _VenuePin extends StatefulWidget {
+  final VenueMapPin pin;
+  final double head;
+  final bool showLabel;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _VenuePin({
+    required this.pin,
+    required this.head,
+    required this.showLabel,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  State<_VenuePin> createState() => _VenuePinState();
+}
+
+class _VenuePinState extends State<_VenuePin> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapCancel: () => setState(() => _pressed = false),
+      onTapUp: (_) => setState(() => _pressed = false),
+      onTap: widget.onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedScale(
+            scale: _pressed ? 0.9 : 1.0,
+            alignment: Alignment.bottomCenter,
+            duration: Duration(milliseconds: _pressed ? 100 : 200),
+            curve: const Cubic(0.23, 1, 0.32, 1),
+            child: MapPinGraphic(
+              head: widget.head,
+              icon: widget.pin.primaryCategory == 'cafe'
+                  ? Icons.local_cafe_rounded
+                  : Icons.restaurant_rounded,
+              emphasized: widget.selected,
+            ),
+          ),
+          if (widget.showLabel)
+            SizedBox(
+              width: _kLabelWidth,
+              height: _kLabelHeight,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: _HaloLabel(text: widget.pin.title),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The pin artwork on its own (no gestures), shared with the venue page's
+/// location map so a venue's pin looks the same everywhere.
+class MapPinGraphic extends StatelessWidget {
+  final double head;
+  final IconData icon;
+  final bool emphasized;
+
+  const MapPinGraphic({
+    super.key,
+    required this.head,
+    this.icon = Icons.restaurant_rounded,
+    this.emphasized = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final fill = emphasized
+        ? Color.lerp(primary, Colors.black, 0.12)!
+        : primary;
+    return SizedBox(
+      width: head + 8,
+      height: pinHeightFor(head),
+      child: CustomPaint(
+        painter: _PinPainter(head: head, fill: fill),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: head,
+            height: head,
+            child: Icon(icon, size: head * 0.46, color: Colors.white),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PinPainter extends CustomPainter {
+  final double head;
+  final Color fill;
+
+  const _PinPainter({required this.head, required this.fill});
+
+  /// A round head flowing into a point: two curves leave the head's lower
+  /// sides and meet at the tip, so the outline is one continuous drop.
+  Path _drop(double cx, double r, double tipY) {
+    return Path()
+      ..addOval(Rect.fromCircle(center: Offset(cx, r), radius: r))
+      ..moveTo(cx - r * 0.72, r * 1.7)
+      ..quadraticBezierTo(cx - r * 0.18, tipY - r * 0.3, cx, tipY)
+      ..quadraticBezierTo(cx + r * 0.18, tipY - r * 0.3, cx + r * 0.72, r * 1.7)
+      ..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final r = head / 2;
+    final stroke = math.max(2.0, head * 0.07);
+
+    final outer = _drop(cx, r, size.height);
+    canvas.drawShadow(outer, Colors.black, 3, false);
+    canvas.drawPath(outer, Paint()..color = Colors.white);
+    // Same shape inset by the border width, so the white reads as a crisp
+    // outline all the way round, point included.
+    canvas.save();
+    canvas.translate(0, stroke);
+    canvas.drawPath(
+      _drop(cx, r - stroke, size.height - stroke * 2.6),
+      Paint()..color = fill,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_PinPainter old) => old.head != head || old.fill != fill;
+}
+
+/// A place name drawn the way map apps label places: the text sits on a
+/// halo of the map's own background color, so it stays legible over roads
+/// and other labels without needing a box behind it.
+class _HaloLabel extends StatelessWidget {
+  final String text;
+
+  const _HaloLabel({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    const base = TextStyle(
+      fontSize: 11.5,
+      fontWeight: FontWeight.w700,
+      height: 1.15,
+      letterSpacing: 0.1,
+    );
+    Text label(TextStyle style) => Text(
+      text,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: style,
+    );
+    return Stack(
+      alignment: Alignment.topCenter,
+      children: [
+        label(
+          base.copyWith(
+            foreground: Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 3
+              ..strokeJoin = StrokeJoin.round
+              ..color = isDark ? const Color(0xFF1C1C1E) : Colors.white,
+          ),
+        ),
+        label(
+          base.copyWith(
+            color: Color.lerp(
+              theme.colorScheme.primary,
+              isDark ? Colors.white : Colors.black,
+              0.35,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The small card over a selected pin. Materializes from its arrow — the
+/// point closest to the pin — with a quick scale + fade, so it visibly
+/// comes out of the pin that was tapped (emil: popovers scale from their
+/// trigger, never from their own center or from nothing).
+class _PinPopup extends StatelessWidget {
+  final VenueMapPin pin;
+  final VoidCallback onViewDetails;
+
+  final double pinHeight;
+
+  const _PinPopup({
+    required this.pin,
+    required this.pinHeight,
+    required this.onViewDetails,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final photoUrl = pin.coverImageUrl;
+
+    final card = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.18),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Material(
+            color: colorScheme.surface,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(
+                color: colorScheme.outline.withValues(alpha: 0.12),
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Container(
+              height: _kPopupCardHeight,
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: SizedBox(
+                          width: 72,
+                          height: 72,
+                          child: photoUrl != null
+                              ? Image.network(
+                                  photoUrl,
+                                  fit: BoxFit.cover,
+                                  loadingBuilder: (context, child, progress) {
+                                    if (progress == null) return child;
+                                    return AppShimmer(
+                                      child: ColoredBox(
+                                        color: colorScheme.surfaceContainerHigh,
+                                      ),
+                                    );
+                                  },
+                                  errorBuilder: (_, _, _) =>
+                                      _photoPlaceholder(colorScheme),
+                                )
+                              : _photoPlaceholder(colorScheme),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              pin.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                height: 1.2,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            _RatingLine(pin: pin),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  SizedBox(
+                    height: 38,
+                    child: PressFeedback(
+                      child: FilledButton(
+                        onPressed: () {
+                          HapticsService.tap();
+                          onViewDetails();
+                        },
+                        style: FilledButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          textStyle: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text('View details'),
+                            SizedBox(width: 4),
+                            Icon(Icons.arrow_forward_rounded, size: 16),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        CustomPaint(
+          size: const Size(18, _kPopupArrow),
+          painter: _ArrowPainter(color: colorScheme.surface),
+        ),
+        SizedBox(height: _kPopupGap + pinHeight),
+      ],
+    );
+
+    if (reduceMotion) return card;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 240),
+      curve: const Cubic(0.23, 1, 0.32, 1),
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.scale(
+          scale: 0.9 + 0.1 * t,
+          // The arrow tip — right above the pin's head.
+          alignment: Alignment(
+            0,
+            1 - 2 * (_kPopupGap + pinHeight) / _popupMarkerHeight(pinHeight),
+          ),
+          child: child,
+        ),
+      ),
+      child: card,
+    );
+  }
+
+  static Widget _photoPlaceholder(ColorScheme colorScheme) => ColoredBox(
+    color: colorScheme.surfaceContainerHigh,
+    child: Icon(Icons.restaurant_outlined, color: colorScheme.onSurfaceVariant),
+  );
+}
+
+class _RatingLine extends StatelessWidget {
+  final VenueMapPin pin;
+
+  const _RatingLine({required this.pin});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    if (pin.ratingCount == 0) {
+      return Text(
+        'No reviews yet',
+        style: theme.textTheme.bodySmall?.copyWith(color: muted),
+      );
+    }
+    return Row(
+      children: [
+        const Icon(Icons.star_rounded, size: 16, color: Color(0xFFFFB800)),
+        const SizedBox(width: 3),
+        Text(
+          pin.ratingAvg.toStringAsFixed(1),
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            '(${pin.ratingCount})',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: muted,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ArrowPainter extends CustomPainter {
+  final Color color;
+
+  const _ArrowPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width / 2, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_ArrowPainter old) => old.color != color;
+}
+
+/// The diner's own position — the familiar blue dot with a soft halo.
+class _UserLocationDot extends StatelessWidget {
+  const _UserLocationDot();
+
+  @override
+  Widget build(BuildContext context) {
+    const blue = Color(0xFF0A84FF);
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: blue.withValues(alpha: 0.16),
+            shape: BoxShape.circle,
+          ),
+        ),
+        Container(
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            color: blue,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 3),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.25),
+                blurRadius: 4,
+                offset: const Offset(0, 1),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LoadingPill extends StatelessWidget {
+  const _LoadingPill();
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassBlurPanel(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 12,
+              height: 12,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'Finding places…',
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -10,7 +10,9 @@ import 'venue_photo_sections.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
-import '../../../booking/presentation/screens/booking_screen.dart';
+import '../../../ai_chat/presentation/book_with_ai.dart';
+import '../../../ai_chat/presentation/widgets/chat_venue_card.dart'
+    show ChatBookingScope;
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../favorites/presentation/widgets/favorite_button.dart';
 
@@ -18,19 +20,29 @@ import '../../../favorites/presentation/widgets/favorite_button.dart';
 /// photo (tagged [heroTag] on both ends) flies from wherever it was tapped
 /// into an inset, rounded panel, while the previous screen blurs and dims
 /// behind it — never a plain, edge-to-edge fullscreen page.
+///
+/// Opened from inside Booki AI (a [ChatBookingScope] above [context]), the
+/// panel's "Book a table" hands the booking back to that same conversation
+/// instead of starting a second chat on top of it.
 void openVenuePreview(
   BuildContext context, {
   required String venueId,
   required String heroTag,
 }) {
-  Navigator.of(
-    context,
-  ).push(_venuePreviewRoute(venueId: venueId, heroTag: heroTag));
+  final chatScope = ChatBookingScope.maybeOf(context);
+  Navigator.of(context).push(
+    _venuePreviewRoute(
+      venueId: venueId,
+      heroTag: heroTag,
+      onBookInChat: chatScope?.onBook,
+    ),
+  );
 }
 
 Route<void> _venuePreviewRoute({
   required String venueId,
   required String heroTag,
+  void Function(String venueId, String venueTitle)? onBookInChat,
 }) {
   return PageRouteBuilder<void>(
     opaque: false,
@@ -42,6 +54,7 @@ Route<void> _venuePreviewRoute({
         venueId: venueId,
         heroTag: heroTag,
         onClose: () => Navigator.of(context).pop(),
+        onBookInChat: onBookInChat,
       );
     },
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -81,12 +94,14 @@ class VenuePreviewPage extends ConsumerWidget {
   final String venueId;
   final String heroTag;
   final VoidCallback onClose;
+  final void Function(String venueId, String venueTitle)? onBookInChat;
 
   const VenuePreviewPage({
     super.key,
     required this.venueId,
     required this.heroTag,
     required this.onClose,
+    this.onBookInChat,
   });
 
   @override
@@ -110,6 +125,7 @@ class VenuePreviewPage extends ConsumerWidget {
                     mediaAsync: mediaAsync,
                     dishesAsync: dishesAsync,
                     heroTag: heroTag,
+                    onBookInChat: onBookInChat,
                   ),
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
@@ -148,13 +164,25 @@ class _PreviewContent extends StatelessWidget {
   final AsyncValue<List<VenueMediaItem>> mediaAsync;
   final AsyncValue<List<VenueDish>> dishesAsync;
   final String heroTag;
+  final void Function(String venueId, String venueTitle)? onBookInChat;
 
   const _PreviewContent({
     required this.venue,
     required this.mediaAsync,
     required this.dishesAsync,
     required this.heroTag,
+    this.onBookInChat,
   });
+
+  void _book(BuildContext context) {
+    final inChat = onBookInChat;
+    if (inChat != null) {
+      Navigator.of(context).pop();
+      inChat(venue.id, venue.title);
+      return;
+    }
+    bookTableWithAi(context, venueId: venue.id, venueTitle: venue.title);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -223,21 +251,14 @@ class _PreviewContent extends StatelessWidget {
                 ),
               ],
               // Booking is the primary action for this panel, so it sits
-              // right under the essentials — Dishes/Menu photos below are
-              // supporting content, not something to scroll past to book.
+              // right under the essentials — the menu below is supporting
+              // content, not something to scroll past to book.
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
                 child: PressFeedback(
                   child: FilledButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => BookingScreen(
-                          venueId: venue.id,
-                          venueTitle: venue.title,
-                        ),
-                      ),
-                    ),
+                    onPressed: () => _book(context),
                     icon: const Icon(Icons.event_seat_outlined),
                     label: Text(l10n.bookATable),
                   ),
@@ -260,16 +281,6 @@ class _PreviewContent extends StatelessWidget {
           dishesAsync: dishesAsync,
           showSearch: true,
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
-          child: Text(
-            'Menu photos',
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),
-          ),
-        ),
-        MenuPhotosSection(mediaAsync: mediaAsync),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
           child: SizedBox(

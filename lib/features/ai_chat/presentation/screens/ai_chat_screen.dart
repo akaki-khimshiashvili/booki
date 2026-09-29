@@ -71,10 +71,16 @@ class AiChatScreen extends ConsumerStatefulWidget {
   /// types themselves are unaffected.
   final int? initialMessageMaxResults;
 
+  /// A booking form filled in outside the chat (a venue's "Book a table"),
+  /// sent as this conversation's first message so Booki AI goes straight
+  /// to finding a matching table. Takes precedence over [initialMessage].
+  final ({String venueTitle, ChatBookingFormResult form})? initialBooking;
+
   const AiChatScreen({
     super.key,
     this.initialMessage,
     this.initialMessageMaxResults,
+    this.initialBooking,
   });
 
   @override
@@ -148,7 +154,16 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   }
 
   void _maybeSendInitialMessage() {
-    if (_initialMessageSent || widget.initialMessage == null) return;
+    if (_initialMessageSent) return;
+    final booking = widget.initialBooking;
+    if (booking != null) {
+      _initialMessageSent = true;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _sendBookingRequest(booking.venueTitle, booking.form),
+      );
+      return;
+    }
+    if (widget.initialMessage == null) return;
     _initialMessageSent = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _controller.text = widget.initialMessage!;
@@ -328,32 +343,22 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
           ),
         );
       case ChatBookingFormSubmitted(:final form):
-        final l10n = AppLocalizations.of(context)!;
-        final text = StringBuffer(
-          l10n.bookFormMessage(venueTitle, form.partySize),
-        );
-        text.write(
-          form.time == 'now'
-              ? l10n.bookFormMessageNow
-              : l10n.bookFormMessageAt(form.time),
-        );
-        if (form.seatPreference != null) {
-          text.write(
-            l10n.bookFormMessageSeat(chatSeatLabel(l10n, form.seatPreference!)),
-          );
-        }
-        if (form.note != null) text.write(l10n.bookFormMessageNote(form.note!));
-        await _sendMessage(
-          textOverride: text.toString(),
-          bookingRequest: {
-            'venueTitle': venueTitle,
-            'partySize': form.partySize,
-            'time': form.time,
-            'seatPreference': ?form.seatPreference,
-            'note': ?form.note,
-          },
-        );
+        await _sendBookingRequest(venueTitle, form);
     }
+  }
+
+  Future<void> _sendBookingRequest(
+    String venueTitle,
+    ChatBookingFormResult form,
+  ) {
+    return _sendMessage(
+      textOverride: chatBookingMessage(
+        AppLocalizations.of(context)!,
+        venueTitle,
+        form,
+      ),
+      bookingRequest: chatBookingRequest(venueTitle, form),
+    );
   }
 
   void _scrollToBottom() {

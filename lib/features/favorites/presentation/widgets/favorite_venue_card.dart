@@ -6,7 +6,7 @@ import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../booking/presentation/screens/booking_screen.dart';
+import '../../../ai_chat/presentation/book_with_ai.dart';
 import '../../../venues/data/venue_model.dart';
 
 // Price tier as an ordinal 1-4 (rather than a rendered "$$$" string) so it
@@ -218,13 +218,10 @@ class FavoriteVenueCard extends StatelessWidget {
                   onTap: isOpen
                       ? () {
                           HapticsService.tap();
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => BookingScreen(
-                                venueId: venue.id,
-                                venueTitle: venue.title,
-                              ),
-                            ),
+                          bookTableWithAi(
+                            context,
+                            venueId: venue.id,
+                            venueTitle: venue.title,
                           );
                         }
                       : null,

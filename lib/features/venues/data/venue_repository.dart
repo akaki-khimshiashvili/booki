@@ -2,6 +2,7 @@
 import '../../../core/config/supabase_config.dart';
 import '../../../core/error/failure.dart';
 import 'venue_model.dart';
+import 'venue_map_pin.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'venue_detail_model.dart';
 import 'venue_review_model.dart';
@@ -63,6 +64,23 @@ class VenueRepository {
     }
   }
 
+  /// Every active venue that has a location, for the venue map's pins.
+  Future<List<VenueMapPin>> fetchVenueMapPins({
+    required String languageCode,
+  }) async {
+    try {
+      final data = await _client.rpc(
+        'get_venue_map_pins',
+        params: {'lang': languageCode},
+      );
+      return (data as List)
+          .map((row) => VenueMapPin.fromJson(row as Map<String, dynamic>))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
   Future<List<Map<String, dynamic>>> fetchAllCuisines() async {
     try {
       final data = await _client
@@ -113,8 +131,12 @@ class VenueRepository {
         'get_venue_media',
         params: {'p_venue_id': venueId},
       );
+      // Menu photos are retired (the real menu is venue_dishes) — any still
+      // stored from before are skipped so they never turn up as a cover or
+      // in a gallery.
       return (data as List)
           .map((row) => VenueMediaItem.fromJson(row as Map<String, dynamic>))
+          .where((m) => m.category != 'menu')
           .toList();
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);

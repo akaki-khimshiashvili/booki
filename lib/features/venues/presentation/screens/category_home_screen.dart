@@ -14,6 +14,7 @@ import '../../../booking/presentation/widgets/booking_reminder_scheduler.dart';
 import '../../../settings/presentation/providers/profile_provider.dart';
 import '../../../onboarding/presentation/screens/cuisine_interest_screen.dart';
 import '../widgets/randomizer_sheet.dart';
+import '../widgets/venue_map_card.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 
@@ -129,6 +130,7 @@ class CategoryHomeScreen extends ConsumerWidget {
           onRefresh: () async {
             ref.invalidate(venuesProvider);
             ref.invalidate(userProfileProvider);
+            ref.invalidate(venueMapPinsProvider);
           },
           child: ListView(
             padding: EdgeInsets.fromLTRB(
@@ -243,6 +245,8 @@ class _DiscoveryBento extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _RandomizerCard(onTap: onOpenRandomizer),
+          const SizedBox(height: 24),
+          const VenueMapCard(),
           if (rest.isNotEmpty) ...[
             const SizedBox(height: 12),
             _VenueRow(venues: rest.take(2).toList(), onOpenVenue: onOpenVenue),
@@ -295,6 +299,8 @@ class _DiscoveryBento extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _RandomizerCard(onTap: onOpenRandomizer),
+        const SizedBox(height: 24),
+        const VenueMapCard(),
         if (moreMatching.isNotEmpty) ...[
           const SizedBox(height: 12),
           _VenueRow(venues: moreMatching, onOpenVenue: onOpenVenue),

@@ -7,6 +7,7 @@ import '../../../../core/providers/user_location_provider.dart';
 import '../../../../core/services/distance_service.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import 'directions_picker_sheet.dart';
+import 'venue_map.dart';
 
 class VenueLocationSection extends ConsumerWidget {
   final double latitude;
@@ -122,22 +123,15 @@ class VenueLocationSection extends ConsumerWidget {
                     ),
                   ),
                   children: [
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.booki.app',
-                    ),
+                    appMapTileLayer(context),
                     MarkerLayer(
                       markers: [
                         Marker(
                           point: position,
-                          width: 40,
-                          height: 40,
-                          child: Icon(
-                            Icons.location_on,
-                            color: theme.colorScheme.primary,
-                            size: 40,
-                          ),
+                          width: pinHeadForZoom(15) + 8,
+                          height: pinHeightFor(pinHeadForZoom(15)),
+                          alignment: Alignment.topCenter,
+                          child: MapPinGraphic(head: pinHeadForZoom(15)),
                         ),
                       ],
                     ),
@@ -164,7 +158,7 @@ class VenueLocationSection extends ConsumerWidget {
 
         const SizedBox(height: 4),
         Text(
-          '© OpenStreetMap contributors',
+          '© OpenStreetMap contributors © CARTO',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
             fontSize: 10,

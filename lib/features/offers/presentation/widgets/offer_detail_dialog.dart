@@ -6,7 +6,7 @@ import '../../../../core/utils/html_text.dart';
 import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../booking/presentation/screens/booking_screen.dart';
+import '../../../ai_chat/presentation/book_with_ai.dart';
 import '../../../venues/presentation/screens/venue_detail_screen.dart';
 import '../../data/offer_model.dart';
 
@@ -247,14 +247,14 @@ class _OfferDetailDialogState extends State<OfferDetailDialog> {
                             child: GlassButton(
                               height: 50,
                               onPressed: () {
-                                Navigator.of(context).pop();
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => BookingScreen(
-                                      venueId: offer.venueId,
-                                      venueTitle: offer.venueTitle,
-                                    ),
-                                  ),
+                                // The dialog's own context goes away with
+                                // it, so the form opens from the navigator's.
+                                final navigator = Navigator.of(context);
+                                navigator.pop();
+                                bookTableWithAi(
+                                  navigator.context,
+                                  venueId: offer.venueId,
+                                  venueTitle: offer.venueTitle,
                                 );
                               },
                               child: Row(
@@ -470,7 +470,11 @@ class _InfoRow extends StatelessWidget {
   final String label;
   final String value;
 
-  const _InfoRow({required this.icon, required this.label, required this.value});
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
   @override
   Widget build(BuildContext context) {
