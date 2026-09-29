@@ -7,6 +7,8 @@ import '../../../../core/widgets/app_bottom_nav.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/booking_model.dart';
 import '../providers/booking_provider.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../auth/presentation/widgets/auth_prompt.dart';
 import '../widgets/booking_card.dart';
 
 /// The dedicated Bookings tab: whatever reservation is active right now
@@ -112,6 +114,19 @@ class _BookingsOverviewScreenState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+
+    if (!ref.watch(isSignedInProvider)) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.bookingsPageTitle)),
+        body: Padding(
+          padding: EdgeInsets.only(
+            bottom: AppBottomNav.reservedHeight(context),
+          ),
+          child: const GuestAuthPrompt(reason: AuthPromptReason.bookingsTab),
+        ),
+      );
+    }
+
     final bookingsAsync = ref.watch(myBookingsProvider);
 
     return Scaffold(

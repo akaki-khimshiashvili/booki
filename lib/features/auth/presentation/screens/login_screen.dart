@@ -84,18 +84,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   /// if that's the exit that was tapped.
   Future<void> _replayOnboarding() async {
     HapticsService.tap();
-    final startInSignUp = await Navigator.of(context).push<bool>(
+    final exit = await Navigator.of(context).push<OnboardingExit>(
       MaterialPageRoute(
         fullscreenDialog: true,
         builder: (_) => OnboardingScreen(
-          onFinished: ({required bool startInSignUp}) =>
-              Navigator.of(context).pop(startInSignUp),
+          onFinished: (exit) => Navigator.of(context).pop(exit),
         ),
       ),
     );
-    if (startInSignUp == true && mounted) {
-      setState(() => _isSignUp = true);
-    }
+    if (!mounted || exit == null || exit == OnboardingExit.skip) return;
+    setState(() => _isSignUp = exit == OnboardingExit.signUp);
   }
 
   @override
@@ -105,6 +103,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final authState = ref.watch(authControllerProvider);
     final isLoading = authState.isLoading;
     final l10n = AppLocalizations.of(context)!;
+
+    // Opened on top of the app (a guest tapped something that needs an
+    // account): once they're signed in, step aside and hand them straight
+    // back to what they were doing.
+    ref.listen(authStateProvider, (previous, next) {
+      final signedIn = next.valueOrNull?.session != null;
+      final navigator = Navigator.of(context);
+      if (signedIn && navigator.canPop()) navigator.pop(true);
+    });
 
     ref.listen(authControllerProvider, (previous, next) {
       next.whenOrNull(
@@ -124,6 +131,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        // Guests reach this from inside the app, so there's always a way
+        // back to browsing without an account.
+        leading: Navigator.of(context).canPop()
+            ? IconButton(
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () => Navigator.of(context).pop(false),
+              )
+            : null,
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [

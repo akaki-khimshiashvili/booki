@@ -5,6 +5,7 @@ import '../services/notification_service.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/chat_launcher_button.dart';
 import '../../features/ai_chat/presentation/screens/ai_chat_screen.dart';
+import '../../features/auth/presentation/widgets/auth_prompt.dart';
 import '../../features/venues/presentation/screens/category_home_screen.dart';
 import '../../features/favorites/presentation/screens/favorites_screen.dart';
 import '../../features/offers/presentation/screens/offers_screen.dart';
@@ -91,8 +92,13 @@ class _AppShellState extends State<AppShell> {
     HapticsService.tap();
   }
 
-  void _openAiChat() {
+  Future<void> _openAiChat() async {
     HapticsService.tap();
+    // Booki AI keeps each diner's conversations, so it needs an account.
+    if (!await requireSignIn(context, reason: AuthPromptReason.aiChat)) {
+      return;
+    }
+    if (!mounted) return;
     Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => const AiChatScreen()));

@@ -7,6 +7,7 @@ import '../providers/venue_review_provider.dart';
 import 'review_composer_sheet.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/widgets/press_feedback.dart';
+import '../../../auth/presentation/widgets/auth_prompt.dart';
 
 const _collapsedCharLimit = 150;
 
@@ -78,11 +79,20 @@ class ReviewSection extends ConsumerWidget {
             ),
             PressFeedback(
               child: OutlinedButton.icon(
-                onPressed: () => showReviewComposer(
-                  context,
-                  venueId: venueId,
-                  existingReview: myReview,
-                ),
+                onPressed: () async {
+                  if (!await requireSignIn(
+                        context,
+                        reason: AuthPromptReason.review,
+                      ) ||
+                      !context.mounted) {
+                    return;
+                  }
+                  showReviewComposer(
+                    context,
+                    venueId: venueId,
+                    existingReview: myReview,
+                  );
+                },
                 icon: Icon(myReview != null ? Icons.edit_outlined : Icons.add),
                 label: Text(
                   myReview != null ? 'Edit Your Review' : 'Write a Review',

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../providers/favorites_provider.dart';
+import '../../../auth/presentation/widgets/auth_prompt.dart';
 
 /// A save/heart toggle meant to sit on top of a venue photo — same visual
 /// language as the back button already used there (a translucent black
@@ -50,8 +51,17 @@ class FavoriteButton extends ConsumerWidget {
                 color: isFavorite ? Colors.redAccent : Colors.white,
               ),
             ),
-            onPressed: () =>
-                ref.read(favoriteIdsProvider.notifier).toggle(venueId),
+            onPressed: () async {
+              // Favorites are saved to the account; a guest who signs in
+              // from here gets the venue saved right after.
+              if (!await requireSignIn(
+                context,
+                reason: AuthPromptReason.favorite,
+              )) {
+                return;
+              }
+              ref.read(favoriteIdsProvider.notifier).toggle(venueId);
+            },
           ),
         ),
       ),

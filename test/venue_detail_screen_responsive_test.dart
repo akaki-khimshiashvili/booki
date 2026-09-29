@@ -22,6 +22,7 @@ import 'package:booki/features/venues/data/venue_review_model.dart';
 import 'package:booki/features/venues/presentation/providers/venue_detail_provider.dart';
 import 'package:booki/features/venues/presentation/providers/venue_review_provider.dart';
 import 'package:booki/features/venues/presentation/screens/venue_detail_screen.dart';
+import 'package:booki/features/auth/presentation/providers/auth_provider.dart';
 
 // FavoriteButton watches favoriteIdsProvider, whose real FavoriteRepository
 // touches Supabase.instance.client the moment it's constructed (a field
@@ -78,6 +79,8 @@ Widget _harness() {
       venueReviewsProvider.overrideWith((ref, id) async => const <VenueReview>[]),
       myReviewProvider.overrideWith((ref, id) => null),
       favoriteRepositoryProvider.overrideWith((ref) => _FakeFavoriteRepository()),
+      // A signed-in diner, without a real Supabase session behind it.
+      currentUserIdProvider.overrideWith((ref) => 'test-user'),
     ],
     child: MaterialApp(
       supportedLocales: supportedLocales,

@@ -123,7 +123,7 @@ class VenueLocationSection extends ConsumerWidget {
                     ),
                   ),
                   children: [
-                    appMapTileLayer(context),
+                    const AppMapTiles(),
                     MarkerLayer(
                       markers: [
                         Marker(
@@ -158,7 +158,7 @@ class VenueLocationSection extends ConsumerWidget {
 
         const SizedBox(height: 4),
         Text(
-          '© OpenStreetMap contributors © CARTO',
+          'OpenFreeMap © OpenMapTiles © OpenStreetMap',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
             fontSize: 10,

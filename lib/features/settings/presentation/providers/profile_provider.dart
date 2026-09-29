@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/utils/phone_number.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 
 /// Which of the diner's names others see when they book or review.
 enum NameDisplay {
@@ -54,6 +55,8 @@ class UserProfile {
 final userProfileProvider = FutureProvider.autoDispose<UserProfile>((
   ref,
 ) async {
+  // Reloads for whoever is signed in; a guest has no profile.
+  ref.watch(currentUserIdProvider);
   final client = SupabaseConfig.client;
   final user = client.auth.currentUser;
 

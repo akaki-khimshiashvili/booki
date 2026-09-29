@@ -14,12 +14,16 @@ import '../../../../l10n/generated/app_localizations.dart';
 /// pages shown once per device before [LoginScreen] ([OnboardingGate] in
 /// main.dart gates it on [onboardingSeenProvider]).
 ///
+/// How the diner left onboarding. Signing up is optional — the app can be
+/// browsed as a guest — so Skip goes straight in, while the last page's
+/// primary CTA and its "already have an account" link open sign-up and
+/// log-in respectively.
+enum OnboardingExit { skip, signUp, logIn }
+
 /// [onFinished] fires from three places — Skip, the last page's primary
-/// CTA, and its "already have an account" link — and carries whether the
-/// caller should land in sign-up mode (only the primary CTA does; Skip and
-/// "log in" both mean "just take me to login").
+/// CTA, and its "already have an account" link — and says which.
 class OnboardingScreen extends StatefulWidget {
-  final void Function({required bool startInSignUp}) onFinished;
+  final void Function(OnboardingExit exit) onFinished;
 
   const OnboardingScreen({super.key, required this.onFinished});
 
@@ -51,7 +55,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _handlePrimary() {
     if (_index == _pageCount - 1) {
       HapticsService.tap();
-      widget.onFinished(startInSignUp: true);
+      widget.onFinished(OnboardingExit.signUp);
       return;
     }
     _goToPage(_index + 1);
@@ -59,12 +63,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _handleSkip() {
     HapticsService.tap();
-    widget.onFinished(startInSignUp: false);
+    widget.onFinished(OnboardingExit.skip);
   }
 
   void _handleLogIn() {
     HapticsService.tap();
-    widget.onFinished(startInSignUp: false);
+    widget.onFinished(OnboardingExit.logIn);
   }
 
   @override
@@ -258,8 +262,7 @@ class _OnboardingPageContent extends StatefulWidget {
   const _OnboardingPageContent({required this.data});
 
   @override
-  State<_OnboardingPageContent> createState() =>
-      _OnboardingPageContentState();
+  State<_OnboardingPageContent> createState() => _OnboardingPageContentState();
 }
 
 class _OnboardingPageContentState extends State<_OnboardingPageContent>

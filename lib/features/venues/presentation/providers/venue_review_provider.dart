@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/venue_review_model.dart';
 import 'venue_provider.dart';
 import 'venue_detail_provider.dart';
-import '../../../../core/config/supabase_config.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 
 final venueReviewsProvider = FutureProvider.family
     .autoDispose<List<VenueReview>, String>((ref, venueId) async {
@@ -17,7 +17,7 @@ final myReviewProvider = Provider.family.autoDispose<VenueReview?, String>((
   venueId,
 ) {
   final reviewsAsync = ref.watch(venueReviewsProvider(venueId));
-  final userId = SupabaseConfig.client.auth.currentUser?.id;
+  final userId = ref.watch(currentUserIdProvider);
   if (userId == null) return null;
 
   return reviewsAsync.maybeWhen(

@@ -386,6 +386,126 @@ abstract class AppLocalizations {
   /// **'Enter a valid mobile number'**
   String get phoneInvalid;
 
+  /// No description provided for @authPromptCreateAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get authPromptCreateAccount;
+
+  /// No description provided for @authPromptNotNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get authPromptNotNow;
+
+  /// No description provided for @authPromptBookTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to book a table'**
+  String get authPromptBookTitle;
+
+  /// No description provided for @authPromptBookBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a free account to reserve tables, pre-order food and get a reminder before you go.'**
+  String get authPromptBookBody;
+
+  /// No description provided for @authPromptAiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to chat with Booki AI'**
+  String get authPromptAiTitle;
+
+  /// No description provided for @authPromptAiBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Booki AI remembers your conversations and can book the table it finds for you.'**
+  String get authPromptAiBody;
+
+  /// No description provided for @authPromptFavoriteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save places you love'**
+  String get authPromptFavoriteTitle;
+
+  /// No description provided for @authPromptFavoriteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an account to keep your favorite restaurants in one place, on any device.'**
+  String get authPromptFavoriteBody;
+
+  /// No description provided for @authPromptReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to write a review'**
+  String get authPromptReviewTitle;
+
+  /// No description provided for @authPromptReviewBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Share your experience so other diners know what to expect.'**
+  String get authPromptReviewBody;
+
+  /// No description provided for @authPromptInterestsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Personalize your picks'**
+  String get authPromptInterestsTitle;
+
+  /// No description provided for @authPromptInterestsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us what you like to eat and we\'ll show those places first.'**
+  String get authPromptInterestsBody;
+
+  /// No description provided for @authPromptBookingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your bookings live here'**
+  String get authPromptBookingsTitle;
+
+  /// No description provided for @authPromptBookingsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to see upcoming reservations, get reminders and manage changes.'**
+  String get authPromptBookingsBody;
+
+  /// No description provided for @authPromptFavoritesTabTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your favorites live here'**
+  String get authPromptFavoritesTabTitle;
+
+  /// No description provided for @authPromptFavoritesTabBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to save restaurants and find them again in one tap.'**
+  String get authPromptFavoritesTabBody;
+
+  /// No description provided for @authPromptAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Booki account'**
+  String get authPromptAccountTitle;
+
+  /// No description provided for @authPromptAccountBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to manage your profile, name and phone number.'**
+  String get authPromptAccountBody;
+
+  /// No description provided for @homeGuestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Booki'**
+  String get homeGuestTitle;
+
+  /// No description provided for @homeGuestBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to book tables, save favorites and chat with Booki AI.'**
+  String get homeGuestBody;
+
   /// No description provided for @passwordRequired.
   ///
   /// In en, this message translates to:

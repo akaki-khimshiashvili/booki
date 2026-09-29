@@ -240,7 +240,11 @@ class VenueRepository {
   /// Logs a tap on a venue card in the category list, for the owner and
   /// admin listing-click metrics. Fire-and-forget: analytics must never
   /// block or break opening the venue, so every error is swallowed.
+  ///
+  /// Clicks are counted per account (the database ignores anonymous ones
+  /// and guests can't call it), so a guest's tap skips the request.
   Future<void> logListingClick(String venueId) async {
+    if (_client.auth.currentUser == null) return;
     try {
       await _client.rpc(
         'log_venue_listing_click',

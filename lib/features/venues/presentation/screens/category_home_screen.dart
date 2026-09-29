@@ -15,6 +15,8 @@ import '../../../settings/presentation/providers/profile_provider.dart';
 import '../../../onboarding/presentation/screens/cuisine_interest_screen.dart';
 import '../widgets/randomizer_sheet.dart';
 import '../widgets/venue_map_card.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../auth/presentation/widgets/auth_prompt.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 
@@ -61,9 +63,14 @@ class CategoryHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final venuesAsync = ref.watch(venuesProvider);
     final profileAsync = ref.watch(userProfileProvider);
+    final signedIn = ref.watch(isSignedInProvider);
     final l10n = AppLocalizations.of(context)!;
 
-    void openAiChat() {
+    Future<void> openAiChat() async {
+      if (!await requireSignIn(context, reason: AuthPromptReason.aiChat) ||
+          !context.mounted) {
+        return;
+      }
       final callback = onOpenAiChat;
       if (callback != null) {
         callback();
@@ -86,6 +93,12 @@ class CategoryHomeScreen extends ConsumerWidget {
     // with that as its initialMessage both opens the chat and auto-sends
     // it, so this always lands in a brand-new conversation.
     Future<void> openRandomizer() async {
+      // The randomizer's pick comes from Booki AI, so it needs an account
+      // too — asked up front, before they've set up a roll.
+      if (!await requireSignIn(context, reason: AuthPromptReason.aiChat) ||
+          !context.mounted) {
+        return;
+      }
       final prompt = await showRandomizerSheet(context);
       if (prompt == null || !context.mounted) return;
       Navigator.of(context).push(
@@ -108,7 +121,11 @@ class CategoryHomeScreen extends ConsumerWidget {
       );
     }
 
-    void openInterestPicker(List<String> current) {
+    Future<void> openInterestPicker(List<String> current) async {
+      if (!await requireSignIn(context, reason: AuthPromptReason.interests) ||
+          !context.mounted) {
+        return;
+      }
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => CuisineInterestScreen(
@@ -140,10 +157,25 @@ class CategoryHomeScreen extends ConsumerWidget {
               16 + AppBottomNav.reservedHeight(context),
             ),
             children: [
+              // Guests browse freely; this is the one standing invitation
+              // to sign in, at the top where it's seen but not in the way.
+              if (!signedIn) ...[
+                Material(
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(20),
+                  clipBehavior: Clip.antiAlias,
+                  child: const GuestAuthPrompt(
+                    reason: AuthPromptReason.home,
+                    compact: true,
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               venuesAsync.when(
                 data: (venues) => _DiscoveryBento(
                   venues: venues,
                   interests: interests,
+                  showInterestPrompt: signedIn,
                   onOpenAiChat: openAiChat,
                   onOpenVenue: openVenue,
                   onOpenCategory: openCategory,
@@ -160,6 +192,7 @@ class CategoryHomeScreen extends ConsumerWidget {
                 error: (_, _) => _DiscoveryBento(
                   venues: const [],
                   interests: interests,
+                  showInterestPrompt: signedIn,
                   onOpenAiChat: openAiChat,
                   onOpenVenue: openVenue,
                   onOpenCategory: openCategory,
@@ -200,7 +233,12 @@ class _DiscoveryBento extends StatelessWidget {
   final VoidCallback onOpenRandomizer;
   final String aiPlaceholder;
 
+  /// The "pick your cuisines" card — hidden for guests, who already have
+  /// the sign-in banner above (picking interests needs an account).
+  final bool showInterestPrompt;
+
   const _DiscoveryBento({
+    required this.showInterestPrompt,
     required this.venues,
     required this.interests,
     required this.onOpenAiChat,
@@ -228,8 +266,10 @@ class _DiscoveryBento extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _InterestPromptCard(onTap: onEditInterests),
-          const SizedBox(height: 16),
+          if (showInterestPrompt) ...[
+            _InterestPromptCard(onTap: onEditInterests),
+            const SizedBox(height: 16),
+          ],
           if (featured != null)
             _FeaturedVenueTile(
               venue: featured,

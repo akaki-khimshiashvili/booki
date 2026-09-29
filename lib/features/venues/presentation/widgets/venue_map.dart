@@ -1,12 +1,13 @@
 // lib/features/venues/presentation/widgets/venue_map.dart
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart' hide Path;
+import 'package:vector_map_tiles/vector_map_tiles.dart' as vmt;
 
 import '../../../../core/providers/user_location_provider.dart';
 import '../../../../core/services/haptics_service.dart';
@@ -23,6 +24,75 @@ import '../screens/venue_detail_screen.dart';
 const LatLng kMapFallbackCenter = LatLng(41.7151, 44.8271);
 const double _kInitialZoom = 13;
 
+// ---------------------------------------------------------------------
+// Base map — OpenFreeMap: free, no API key, no usage limits, commercial
+// use allowed. It serves vector tiles; vector_map_tiles renders them to
+// images once per tile ("raster" layer mode), so panning costs the same
+// as plain image tiles instead of re-drawing every road each frame.
+// ---------------------------------------------------------------------
+
+const String _kLightStyle = 'https://tiles.openfreemap.org/styles/liberty';
+const String _kDarkStyle = 'https://tiles.openfreemap.org/styles/dark';
+
+/// The map style (colors, layers, where tiles come from), fetched once per
+/// app run and shared by every map — not re-downloaded per screen.
+final _mapStyleProvider = FutureProvider.family<vmt.Style, bool>((ref, dark) {
+  return vmt.StyleReader(uri: dark ? _kDarkStyle : _kLightStyle).read();
+});
+
+/// The app's base map, in the palette people know from Google/Apple Maps
+/// (OpenFreeMap "Liberty": warm land, white roads, blue water, green
+/// parks; its "Dark" style in dark mode). Until the style has loaded — or
+/// if it can't be — plain OpenStreetMap tiles stand in, so there's never
+/// a blank map.
+class AppMapTiles extends ConsumerWidget {
+  const AppMapTiles({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final style = ref.watch(_mapStyleProvider(dark)).valueOrNull;
+    if (style == null) {
+      return TileLayer(
+        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        userAgentPackageName: 'com.booki.app',
+      );
+    }
+    return vmt.VectorTileLayer(
+      theme: style.theme,
+      sprites: style.sprites,
+      tileProviders: style.providers,
+      layerMode: vmt.VectorTileLayerMode.raster,
+      maximumZoom: 19,
+      memoryTileCacheMaxSize: 80,
+    );
+  }
+}
+
+/// Tile credit the OpenFreeMap/OpenStreetMap terms require, sized to stay
+/// out of the way.
+class MapAttribution extends StatelessWidget {
+  const MapAttribution({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return IgnorePointer(
+      child: Text(
+        'OpenFreeMap © OpenMapTiles © OpenStreetMap',
+        style: TextStyle(
+          fontSize: 9,
+          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.5),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------
+// Pin geometry
+// ---------------------------------------------------------------------
+
 /// Pin head diameter for a zoom level. Pins grow as you zoom in and shrink
 /// as you zoom out, like real map pins, but never below a size that's
 /// easy to spot and tap, and never so big they bury the streets.
@@ -32,11 +102,23 @@ double pinHeadForZoom(double zoom) =>
 /// Full pin height (round head + point) for a head diameter.
 double pinHeightFor(double head) => head * 1.3;
 
-/// From this zoom up, each pin also shows the venue's name under it (the
-/// way Apple Maps labels places once there's room).
-const double _kLabelZoom = 15;
+/// Pins resize per whole zoom level, not continuously: the pin list is
+/// only rebuilt a handful of times during a pinch instead of every frame.
+int _zoomLevel(double zoom) => zoom.floor().clamp(3, 19);
+
+/// From this zoom level up, each pin also shows the venue's name under it
+/// (the way Apple Maps labels places once there's room).
+const int _kLabelZoom = 15;
 const double _kLabelWidth = 120;
 const double _kLabelHeight = 32;
+
+/// Below this zoom level, pins closer than [_kClusterCell] px merge into
+/// one count bubble, so a zoomed-out city is a few markers, not a hundred
+/// overlapping ones.
+const int _kClusterUntilZoom = 16;
+const double _kClusterCell = 56;
+
+const double _kSelectedScale = 1.2;
 
 // Popup geometry. The popup is its own marker anchored to the same point
 // as the pin, sitting just above the pin's head, so it moves with the map
@@ -48,45 +130,146 @@ const double _kPopupGap = 6;
 double _popupMarkerHeight(double pinHeight) =>
     _kPopupCardHeight + _kPopupArrow + _kPopupGap + pinHeight;
 
-/// Map tiles in the palette people know from Google/Apple Maps (soft
-/// beige land, white roads, blue water, green parks: CARTO Voyager), and
-/// CARTO's matching dark style in dark mode, instead of OSM's default
-/// high-contrast look or an inverted copy of it.
-TileLayer appMapTileLayer(BuildContext context) {
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-  return TileLayer(
-    urlTemplate: isDark
-        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    subdomains: const ['a', 'b', 'c', 'd'],
-    retinaMode: RetinaMode.isHighDensity(context),
-    userAgentPackageName: 'com.booki.app',
+double _selectedPinHeight(int level) =>
+    pinHeightFor(pinHeadForZoom(level.toDouble()) * _kSelectedScale);
+
+// ---------------------------------------------------------------------
+// Pin artwork, drawn once and reused
+// ---------------------------------------------------------------------
+
+/// Every pin at a given size/color/glyph looks identical, so its artwork
+/// is painted once into a bitmap and every pin shows that bitmap. Painting
+/// a shadowed vector shape per pin per frame is what made the map stutter
+/// with ~100 venues on it.
+final Map<String, ui.Image> _pinArtCache = {};
+
+ui.Image _pinArt({
+  required double head,
+  required Color fill,
+  required IconData icon,
+  required double pixelRatio,
+}) {
+  final key =
+      '${head.toStringAsFixed(1)}|${fill.toARGB32()}|${icon.codePoint}|$pixelRatio';
+  final cached = _pinArtCache[key];
+  if (cached != null) return cached;
+
+  final width = head + 8;
+  final height = pinHeightFor(head);
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)..scale(pixelRatio);
+
+  final cx = width / 2;
+  final r = head / 2;
+  final stroke = math.max(2.0, head * 0.07);
+
+  // Soft contact shadow under the tip — baked in, so it costs nothing at
+  // draw time.
+  canvas.drawOval(
+    Rect.fromCenter(
+      center: Offset(cx, height - head * 0.06),
+      width: head * 0.5,
+      height: head * 0.12,
+    ),
+    Paint()
+      ..color = Colors.black.withValues(alpha: 0.22)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
   );
+
+  // A round head flowing into a point: two curves leave the head's lower
+  // sides and meet at the tip, so the outline is one continuous drop.
+  Path drop(double radius, double tipY, double dy) => Path()
+    ..addOval(Rect.fromCircle(center: Offset(cx, radius + dy), radius: radius))
+    ..moveTo(cx - radius * 0.72, radius * 1.7 + dy)
+    ..quadraticBezierTo(cx - radius * 0.18, tipY - radius * 0.3, cx, tipY)
+    ..quadraticBezierTo(
+      cx + radius * 0.18,
+      tipY - radius * 0.3,
+      cx + radius * 0.72,
+      radius * 1.7 + dy,
+    )
+    ..close();
+
+  canvas.drawPath(
+    drop(r, height, 0),
+    Paint()..color = Colors.black.withValues(alpha: 0.18),
+  );
+  canvas.drawPath(drop(r, height - 1, 0), Paint()..color = Colors.white);
+  canvas.drawPath(
+    drop(r - stroke, height - stroke * 1.6, stroke),
+    Paint()..color = fill,
+  );
+
+  final glyph = TextPainter(
+    text: TextSpan(
+      text: String.fromCharCode(icon.codePoint),
+      style: TextStyle(
+        fontFamily: icon.fontFamily,
+        package: icon.fontPackage,
+        fontSize: head * 0.46,
+        color: Colors.white,
+        height: 1,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  glyph.paint(canvas, Offset(cx - glyph.width / 2, r - glyph.height / 2));
+
+  final image = recorder.endRecording().toImageSync(
+    (width * pixelRatio).ceil(),
+    (height * pixelRatio).ceil(),
+  );
+  _pinArtCache[key] = image;
+  return image;
 }
 
-/// Tile credit the CARTO/OSM terms require, sized to stay out of the way.
-class MapAttribution extends StatelessWidget {
-  const MapAttribution({super.key});
+/// The pin artwork on its own (no gestures), shared with the venue page's
+/// location map so a venue's pin looks the same everywhere.
+class MapPinGraphic extends StatelessWidget {
+  final double head;
+  final IconData icon;
+  final bool emphasized;
+
+  const MapPinGraphic({
+    super.key,
+    required this.head,
+    this.icon = Icons.restaurant_rounded,
+    this.emphasized = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return IgnorePointer(
-      child: Text(
-        '© OpenStreetMap © CARTO',
-        style: TextStyle(
-          fontSize: 9,
-          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.5),
-        ),
+    final primary = Theme.of(context).colorScheme.primary;
+    final fill = emphasized
+        ? Color.lerp(primary, Colors.black, 0.12)!
+        : primary;
+    return RawImage(
+      image: _pinArt(
+        head: head,
+        fill: fill,
+        icon: icon,
+        pixelRatio: MediaQuery.devicePixelRatioOf(context),
       ),
+      width: head + 8,
+      height: pinHeightFor(head),
+      filterQuality: FilterQuality.medium,
     );
   }
 }
+
+IconData _iconFor(VenueMapPin pin) => pin.primaryCategory == 'cafe'
+    ? Icons.local_cafe_rounded
+    : Icons.restaurant_rounded;
+
+// ---------------------------------------------------------------------
+// The map
+// ---------------------------------------------------------------------
 
 /// Every venue on the app as a pin, centered on the diner. Tapping a pin
 /// opens a small card right above it — cover photo, name, rating, and
 /// "View details" — tied to the pin, so it pans and zooms with the map.
 /// Tapping empty map closes it; tapping another pin moves it there.
+/// Zoomed out, nearby pins merge into count bubbles; tapping one zooms in.
 ///
 /// [compact] is the home-screen widget: it doesn't pan or zoom by touch (so
 /// it never fights the page's own scroll), and a tap on empty map calls
@@ -120,25 +303,6 @@ class VenueMapState extends ConsumerState<VenueMap>
   bool _mapReady = false;
   bool _centeredOnUser = false;
   String? _selectedId;
-
-  /// The camera's zoom, rounded so pins only resize in small steps rather
-  /// than rebuilding on every sub-pixel of a pinch.
-  double _zoom = _kInitialZoom;
-
-  void _onCameraChanged(MapCamera camera, bool _) {
-    final zoom = (camera.zoom * 10).round() / 10;
-    if (zoom == _zoom) return;
-    // Camera events can fire mid-build (while the map lays out); resize
-    // on the next frame then instead of during this one.
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _zoom = zoom);
-      });
-    } else {
-      setState(() => _zoom = zoom);
-    }
-  }
 
   @override
   void dispose() {
@@ -202,13 +366,21 @@ class VenueMapState extends ConsumerState<VenueMap>
     // middle of whatever space is actually visible.
     final camera = _mapController.camera;
     final pinPx = camera.project(LatLng(pin.latitude, pin.longitude));
-    final visibleShift = widget.topInset / 2;
-    final pinHeight = pinHeightFor(pinHeadForZoom(camera.zoom));
+    final pinHeight = _selectedPinHeight(_zoomLevel(camera.zoom));
     final centerPx = math.Point<double>(
       pinPx.x,
-      pinPx.y - _popupMarkerHeight(pinHeight) / 2 - visibleShift,
+      pinPx.y - _popupMarkerHeight(pinHeight) / 2 - widget.topInset / 2,
     );
     _glideTo(camera.unproject(centerPx));
+  }
+
+  /// A count bubble opens up: zoom in two levels on its middle, which is
+  /// usually enough to split it into its pins.
+  void _expandCluster(LatLng center) {
+    HapticsService.tap();
+    if (!_mapReady) return;
+    final zoom = _mapController.camera.zoom;
+    _glideTo(center, zoom: math.min(zoom + 2, 18));
   }
 
   void _deselectOrExpand() {
@@ -240,10 +412,6 @@ class VenueMapState extends ConsumerState<VenueMap>
     }
 
     final pins = pinsAsync.valueOrNull ?? const <VenueMapPin>[];
-    VenueMapPin? selected;
-    for (final p in pins) {
-      if (p.id == _selectedId) selected = p;
-    }
 
     return Stack(
       fit: StackFit.expand,
@@ -254,7 +422,7 @@ class VenueMapState extends ConsumerState<VenueMap>
             initialCenter: userPoint ?? kMapFallbackCenter,
             initialZoom: _kInitialZoom,
             minZoom: 5,
-            maxZoom: 18,
+            maxZoom: 19,
             backgroundColor: theme.colorScheme.surfaceContainerHigh,
             interactionOptions: InteractionOptions(
               flags: widget.compact
@@ -266,10 +434,9 @@ class VenueMapState extends ConsumerState<VenueMap>
               if (userPoint != null) _centeredOnUser = true;
             },
             onTap: (_, _) => _deselectOrExpand(),
-            onPositionChanged: _onCameraChanged,
           ),
           children: [
-            appMapTileLayer(context),
+            const AppMapTiles(),
             if (userPoint != null)
               MarkerLayer(
                 markers: [
@@ -281,32 +448,16 @@ class VenueMapState extends ConsumerState<VenueMap>
                   ),
                 ],
               ),
-            MarkerLayer(
-              markers: [
-                for (final pin in pins)
-                  if (pin.id != _selectedId) _pinMarker(pin, selected: false),
-                // The selected pin is drawn last so it's never under a
-                // neighbour, and its card last of all.
-                if (selected != null) _pinMarker(selected, selected: true),
-                if (selected != null)
-                  Marker(
-                    key: ValueKey('popup-${selected.id}'),
-                    point: LatLng(selected.latitude, selected.longitude),
-                    width: _kPopupWidth,
-                    height: _popupMarkerHeight(_selectedPinHeight),
-                    alignment: Alignment.topCenter,
-                    child: _PinPopup(
-                      pin: selected,
-                      pinHeight: _selectedPinHeight,
-                      onViewDetails: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              VenueDetailScreen(venueId: selected!.id),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            _VenuePinsLayer(
+              pins: pins,
+              selectedId: _selectedId,
+              onSelect: _select,
+              onExpandCluster: _expandCluster,
+              onViewDetails: (pin) => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => VenueDetailScreen(venueId: pin.id),
+                ),
+              ),
             ),
           ],
         ),
@@ -321,16 +472,121 @@ class VenueMapState extends ConsumerState<VenueMap>
       ],
     );
   }
+}
 
-  static const double _selectedScale = 1.2;
+/// The venue pins, clusters and selected-pin card, as one map layer.
+///
+/// A map layer rebuilds on every camera frame while panning. This one
+/// keeps its marker list (and so every pin widget in it) cached, and only
+/// rebuilds it when something that changes what's drawn changes: the
+/// whole-number zoom level (pin size, clustering, labels), the selection,
+/// or the venue list. In between, panning just moves the same cached pins.
+class _VenuePinsLayer extends StatefulWidget {
+  final List<VenueMapPin> pins;
+  final String? selectedId;
+  final ValueChanged<VenueMapPin> onSelect;
+  final ValueChanged<LatLng> onExpandCluster;
+  final ValueChanged<VenueMapPin> onViewDetails;
 
-  double get _selectedPinHeight =>
-      pinHeightFor(pinHeadForZoom(_zoom) * _selectedScale);
+  const _VenuePinsLayer({
+    required this.pins,
+    required this.selectedId,
+    required this.onSelect,
+    required this.onExpandCluster,
+    required this.onViewDetails,
+  });
 
-  Marker _pinMarker(VenueMapPin pin, {required bool selected}) {
-    final head = pinHeadForZoom(_zoom) * (selected ? _selectedScale : 1);
+  @override
+  State<_VenuePinsLayer> createState() => _VenuePinsLayerState();
+}
+
+class _VenuePinsLayerState extends State<_VenuePinsLayer> {
+  List<Marker> _markers = const [];
+  Object? _builtFor;
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = MapCamera.of(context);
+    final level = _zoomLevel(camera.zoom);
+    final primary = Theme.of(context).colorScheme.primary;
+    final key = (level, widget.selectedId, widget.pins, primary);
+    if (key != _builtFor) {
+      _builtFor = key;
+      _markers = _buildMarkers(camera, level);
+    }
+    return MarkerLayer(markers: _markers);
+  }
+
+  List<Marker> _buildMarkers(MapCamera camera, int level) {
+    VenueMapPin? selected;
+    final others = <VenueMapPin>[];
+    for (final pin in widget.pins) {
+      if (pin.id == widget.selectedId) {
+        selected = pin;
+      } else {
+        others.add(pin);
+      }
+    }
+
+    final markers = <Marker>[];
+    if (level >= _kClusterUntilZoom) {
+      for (final pin in others) {
+        markers.add(_pinMarker(pin, level, selected: false));
+      }
+    } else {
+      // Grid clustering in screen pixels at this zoom level: pins that
+      // land in the same cell merge. Cheap enough to redo per level.
+      final cells = <(int, int), List<VenueMapPin>>{};
+      for (final pin in others) {
+        final p = camera.project(
+          LatLng(pin.latitude, pin.longitude),
+          level.toDouble(),
+        );
+        final cell = (
+          (p.x / _kClusterCell).floor(),
+          (p.y / _kClusterCell).floor(),
+        );
+        (cells[cell] ??= []).add(pin);
+      }
+      for (final group in cells.values) {
+        if (group.length == 1) {
+          markers.add(_pinMarker(group.single, level, selected: false));
+        } else {
+          markers.add(_clusterMarker(group));
+        }
+      }
+    }
+
+    // The selected pin is drawn last so it's never under a neighbour or a
+    // bubble, and its card last of all. It's never folded into a cluster.
+    if (selected != null) {
+      final pin = selected;
+      final pinHeight = _selectedPinHeight(level);
+      markers
+        ..add(_pinMarker(pin, level, selected: true))
+        ..add(
+          Marker(
+            key: ValueKey('popup-${pin.id}'),
+            point: LatLng(pin.latitude, pin.longitude),
+            width: _kPopupWidth,
+            height: _popupMarkerHeight(pinHeight),
+            alignment: Alignment.topCenter,
+            child: _PinPopup(
+              pin: pin,
+              pinHeight: pinHeight,
+              onViewDetails: () => widget.onViewDetails(pin),
+            ),
+          ),
+        );
+    }
+    return markers;
+  }
+
+  Marker _pinMarker(VenueMapPin pin, int level, {required bool selected}) {
+    final head =
+        pinHeadForZoom(level.toDouble()) * (selected ? _kSelectedScale : 1);
     final pinHeight = pinHeightFor(head);
-    final showLabel = _zoom >= _kLabelZoom && !selected;
+    final showLabel = level >= _kLabelZoom && !selected;
     final width = showLabel ? math.max(head + 8, _kLabelWidth) : head + 8;
     final height = pinHeight + (showLabel ? _kLabelHeight : 0);
 
@@ -346,14 +602,35 @@ class VenueMapState extends ConsumerState<VenueMap>
         head: head,
         showLabel: showLabel,
         selected: selected,
-        onTap: () => _select(pin),
+        onTap: () => widget.onSelect(pin),
+      ),
+    );
+  }
+
+  Marker _clusterMarker(List<VenueMapPin> group) {
+    var lat = 0.0;
+    var lng = 0.0;
+    for (final pin in group) {
+      lat += pin.latitude;
+      lng += pin.longitude;
+    }
+    final center = LatLng(lat / group.length, lng / group.length);
+    final size = 38 + math.min(group.length, 40) / 40 * 14;
+    return Marker(
+      key: ValueKey('cluster-${group.first.id}-${group.length}'),
+      point: center,
+      width: size,
+      height: size,
+      child: _ClusterBubble(
+        count: group.length,
+        size: size,
+        onTap: () => widget.onExpandCluster(center),
       ),
     );
   }
 }
 
-/// A classic map pin (a round head narrowing to a point whose tip marks
-/// the exact spot) in the app's own color, with a glyph for what kind of
+/// A classic map pin in the app's own color, with a glyph for what kind of
 /// place it is. Dips on touch-down (apple-design §1); up close, the
 /// venue's name sits under it with a halo so it reads over any street.
 class _VenuePin extends StatefulWidget {
@@ -396,9 +673,7 @@ class _VenuePinState extends State<_VenuePin> {
             curve: const Cubic(0.23, 1, 0.32, 1),
             child: MapPinGraphic(
               head: widget.head,
-              icon: widget.pin.primaryCategory == 'cafe'
-                  ? Icons.local_cafe_rounded
-                  : Icons.restaurant_rounded,
+              icon: _iconFor(widget.pin),
               emphasized: widget.selected,
             ),
           ),
@@ -417,83 +692,57 @@ class _VenuePinState extends State<_VenuePin> {
   }
 }
 
-/// The pin artwork on its own (no gestures), shared with the venue page's
-/// location map so a venue's pin looks the same everywhere.
-class MapPinGraphic extends StatelessWidget {
-  final double head;
-  final IconData icon;
-  final bool emphasized;
+/// Several venues too close to tell apart at this zoom, as one bubble with
+/// how many there are — the app's color, a white ring so it separates from
+/// the map, and a soft halo instead of a (costly) blurred shadow.
+class _ClusterBubble extends StatelessWidget {
+  final int count;
+  final double size;
+  final VoidCallback onTap;
 
-  const MapPinGraphic({
-    super.key,
-    required this.head,
-    this.icon = Icons.restaurant_rounded,
-    this.emphasized = false,
+  const _ClusterBubble({
+    required this.count,
+    required this.size,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    final fill = emphasized
-        ? Color.lerp(primary, Colors.black, 0.12)!
-        : primary;
-    return SizedBox(
-      width: head + 8,
-      height: pinHeightFor(head),
-      child: CustomPaint(
-        painter: _PinPainter(head: head, fill: fill),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: SizedBox(
-            width: head,
-            height: head,
-            child: Icon(icon, size: head * 0.46, color: Colors.white),
+    return PressFeedback(
+      scale: 0.9,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          width: size,
+          height: size,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: primary.withValues(alpha: 0.25),
+          ),
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: primary,
+              border: Border.all(color: Colors.white, width: 2.5),
+            ),
+            child: Text(
+              '$count',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: size * 0.34,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
         ),
       ),
     );
   }
-}
-
-class _PinPainter extends CustomPainter {
-  final double head;
-  final Color fill;
-
-  const _PinPainter({required this.head, required this.fill});
-
-  /// A round head flowing into a point: two curves leave the head's lower
-  /// sides and meet at the tip, so the outline is one continuous drop.
-  Path _drop(double cx, double r, double tipY) {
-    return Path()
-      ..addOval(Rect.fromCircle(center: Offset(cx, r), radius: r))
-      ..moveTo(cx - r * 0.72, r * 1.7)
-      ..quadraticBezierTo(cx - r * 0.18, tipY - r * 0.3, cx, tipY)
-      ..quadraticBezierTo(cx + r * 0.18, tipY - r * 0.3, cx + r * 0.72, r * 1.7)
-      ..close();
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final r = head / 2;
-    final stroke = math.max(2.0, head * 0.07);
-
-    final outer = _drop(cx, r, size.height);
-    canvas.drawShadow(outer, Colors.black, 3, false);
-    canvas.drawPath(outer, Paint()..color = Colors.white);
-    // Same shape inset by the border width, so the white reads as a crisp
-    // outline all the way round, point included.
-    canvas.save();
-    canvas.translate(0, stroke);
-    canvas.drawPath(
-      _drop(cx, r - stroke, size.height - stroke * 2.6),
-      Paint()..color = fill,
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_PinPainter old) => old.head != head || old.fill != fill;
 }
 
 /// A place name drawn the way map apps label places: the text sits on a

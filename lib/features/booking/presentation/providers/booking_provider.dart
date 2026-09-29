@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/booking_item_model.dart';
 import '../../data/booking_model.dart';
 import '../../data/booking_repository.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/cart_item.dart';
 import '../../data/seat_model.dart';
 
@@ -47,6 +48,8 @@ final seatBookingWindowsProvider = StreamProvider.family
 
 final myBookingsProvider = StreamProvider.autoDispose<List<BookingWithDetails>>(
   (ref) {
+    // Resubscribes for whoever is signed in now (empty for a guest).
+    ref.watch(currentUserIdProvider);
     final repo = ref.watch(bookingRepositoryProvider);
     return repo.watchMyBookings();
   },

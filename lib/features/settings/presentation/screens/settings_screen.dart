@@ -11,6 +11,7 @@ import '../../../../core/widgets/filter_chips.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../auth/presentation/widgets/auth_prompt.dart';
 import '../../../onboarding/presentation/screens/cuisine_interest_screen.dart';
 import '../../../onboarding/presentation/screens/onboarding_screen.dart';
 import '../providers/profile_provider.dart';
@@ -30,6 +31,7 @@ class SettingsScreen extends ConsumerWidget {
     final locale =
         ref.watch(localeControllerProvider) ?? Localizations.localeOf(context);
     final profileAsync = ref.watch(userProfileProvider);
+    final signedIn = ref.watch(isSignedInProvider);
     final hapticsEnabled = ref.watch(hapticsControllerProvider);
 
     final themeIndex = _themeModes.indexOf(themeMode);
@@ -54,94 +56,103 @@ class SettingsScreen extends ConsumerWidget {
           // (apple-design §16 — build on what people already know).
           _SettingsSection(
             title: 'Account',
-            child: profileAsync.when(
-              data: (profile) => _SettingsRows([
-                _AccountHeader(profile: profile),
-                EditableTextTile(
-                  label: 'First name',
-                  value: profile.firstName,
-                  placeholder: 'Add your first name',
-                  maxLength: 50,
-                  onSave: (newValue) => ref
-                      .read(profileUpdateProvider.notifier)
-                      .updateFirstName(newValue),
-                ),
-                EditableTextTile(
-                  label: 'Last name',
-                  value: profile.lastName,
-                  placeholder: 'Add your last name',
-                  maxLength: 50,
-                  onSave: (newValue) => ref
-                      .read(profileUpdateProvider.notifier)
-                      .updateLastName(newValue),
-                ),
-                EditableTextTile(
-                  label: 'Username',
-                  value: profile.username,
-                  placeholder: 'Choose a username',
-                  prefixText: '@',
-                  maxLength: 32,
-                  validator: (value) =>
-                      value.isEmpty || usernamePattern.hasMatch(value)
-                      ? null
-                      : 'Use 3–32 letters, numbers or _',
-                  failureMessage: () =>
-                      ref.read(profileUpdateProvider.notifier).lastErrorMessage,
-                  onSave: (newValue) => ref
-                      .read(profileUpdateProvider.notifier)
-                      .updateUsername(newValue),
-                ),
-                // Shown to venue staff alongside a booking request so they
-                // can actually reach the diner, same as they already can
-                // for a manual walk-in booking.
-                EditableTextTile(
-                  label: 'Phone number',
-                  value: profile.phone,
-                  placeholder: 'Add your phone number',
-                  keyboardType: TextInputType.phone,
-                  maxLength: 30,
-                  failureMessage: () =>
-                      ref.read(profileUpdateProvider.notifier).lastErrorMessage,
-                  onSave: (newValue) => ref
-                      .read(profileUpdateProvider.notifier)
-                      .updatePhone(newValue),
-                ),
-                _NameDisplayPicker(profile: profile),
-                PressFeedback(
-                  child: ListTile(
-                    leading: const Icon(Icons.restaurant_menu),
-                    title: Text(l10n.changeInterests),
-                    subtitle: profile.cuisineInterests.isNotEmpty
-                        ? Text(
-                            l10n.interestsSelectedCount(
-                              profile.cuisineInterests.length,
-                            ),
-                          )
-                        : null,
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      HapticsService.tap();
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => CuisineInterestScreen(
-                            isOnboarding: false,
-                            initialSelection: profile.cuisineInterests,
-                          ),
+            // A guest has no account details to show — the same spot
+            // offers to create one or log in instead.
+            child: !signedIn
+                ? const GuestAuthPrompt(
+                    reason: AuthPromptReason.account,
+                    compact: true,
+                  )
+                : profileAsync.when(
+                    data: (profile) => _SettingsRows([
+                      _AccountHeader(profile: profile),
+                      EditableTextTile(
+                        label: 'First name',
+                        value: profile.firstName,
+                        placeholder: 'Add your first name',
+                        maxLength: 50,
+                        onSave: (newValue) => ref
+                            .read(profileUpdateProvider.notifier)
+                            .updateFirstName(newValue),
+                      ),
+                      EditableTextTile(
+                        label: 'Last name',
+                        value: profile.lastName,
+                        placeholder: 'Add your last name',
+                        maxLength: 50,
+                        onSave: (newValue) => ref
+                            .read(profileUpdateProvider.notifier)
+                            .updateLastName(newValue),
+                      ),
+                      EditableTextTile(
+                        label: 'Username',
+                        value: profile.username,
+                        placeholder: 'Choose a username',
+                        prefixText: '@',
+                        maxLength: 32,
+                        validator: (value) =>
+                            value.isEmpty || usernamePattern.hasMatch(value)
+                            ? null
+                            : 'Use 3–32 letters, numbers or _',
+                        failureMessage: () => ref
+                            .read(profileUpdateProvider.notifier)
+                            .lastErrorMessage,
+                        onSave: (newValue) => ref
+                            .read(profileUpdateProvider.notifier)
+                            .updateUsername(newValue),
+                      ),
+                      // Shown to venue staff alongside a booking request so they
+                      // can actually reach the diner, same as they already can
+                      // for a manual walk-in booking.
+                      EditableTextTile(
+                        label: 'Phone number',
+                        value: profile.phone,
+                        placeholder: 'Add your phone number',
+                        keyboardType: TextInputType.phone,
+                        maxLength: 30,
+                        failureMessage: () => ref
+                            .read(profileUpdateProvider.notifier)
+                            .lastErrorMessage,
+                        onSave: (newValue) => ref
+                            .read(profileUpdateProvider.notifier)
+                            .updatePhone(newValue),
+                      ),
+                      _NameDisplayPicker(profile: profile),
+                      PressFeedback(
+                        child: ListTile(
+                          leading: const Icon(Icons.restaurant_menu),
+                          title: Text(l10n.changeInterests),
+                          subtitle: profile.cuisineInterests.isNotEmpty
+                              ? Text(
+                                  l10n.interestsSelectedCount(
+                                    profile.cuisineInterests.length,
+                                  ),
+                                )
+                              : null,
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () {
+                            HapticsService.tap();
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => CuisineInterestScreen(
+                                  isOnboarding: false,
+                                  initialSelection: profile.cuisineInterests,
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
+                      ),
+                    ]),
+                    loading: () => const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                    error: (err, _) => Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text('Failed to load profile: $err'),
+                    ),
                   ),
-                ),
-              ]),
-              loading: () => const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-              error: (err, _) => Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text('Failed to load profile: $err'),
-              ),
-            ),
           ),
 
           // Theme and language each collapse from three/two stacked list
@@ -219,8 +230,7 @@ class SettingsScreen extends ConsumerWidget {
                           // screen this flow doesn't lead to from here —
                           // every exit (Skip, Get started, or the log-in
                           // link) just closes the replay and returns here.
-                          onFinished: ({required bool startInSignUp}) =>
-                              Navigator.of(context).pop(),
+                          onFinished: (_) => Navigator.of(context).pop(),
                         ),
                       ),
                     );
@@ -233,47 +243,51 @@ class SettingsScreen extends ConsumerWidget {
           // No header on the destructive group — its red tint already
           // says everything a label would (apple-design §16: if a control
           // still needs a label to explain it, the mapping is weak).
-          _SettingsSection(
-            child: _SettingsRows([
-              PressFeedback(
-                child: ListTile(
-                  leading: Icon(
-                    Icons.logout,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                  title: Text(
-                    l10n.logOut,
-                    style: TextStyle(
+          if (signedIn)
+            _SettingsSection(
+              child: _SettingsRows([
+                PressFeedback(
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.logout,
                       color: Theme.of(context).colorScheme.error,
                     ),
+                    title: Text(
+                      l10n.logOut,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    onTap: () async {
+                      HapticsService.tap();
+                      await ref.read(authRepositoryProvider).signOut();
+                      if (context.mounted) {
+                        Navigator.of(
+                          context,
+                          rootNavigator: true,
+                        ).popUntil((route) => route.isFirst);
+                      }
+                    },
                   ),
-                  onTap: () async {
-                    HapticsService.tap();
-                    await ref.read(authRepositoryProvider).signOut();
-                    if (context.mounted) {
-                      Navigator.of(
-                        context,
-                        rootNavigator: true,
-                      ).popUntil((route) => route.isFirst);
-                    }
-                  },
                 ),
-              ),
-              PressFeedback(
-                child: ListTile(
-                  leading: const Icon(Icons.delete_outline, color: Colors.red),
-                  title: const Text(
-                    'Delete Account',
-                    style: TextStyle(color: Colors.red),
+                PressFeedback(
+                  child: ListTile(
+                    leading: const Icon(
+                      Icons.delete_outline,
+                      color: Colors.red,
+                    ),
+                    title: const Text(
+                      'Delete Account',
+                      style: TextStyle(color: Colors.red),
+                    ),
+                    onTap: () {
+                      HapticsService.tap();
+                      showDeleteAccountDialog(context, ref);
+                    },
                   ),
-                  onTap: () {
-                    HapticsService.tap();
-                    showDeleteAccountDialog(context, ref);
-                  },
                 ),
-              ),
-            ]),
-          ),
+              ]),
+            ),
         ],
       ),
     );

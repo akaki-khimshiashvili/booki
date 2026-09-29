@@ -10,7 +10,7 @@ import 'core/providers/locale_provider.dart';
 import 'core/providers/onboarding_provider.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
-import 'features/auth/presentation/screens/login_screen.dart';
+import 'features/auth/presentation/widgets/auth_prompt.dart';
 import 'core/widgets/language_switcher.dart';
 import 'features/venues/presentation/providers/venue_provider.dart';
 import 'features/venues/presentation/widgets/venue_card.dart';
@@ -72,12 +72,15 @@ class BookiApp extends ConsumerWidget {
   }
 }
 
-/// Sits in front of [AuthGate]: shows the first-run welcome flow when
-/// there's no session yet and it hasn't been seen on this device, then
-/// hands off to the normal login/app gating either way. A session found on
-/// launch (already logged in, e.g. app relaunch) skips straight past
-/// onboarding regardless of the stored flag — onboarding is a pre-login
-/// intro, not something a signed-in user should ever see.
+/// The app's root. Booki can be browsed without an account, so there's no
+/// login wall: the first launch shows the welcome flow once, and then —
+/// signed in or not — the app itself. Anything that needs an account asks
+/// for one at the moment it's tapped (see requireSignIn).
+///
+/// Guests and signed-in diners get the very same [AppShell] in the same
+/// spot, so logging in from inside the app keeps the tab, scroll position
+/// and whatever was open instead of rebuilding everything. The only
+/// detour is a brand-new account's one-time cuisine-interest picker.
 class OnboardingGate extends ConsumerStatefulWidget {
   const OnboardingGate({super.key});
 
@@ -86,61 +89,43 @@ class OnboardingGate extends ConsumerStatefulWidget {
 }
 
 class _OnboardingGateState extends ConsumerState<OnboardingGate> {
-  // Only "Get started" (not Skip, not the "log in instead" link) should
-  // land the following LoginScreen in sign-up mode — captured here so it
-  // can be threaded through once onboarding flips to seen and this widget
-  // rebuilds into the login branch below.
-  bool _startInSignUp = false;
+  void _finishOnboarding(OnboardingExit exit) {
+    ref.read(onboardingSeenProvider.notifier).markSeen();
+    if (exit == OnboardingExit.skip) return;
+    // "Get started" / "Log in" on the last page: open that right away, on
+    // top of the app they'll land in once it closes.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      openAuthScreen(context, signUp: exit == OnboardingExit.signUp);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authStateProvider);
     final onboardingSeen = ref.watch(onboardingSeenProvider);
+    final signedIn = ref.watch(isSignedInProvider);
 
-    return authState.when(
-      data: (state) {
-        if (state.session != null) return const AuthGate();
-        if (onboardingSeen == null) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-        if (!onboardingSeen) {
-          return OnboardingScreen(
-            onFinished: ({required bool startInSignUp}) {
-              setState(() => _startInSignUp = startInSignUp);
-              ref.read(onboardingSeenProvider.notifier).markSeen();
-            },
-          );
-        }
-        return LoginScreen(initialSignUp: _startInSignUp);
-      },
-      loading: () =>
-          const Scaffold(body: Center(child: CircularProgressIndicator())),
-      error: (_, _) => const _SessionExpiredScreen(),
-    );
-  }
-}
+    if (authState.hasError) return const _SessionExpiredScreen();
 
-class AuthGate extends ConsumerWidget {
-  const AuthGate({super.key});
+    if (!signedIn) {
+      if (onboardingSeen == null) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      if (!onboardingSeen) {
+        return OnboardingScreen(onFinished: _finishOnboarding);
+      }
+      return const AppShell();
+    }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final authState = ref.watch(authStateProvider);
-
-    return authState.when(
-      data: (state) {
-        final session = state.session;
-        if (session != null) {
-          return const _PostLoginGate();
-        }
-        return const LoginScreen();
-      },
-      loading: () =>
-          const Scaffold(body: Center(child: CircularProgressIndicator())),
-      error: (_, _) => const _SessionExpiredScreen(),
-    );
+    // Signed in: a new account picks cuisine interests once. While the
+    // profile loads (or if it fails), stay on the app rather than flashing
+    // a spinner over it.
+    final profile = ref.watch(userProfileProvider).valueOrNull;
+    if (profile != null && !profile.interestsOnboarded) {
+      return const CuisineInterestScreen(isOnboarding: true);
+    }
+    return const AppShell();
   }
 }
 
@@ -180,29 +165,6 @@ class _SessionExpiredScreen extends ConsumerWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Once there's a session, decide between the first-login cuisine-interest
-/// picker and the normal app shell based on the profile's
-/// `interests_onboarded` flag. A profile-fetch error falls through to
-/// AppShell rather than blocking the whole app on a transient hiccup —
-/// worst case the onboarding screen just doesn't show that one time.
-class _PostLoginGate extends ConsumerWidget {
-  const _PostLoginGate();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final profileAsync = ref.watch(userProfileProvider);
-
-    return profileAsync.when(
-      data: (profile) => profile.interestsOnboarded
-          ? const AppShell()
-          : const CuisineInterestScreen(isOnboarding: true),
-      loading: () =>
-          const Scaffold(body: Center(child: CircularProgressIndicator())),
-      error: (_, _) => const AppShell(),
     );
   }
 }

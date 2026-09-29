@@ -163,6 +163,75 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneInvalid => 'Enter a valid mobile number';
 
   @override
+  String get authPromptCreateAccount => 'Create account';
+
+  @override
+  String get authPromptNotNow => 'Not now';
+
+  @override
+  String get authPromptBookTitle => 'Sign in to book a table';
+
+  @override
+  String get authPromptBookBody =>
+      'Create a free account to reserve tables, pre-order food and get a reminder before you go.';
+
+  @override
+  String get authPromptAiTitle => 'Sign in to chat with Booki AI';
+
+  @override
+  String get authPromptAiBody =>
+      'Booki AI remembers your conversations and can book the table it finds for you.';
+
+  @override
+  String get authPromptFavoriteTitle => 'Save places you love';
+
+  @override
+  String get authPromptFavoriteBody =>
+      'Create an account to keep your favorite restaurants in one place, on any device.';
+
+  @override
+  String get authPromptReviewTitle => 'Sign in to write a review';
+
+  @override
+  String get authPromptReviewBody =>
+      'Share your experience so other diners know what to expect.';
+
+  @override
+  String get authPromptInterestsTitle => 'Personalize your picks';
+
+  @override
+  String get authPromptInterestsBody =>
+      'Tell us what you like to eat and we\'ll show those places first.';
+
+  @override
+  String get authPromptBookingsTitle => 'Your bookings live here';
+
+  @override
+  String get authPromptBookingsBody =>
+      'Sign in to see upcoming reservations, get reminders and manage changes.';
+
+  @override
+  String get authPromptFavoritesTabTitle => 'Your favorites live here';
+
+  @override
+  String get authPromptFavoritesTabBody =>
+      'Sign in to save restaurants and find them again in one tap.';
+
+  @override
+  String get authPromptAccountTitle => 'Your Booki account';
+
+  @override
+  String get authPromptAccountBody =>
+      'Sign in to manage your profile, name and phone number.';
+
+  @override
+  String get homeGuestTitle => 'Welcome to Booki';
+
+  @override
+  String get homeGuestBody =>
+      'Sign in to book tables, save favorites and chat with Booki AI.';
+
+  @override
   String get passwordRequired => 'Password is required';
 
   @override

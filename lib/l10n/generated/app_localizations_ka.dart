@@ -162,6 +162,76 @@ class AppLocalizationsKa extends AppLocalizations {
   String get phoneInvalid => 'შეიყვანე სწორი მობილურის ნომერი';
 
   @override
+  String get authPromptCreateAccount => 'ანგარიშის შექმნა';
+
+  @override
+  String get authPromptNotNow => 'ახლა არა';
+
+  @override
+  String get authPromptBookTitle => 'შედი მაგიდის დასაჯავშნად';
+
+  @override
+  String get authPromptBookBody =>
+      'შექმენი უფასო ანგარიში, რომ დაჯავშნო მაგიდები, წინასწარ შეუკვეთო კერძები და მიიღო შეხსენება წასვლამდე.';
+
+  @override
+  String get authPromptAiTitle => 'შედი Booki AI-სთან სასაუბროდ';
+
+  @override
+  String get authPromptAiBody =>
+      'Booki AI იმახსოვრებს შენს საუბრებს და შეუძლია შენთვის ნაპოვნი მაგიდის დაჯავშნა.';
+
+  @override
+  String get authPromptFavoriteTitle => 'შეინახე საყვარელი ადგილები';
+
+  @override
+  String get authPromptFavoriteBody =>
+      'შექმენი ანგარიში, რომ რჩეული რესტორნები ერთ ადგილას გქონდეს, ნებისმიერ მოწყობილობაზე.';
+
+  @override
+  String get authPromptReviewTitle => 'შედი შეფასების დასაწერად';
+
+  @override
+  String get authPromptReviewBody =>
+      'გაუზიარე შენი გამოცდილება, რომ სხვა სტუმრებმა იცოდნენ, რას უნდა ელოდონ.';
+
+  @override
+  String get authPromptInterestsTitle =>
+      'მოარგე რეკომენდაციები შენს გემოვნებას';
+
+  @override
+  String get authPromptInterestsBody =>
+      'გვითხარი, რა გიყვარს, და ასეთ ადგილებს პირველ რიგში გაჩვენებთ.';
+
+  @override
+  String get authPromptBookingsTitle => 'შენი ჯავშნები აქ იქნება';
+
+  @override
+  String get authPromptBookingsBody =>
+      'შედი, რომ ნახო მომავალი ჯავშნები, მიიღო შეხსენებები და მართო ცვლილებები.';
+
+  @override
+  String get authPromptFavoritesTabTitle => 'შენი რჩეულები აქ იქნება';
+
+  @override
+  String get authPromptFavoritesTabBody =>
+      'შედი, რომ შეინახო რესტორნები და ერთი შეხებით იპოვო ისინი.';
+
+  @override
+  String get authPromptAccountTitle => 'შენი Booki ანგარიში';
+
+  @override
+  String get authPromptAccountBody =>
+      'შედი, რომ მართო პროფილი, სახელი და ტელეფონის ნომერი.';
+
+  @override
+  String get homeGuestTitle => 'მოგესალმებით Booki-ში';
+
+  @override
+  String get homeGuestBody =>
+      'შედი, რომ დაჯავშნო მაგიდები, შეინახო რჩეულები და ესაუბრო Booki AI-ს.';
+
+  @override
   String get passwordRequired => 'პაროლი სავალდებულოა';
 
   @override

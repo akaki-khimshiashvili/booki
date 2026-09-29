@@ -11,6 +11,23 @@ final authStateProvider = StreamProvider((ref) {
   return ref.watch(authRepositoryProvider).authStateChanges;
 });
 
+/// The signed-in user's id, or null for a guest. The app can be browsed
+/// without an account, so anything loaded per user (favorites, bookings,
+/// profile, chats, "my review") watches this: it reloads the moment
+/// someone logs in or out, instead of keeping the last user's data — or a
+/// guest's empty state — around. Token refreshes don't change the id, so
+/// they don't cause reloads.
+final currentUserIdProvider = Provider<String?>((ref) {
+  final fromStream = ref.watch(authStateProvider).valueOrNull;
+  if (fromStream != null) return fromStream.session?.user.id;
+  return ref.watch(authRepositoryProvider).currentUser?.id;
+});
+
+/// Whether someone is signed in (vs. browsing as a guest).
+final isSignedInProvider = Provider<bool>(
+  (ref) => ref.watch(currentUserIdProvider) != null,
+);
+
 /// Tracks the state of an in-flight sign-in / sign-up request
 final authControllerProvider =
     StateNotifierProvider<AuthController, AsyncValue<void>>((ref) {

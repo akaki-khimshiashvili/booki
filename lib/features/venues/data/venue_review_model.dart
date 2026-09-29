@@ -1,6 +1,11 @@
 // lib/features/venues/data/venue_review_model.dart
 class VenueReview {
   final String id;
+
+  /// The reviewer's account id — but only on the signed-in diner's own
+  /// review. Everyone else's reviews carry the nil UUID (see
+  /// get_venue_reviews), so reviewers stay private, anonymous ones
+  /// included. Only ever compared against the current user's id.
   final String userId;
   final int rating;
   final String? comment;

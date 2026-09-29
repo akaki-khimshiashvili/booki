@@ -1,6 +1,7 @@
 // lib/features/favorites/presentation/providers/favorites_provider.dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/favorite_repository.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 
 final favoriteRepositoryProvider = Provider<FavoriteRepository>((ref) {
   return FavoriteRepository();
@@ -14,15 +15,18 @@ final favoriteIdsProvider =
     StateNotifierProvider<FavoriteIdsController, AsyncValue<Set<String>>>((
       ref,
     ) {
+      // Rebuilt (and so reloaded) whenever the signed-in user changes.
+      ref.watch(currentUserIdProvider);
       return FavoriteIdsController(ref.watch(favoriteRepositoryProvider));
     });
 
 class FavoriteIdsController extends StateNotifier<AsyncValue<Set<String>>> {
   FavoriteIdsController(this._repository) : super(const AsyncLoading()) {
-    _load();
+    _loading = _load();
   }
 
   final FavoriteRepository _repository;
+  late Future<void> _loading;
 
   Future<void> _load() async {
     try {
@@ -33,7 +37,7 @@ class FavoriteIdsController extends StateNotifier<AsyncValue<Set<String>>> {
     }
   }
 
-  Future<void> refresh() => _load();
+  Future<void> refresh() => _loading = _load();
 
   bool isFavorite(String venueId) =>
       state.valueOrNull?.contains(venueId) ?? false;
@@ -42,6 +46,10 @@ class FavoriteIdsController extends StateNotifier<AsyncValue<Set<String>>> {
   /// reverts the local flip if the write fails so the UI never lies about
   /// what's actually saved.
   Future<void> toggle(String venueId) async {
+    // Right after signing in (a guest tapped the heart), this user's
+    // favorites are still loading — flip against the real list, not an
+    // empty placeholder that the load would then overwrite.
+    if (state.isLoading) await _loading;
     final current = state.valueOrNull ?? <String>{};
     final wasFavorite = current.contains(venueId);
     final optimistic = Set<String>.of(current);

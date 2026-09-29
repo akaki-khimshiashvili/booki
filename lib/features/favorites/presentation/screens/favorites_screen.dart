@@ -7,6 +7,8 @@ import '../../../venues/data/venue_model.dart';
 import '../../../venues/presentation/providers/venue_provider.dart';
 import '../../../venues/presentation/screens/venue_detail_screen.dart';
 import '../providers/favorites_provider.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../auth/presentation/widgets/auth_prompt.dart';
 import '../widgets/favorite_venue_card.dart';
 
 /// Saved venues — each shown as a [FavoriteVenueCard]: a themed cover photo
@@ -19,6 +21,21 @@ class FavoritesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+
+    // Favorites belong to an account: a guest sees what this tab is for
+    // and how to get it, instead of an empty list with no way forward.
+    if (!ref.watch(isSignedInProvider)) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.favoritesTitle)),
+        body: Padding(
+          padding: EdgeInsets.only(
+            bottom: AppBottomNav.reservedHeight(context),
+          ),
+          child: const GuestAuthPrompt(reason: AuthPromptReason.favoritesTab),
+        ),
+      );
+    }
+
     final venuesAsync = ref.watch(venuesProvider);
     final favoriteIdsAsync = ref.watch(favoriteIdsProvider);
 

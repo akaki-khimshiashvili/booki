@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../auth/presentation/widgets/auth_prompt.dart';
 import '../../booking/presentation/screens/booking_screen.dart';
 import 'providers/chat_provider.dart';
 import 'screens/ai_chat_screen.dart';
@@ -13,11 +14,18 @@ import 'widgets/chat_booking_form_sheet.dart';
 /// and finds a matching free table. The form's "see live seats" link still
 /// goes straight to the venue's seat map for diners who'd rather pick
 /// themselves.
+///
+/// Booking needs an account: a guest is asked to sign in first, and goes
+/// straight on to the form once they have.
 Future<void> bookTableWithAi(
   BuildContext context, {
   required String venueId,
   required String venueTitle,
 }) async {
+  if (!await requireSignIn(context, reason: AuthPromptReason.book) ||
+      !context.mounted) {
+    return;
+  }
   final repo = ProviderScope.containerOf(
     context,
     listen: false,
