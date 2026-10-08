@@ -167,6 +167,7 @@ class ChatRepository {
       List<RecommendedVenue> venues,
       SuggestedSeatInfo? suggestedSeat,
       SeatMapLink? seatMap,
+      ChatBookingDraft? bookingDraft,
     })
   >
   sendMessage({
@@ -203,6 +204,7 @@ class ChatRepository {
       final venuesJson = data['recommendedVenues'] as List<dynamic>? ?? [];
       final suggestedSeatJson = data['suggestedSeat'] as Map<String, dynamic>?;
       final seatMapJson = data['seatMap'] as Map<String, dynamic>?;
+      final bookingDraftJson = data['bookingDraft'] as Map<String, dynamic>?;
 
       return (
         conversationId: data['conversationId'] as String,
@@ -214,6 +216,9 @@ class ChatRepository {
             ? SuggestedSeatInfo.fromJson(suggestedSeatJson)
             : null,
         seatMap: seatMapJson != null ? SeatMapLink.fromJson(seatMapJson) : null,
+        bookingDraft: bookingDraftJson != null
+            ? ChatBookingDraft.fromJson(bookingDraftJson)
+            : null,
       );
     } catch (e) {
       throw AppFailure('Failed to reach Booki AI. Please try again.');

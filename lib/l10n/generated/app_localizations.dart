@@ -2455,6 +2455,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tell Booki AI how many of you are coming and when — it will find the right table. You can view the live seats from there too.'**
   String get seatMapFormText;
+
+  /// No description provided for @copyConversationTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy conversation'**
+  String get copyConversationTooltip;
+
+  /// No description provided for @chatCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation copied'**
+  String get chatCopied;
+
+  /// No description provided for @chatSpeakerYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get chatSpeakerYou;
 }
 
 class _AppLocalizationsDelegate

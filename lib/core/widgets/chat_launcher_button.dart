@@ -30,12 +30,10 @@ class _ChatLauncherButtonState extends State<ChatLauncherButton>
     curve: Curves.easeOut,
     reverseCurve: Curves.easeInOut,
   );
-  late final Animation<Offset> _promptOffset = Tween<Offset>(
-    begin: const Offset(0.18, 0.35),
-    end: Offset.zero,
-  ).animate(
-    CurvedAnimation(parent: _promptController, curve: Curves.easeOutCubic),
-  );
+  late final Animation<Offset> _promptOffset =
+      Tween<Offset>(begin: const Offset(0.18, 0.35), end: Offset.zero).animate(
+        CurvedAnimation(parent: _promptController, curve: Curves.easeOutCubic),
+      );
 
   Timer? _hideTimer;
   bool _started = false;
@@ -91,6 +89,7 @@ class _ChatLauncherButtonState extends State<ChatLauncherButton>
           builder: (context, child) {
             if (_promptController.isDismissed) return const SizedBox.shrink();
             return FadeTransition(
+              key: const Key('chat-launcher-prompt-fade'),
               opacity: _promptOpacity,
               child: SlideTransition(position: _promptOffset, child: child),
             );

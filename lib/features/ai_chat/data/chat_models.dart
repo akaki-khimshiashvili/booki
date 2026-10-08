@@ -87,6 +87,34 @@ class RecommendedVenue {
   }
 }
 
+/// Structured booking details Booki AI extracted from the current
+/// conversation. These are hints for pre-filling the editable booking form;
+/// the diner still reviews every value before submitting anything.
+class ChatBookingDraft {
+  final int? partySize;
+  final String? time;
+  final String? seatPreference;
+
+  const ChatBookingDraft({this.partySize, this.time, this.seatPreference});
+
+  bool get isEmpty =>
+      partySize == null && time == null && seatPreference == null;
+
+  ChatBookingDraft merge(ChatBookingDraft newer) => ChatBookingDraft(
+    partySize: newer.partySize ?? partySize,
+    time: newer.time ?? time,
+    seatPreference: newer.seatPreference ?? seatPreference,
+  );
+
+  factory ChatBookingDraft.fromJson(Map<String, dynamic> json) {
+    return ChatBookingDraft(
+      partySize: (json['partySize'] as num?)?.toInt(),
+      time: json['time'] as String?,
+      seatPreference: json['seatPreference'] as String?,
+    );
+  }
+}
+
 /// The venue whose live seat map the AI points to when it couldn't put a
 /// table on a [SuggestedSeatInfo] card — details still missing, nothing free
 /// at the asked time, or fully booked — so the diner can always browse every

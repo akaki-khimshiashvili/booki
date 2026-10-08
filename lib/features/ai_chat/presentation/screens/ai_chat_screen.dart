@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/chat_provider.dart';
@@ -13,6 +14,7 @@ import '../widgets/chat_help_sheet.dart';
 import '../widgets/chat_history_drawer.dart';
 import '../widgets/chat_message_segments.dart';
 import '../widgets/chat_booking_form_sheet.dart';
+import '../widgets/chat_copy.dart';
 import '../widgets/chat_venue_card.dart';
 import '../../../booking/presentation/screens/booking_screen.dart';
 import '../widgets/chef_bot_avatar.dart';
@@ -97,6 +99,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   final FocusNode _inputFocusNode = FocusNode();
 
   String? _conversationId;
+  ChatBookingDraft? _bookingDraft;
   final List<ChatMessage> _messages = [];
   bool _sending = false;
   bool _greetingAdded = false;
@@ -206,6 +209,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       if (!mounted) return;
       setState(() {
         _conversationId = result.conversationId;
+        if (result.bookingDraft case final draft? when !draft.isEmpty) {
+          _bookingDraft = _bookingDraft?.merge(draft) ?? draft;
+        }
         _messages.add(
           ChatMessage(
             text: result.reply,
@@ -331,6 +337,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       context,
       venueTitle: venueTitle,
       seats: ref.read(chatRepositoryProvider).fetchVenueSeatShapes(venueId),
+      initialPartySize: _bookingDraft?.partySize,
+      initialTime: _bookingDraft?.time,
+      initialSeatPreference: _bookingDraft?.seatPreference,
     );
     if (outcome == null || !mounted) return;
 
@@ -385,6 +394,27 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     await _sendMessage();
   }
 
+  Future<void> _copyConversation() async {
+    final l10n = AppLocalizations.of(context)!;
+    final transcript = buildChatTranscript(
+      _messages.map(
+        (message) => CopyableChatMessage(
+          isUser: message.isUser,
+          text: message.text,
+          venueTitles: message.venues.map((venue) => venue.title).toList(),
+        ),
+      ),
+      userLabel: l10n.chatSpeakerYou,
+      assistantLabel: 'Booki AI',
+    );
+    if (transcript.trim().isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: transcript));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l10n.chatCopied)));
+  }
+
   /// The randomizer popup only composes a request — BookiAI does the
   /// actual picking (venue and, for Venue mode, what to eat there), using
   /// its normal recommendation pipeline. So rolling the dice here just
@@ -404,6 +434,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     setState(() {
       _resetRatingPrompt();
       _conversationId = null;
+      _bookingDraft = null;
       _messages.clear();
       _messages.add(
         ChatMessage(
@@ -419,6 +450,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     setState(() {
       _resetRatingPrompt();
       _conversationId = chatId;
+      _bookingDraft = null;
       _messages.clear();
     });
 
@@ -529,6 +561,13 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       appBar: AppBar(
         title: const Text('Booki AI'),
         actions: [
+          PressFeedback(
+            child: IconButton(
+              icon: const Icon(Icons.copy_all_outlined),
+              tooltip: l10n.copyConversationTooltip,
+              onPressed: _messages.isEmpty ? null : _copyConversation,
+            ),
+          ),
           PressFeedback(
             child: IconButton(
               icon: const Icon(Icons.question_mark),
@@ -866,7 +905,7 @@ class _ChatBubbleContent extends StatelessWidget {
       ],
     );
 
-    if (isUser) return messageContent;
+    if (isUser) return SelectionArea(child: messageContent);
 
     final avatarSize = screenWidth < 360 ? 40.0 : 48.0;
     return Row(
@@ -874,7 +913,7 @@ class _ChatBubbleContent extends StatelessWidget {
       children: [
         ChefBotAvatar(state: message.chefState, size: avatarSize),
         const SizedBox(width: 8),
-        Flexible(child: messageContent),
+        Flexible(child: SelectionArea(child: messageContent)),
       ],
     );
   }
