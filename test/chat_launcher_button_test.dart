@@ -104,7 +104,9 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 3600));
     await tester.pump(const Duration(milliseconds: 600));
-    final fade = tester.widget<FadeTransition>(find.byType(FadeTransition));
+    final fade = tester.widget<FadeTransition>(
+      find.byKey(const Key('chat-launcher-prompt-fade')),
+    );
     expect(fade.opacity.value, greaterThan(0));
     expect(fade.opacity.value, lessThan(1));
 
@@ -126,13 +128,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 450));
 
     await tester.tap(find.byKey(const Key('chat-launcher-prompt')));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
-    final fade = tester.widget<FadeTransition>(find.byType(FadeTransition));
+    final fade = tester.widget<FadeTransition>(
+      find.byKey(const Key('chat-launcher-prompt-fade')),
+    );
     expect(fade.opacity.value, greaterThan(0));
     expect(fade.opacity.value, lessThan(1));
 
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
     expect(find.text(prompt), findsNothing);
   });
 }

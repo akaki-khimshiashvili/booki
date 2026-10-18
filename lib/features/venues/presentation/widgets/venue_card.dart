@@ -230,49 +230,6 @@ class VenueCard extends StatelessWidget {
   }
 }
 
-class _RatingBadge extends StatelessWidget {
-  final double rating;
-  final int count;
-
-  const _RatingBadge({required this.rating, required this.count});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.star_rounded, size: 15, color: Color(0xFF34D399)),
-          const SizedBox(width: 4),
-          Text(
-            rating > 0 ? rating.toStringAsFixed(1) : 'New',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          if (count > 0) ...[
-            const SizedBox(width: 3),
-            Text(
-              '($count)',
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.75),
-                fontSize: 11,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _ClosedBadge extends StatelessWidget {
   const _ClosedBadge();
 

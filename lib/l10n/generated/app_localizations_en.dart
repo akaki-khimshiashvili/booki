@@ -1375,4 +1375,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get seatMapFormText =>
       'Tell Booki AI how many of you are coming and when — it will find the right table. You can view the live seats from there too.';
+
+  @override
+  String get copyConversationTooltip => 'Copy conversation';
+
+  @override
+  String get chatCopied => 'Conversation copied';
+
+  @override
+  String get chatSpeakerYou => 'You';
 }

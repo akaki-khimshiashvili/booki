@@ -119,6 +119,47 @@ void main() {
     expect(form.note, 'birthday');
   });
 
+  testWidgets('pre-fills party, time, and seating extracted by Booki AI', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    ChatBookingFormOutcome? outcome;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async => outcome = await showChatBookingForm(
+                context,
+                venueTitle: 'Piano',
+                seats: Future.value(allSeats),
+                initialPartySize: 4,
+                initialTime: 'now',
+                initialSeatPreference: 'outdoor',
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Find my table'));
+    await tester.tap(find.text('Find my table'));
+    await tester.pumpAndSettle();
+
+    final form = (outcome! as ChatBookingFormSubmitted).form;
+    expect(form.partySize, 4);
+    expect(form.time, 'now');
+    expect(form.seatPreference, 'outdoor');
+  });
+
   testWidgets('optional seating can be cleared again', (tester) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;

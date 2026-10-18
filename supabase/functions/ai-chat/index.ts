@@ -394,6 +394,47 @@ async function translateToEnglish(
   return data.choices?.[0]?.message?.content?.trim() ?? text;
 }
 
+const GEORGIAN_SCRIPT = /[\u10A0-\u10FF]/g;
+const LATIN_SCRIPT = /[A-Za-z]/g;
+
+function replyNeedsLanguageRepair(text: string, language: string): boolean {
+  const georgian = text.match(GEORGIAN_SCRIPT)?.length ?? 0;
+  const latin = text.match(LATIN_SCRIPT)?.length ?? 0;
+  return language === "English"
+    ? georgian > latin
+    : georgian < 8 && latin > georgian * 2;
+}
+
+async function rewriteReplyLanguage(
+  text: string,
+  language: string,
+  openaiKey: string,
+  usageLog?: UsageEntry[],
+): Promise<string> {
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${openaiKey}`,
+    },
+    body: JSON.stringify({
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "system",
+          content:
+            `Rewrite the assistant reply in natural ${language}. Preserve every fact, venue name, number, price, time, and the exact token §NEXTVENUE§. Do not add or remove information. Keep venue names exactly as written even when their script differs from the target language. Output only the rewritten reply.`,
+        },
+        { role: "user", content: text },
+      ],
+      temperature: 0,
+    }),
+  });
+  const data = await res.json();
+  recordUsage(usageLog, "language_repair", "gpt-4o-mini", data.usage);
+  return data.choices?.[0]?.message?.content?.trim() ?? text;
+}
+
 async function generateConversationTitle(
   message: string,
   openaiKey: string,
@@ -751,7 +792,9 @@ function summarizeHours(
     else groups.push({ from: d, to: d, text });
   }
   const weekly = groups.map((g) =>
-    `${DAY_NAMES[g.from]}${g.from !== g.to ? `–${DAY_NAMES[g.to]}` : ""} ${g.text}`
+    `${DAY_NAMES[g.from]}${
+      g.from !== g.to ? `–${DAY_NAMES[g.to]}` : ""
+    } ${g.text}`
   ).join(", ");
 
   // Right now, in Tbilisi time.
@@ -777,8 +820,9 @@ function summarizeHours(
   } else {
     const open = minutesOfClock(t!.open_time!);
     const close = minutesOfClock(t!.close_time!);
-    if (nowMin < open) status = `closed now, opens today at ${hhmm(t!.open_time!)}`;
-    else if (overnight(t!) || nowMin < close) {
+    if (nowMin < open) {
+      status = `closed now, opens today at ${hhmm(t!.open_time!)}`;
+    } else if (overnight(t!) || nowMin < close) {
       status = `open now until ${hhmm(t!.close_time!)}${
         overnight(t!) ? " (after midnight)" : ""
       }`;
@@ -795,7 +839,11 @@ function summarizeHours(
 // Georgia time. An early-morning time already past today ("01:00" asked at
 // 22:00) means tonight after midnight. Counts the previous day's
 // past-midnight session. No hours listed = unknown, treated as not open.
-function isOpenAt(rows: WeeklyHoursRow[], openAt: string, nowMs: number): boolean {
+function isOpenAt(
+  rows: WeeklyHoursRow[],
+  openAt: string,
+  nowMs: number,
+): boolean {
   if (rows.length === 0) return false;
   const wall = new Date(nowMs + TBILISI_OFFSET_MS);
   const nowMin = wall.getUTCHours() * 60 + wall.getUTCMinutes();
@@ -1166,7 +1214,9 @@ async function searchVenues(
   // The database pre-filter only needs to be loose enough to fetch every
   // possible match (first 5 letters); the exact word check happens below.
   const dishOrClause = [
-    ...new Set(wantedItems.flatMap((item) => item.words.map((w) => w.slice(0, 5)))),
+    ...new Set(
+      wantedItems.flatMap((item) => item.words.map((w) => w.slice(0, 5))),
+    ),
   ].map((w) => `name.ilike.%${w}%`).join(",");
   const shownIdsPromise = loadShownVenueIds(conversationId, adminClient);
   const [queryEmbedding, districtId, dishMatchResult] = await Promise.all([
@@ -1387,7 +1437,11 @@ async function searchVenues(
     const hours = rowsOrEmpty<WeeklyHoursRow>(hoursRows);
     const nowMs = Date.now();
     const openThen = finalRanked.filter((r) =>
-      isOpenAt(hours.filter((h) => h.venue_id === r.venueId), openAtRequested, nowMs)
+      isOpenAt(
+        hours.filter((h) => h.venue_id === r.venueId),
+        openAtRequested,
+        nowMs,
+      )
     );
     if (openThen.length > 0) finalRanked = openThen;
     else openAtUnmet = true;
@@ -1436,10 +1490,11 @@ async function searchVenues(
   // fillers) take their place — for "cocktail bar" the real bars can rank
   // below several wine places.
   const poolSize = Math.min(finalCount * 3, 10);
-  const matchedVenueIds = (notShownBefore.length > 0
-    ? notShownBefore.slice(0, poolSize)
-    : looserNotShown.slice(0, Math.min(poolSize, LOOSER_MAX)))
-    .map((r) => r.venueId);
+  const matchedVenueIds =
+    (notShownBefore.length > 0
+      ? notShownBefore.slice(0, poolSize)
+      : looserNotShown.slice(0, Math.min(poolSize, LOOSER_MAX)))
+      .map((r) => r.venueId);
   if (matchedVenueIds.length === 0) {
     return {
       venues: [],
@@ -1460,18 +1515,19 @@ async function searchVenues(
       const byItem = itemMatchesByVenue.get(v.id);
       return {
         ...v,
-        summary: `${v.summary} Items the diner asked for, checked against this menu: ${
-          wantedItems.map((item) => {
-            const entry = byItem?.get(item.keyword);
-            if (entry?.exact) return `${item.keyword} — on the menu`;
-            if (entry) {
-              return `${item.keyword} — NOT on the menu by that name (only similar: ${
-                entry.similar.join(", ")
-              })`;
-            }
-            return `${item.keyword} — NOT on the menu`;
-          }).join("; ")
-        }.`,
+        summary:
+          `${v.summary} Items the diner asked for, checked against this menu: ${
+            wantedItems.map((item) => {
+              const entry = byItem?.get(item.keyword);
+              if (entry?.exact) return `${item.keyword} — on the menu`;
+              if (entry) {
+                return `${item.keyword} — NOT on the menu by that name (only similar: ${
+                  entry.similar.join(", ")
+                })`;
+              }
+              return `${item.keyword} — NOT on the menu`;
+            }).join("; ")
+          }.`,
       };
     })
     : described;
@@ -1510,7 +1566,12 @@ async function searchVenues(
       .map((v, i) => ({ v, i, a: availability.get(v.id) }))
       .sort((x, y) => Number(!!y.a?.free) - Number(!!x.a?.free) || x.i - y.i)
       .map(({ v, a }) =>
-        a ? { ...v, summary: `${v.summary} Table availability today: ${a.text}.` } : v
+        a
+          ? {
+            ...v,
+            summary: `${v.summary} Table availability today: ${a.text}.`,
+          }
+          : v
       );
   }
   const relevantVenues = keptVenues.slice(0, finalCount);
@@ -1620,7 +1681,10 @@ type BookingSpan = { start: number; end: number };
 
 // isBookingSlotAvailable: must start at/after the previous booking's stored
 // end, and leave at least the minimum dining time before the next one.
-function isBookingSlotAvailable(start: number, windows: BookingSpan[]): boolean {
+function isBookingSlotAvailable(
+  start: number,
+  windows: BookingSpan[],
+): boolean {
   let prevEnd: number | null = null;
   let nextStart: number | null = null;
   for (const w of windows) {
@@ -1648,7 +1712,10 @@ const tbilisiMidnightWall = (nowMs: number) => {
 // 30-minute clock time up to closing minus the cutoff — computeBookingWindow
 // + bookableTimeSlots. Before today's opening, only times from opening on.
 // Empty when closed today or already past the cutoff.
-function bookableStartTimes(nowMs: number, hours: VenueHoursRow | null): number[] {
+function bookableStartTimes(
+  nowMs: number,
+  hours: VenueHoursRow | null,
+): number[] {
   if (!hours || hours.today_is_closed || !hours.today_close_time) return [];
   const midnight = tbilisiMidnightWall(nowMs);
   const nowWall = nowMs + TBILISI_OFFSET_MS;
@@ -1689,7 +1756,9 @@ function freeTimeRanges(
   const close = () => {
     if (runStart === null || runEnd === null) return;
     ranges.push(
-      runStart === runEnd ? label(runStart) : `${label(runStart)}–${label(runEnd)}`,
+      runStart === runEnd
+        ? label(runStart)
+        : `${label(runStart)}–${label(runEnd)}`,
     );
   };
   for (const t of startTimes) {
@@ -1762,24 +1831,34 @@ async function tableAvailabilityAt(
     capacity_min: number;
     capacity_max: number;
   }>(seatRows);
-  const kind = seatPreference ? `${seatPreference.replace(/_/g, " ")} table` : "table";
+  const kind = seatPreference
+    ? `${seatPreference.replace(/_/g, " ")} table`
+    : "table";
 
   venueIds.forEach((venueId, i) => {
     const hours = rowsOrEmpty<VenueHoursRow>(hoursResults[i].data)[0] ?? null;
     const startTimes = bookableStartTimes(nowMs, hours);
     if (startTimes.length === 0) {
-      out.set(venueId, { free: false, text: "not bookable today (closed, or too close to closing)" });
+      out.set(venueId, {
+        free: false,
+        text: "not bookable today (closed, or too close to closing)",
+      });
       return;
     }
     const windows = new Map<string, BookingSpan[]>();
     for (const w of rowsOrEmpty<SeatBookingWindowRow>(windowResults[i].data)) {
       const list = windows.get(w.seat_id) ?? [];
-      list.push({ start: new Date(w.start_time).getTime(), end: new Date(w.end_time).getTime() });
+      list.push({
+        start: new Date(w.start_time).getTime(),
+        end: new Date(w.end_time).getTime(),
+      });
       windows.set(w.seat_id, list);
     }
     const venueSeats = seats.filter((s) => s.venue_id === venueId);
     const fitting = partySize
-      ? venueSeats.filter((s) => partySize >= s.capacity_min && partySize <= s.capacity_max)
+      ? venueSeats.filter((s) =>
+        partySize >= s.capacity_min && partySize <= s.capacity_max
+      )
       : venueSeats;
     const sized = fitting.length > 0 ? fitting : venueSeats;
     const wanted = seatPreference
@@ -1796,7 +1875,9 @@ async function tableAvailabilityAt(
       if (requested != null && requested > lastStart + 15 * 60_000) {
         out.set(venueId, {
           free: false,
-          text: `bookings here start no later than ${formatTbilisiClock(lastStart)} today`,
+          text: `bookings here start no later than ${
+            formatTbilisiClock(lastStart)
+          } today`,
         });
         return;
       }
@@ -1806,7 +1887,9 @@ async function tableAvailabilityAt(
         );
       }
     }
-    const label = target <= nowMs + 60_000 ? "now" : `at ${formatTbilisiClock(target)}`;
+    const label = target <= nowMs + 60_000
+      ? "now"
+      : `at ${formatTbilisiClock(target)}`;
     const anyFree = (t: number) =>
       wanted.some((s) => isBookingSlotAvailable(t, windows.get(s.id) ?? []));
     if (anyFree(target)) {
@@ -2090,7 +2173,12 @@ async function checkSeatAvailability(
   const hours = rowsOrEmpty<VenueHoursRow>(hoursRows)[0] ?? null;
   const startTimes = bookableStartTimes(nowMs, hours);
   if (startTimes.length === 0) {
-    return { found: false, venueId, venueTitle, reason: "booking_closed_today" };
+    return {
+      found: false,
+      venueId,
+      venueTitle,
+      reason: "booking_closed_today",
+    };
   }
   const windowsBySeat = new Map<string, BookingSpan[]>();
   for (const w of rowsOrEmpty<SeatBookingWindowRow>(windowRows)) {
@@ -2196,7 +2284,12 @@ async function checkSeatAvailability(
       ? sized.find((s) => !hasType(s, seatPreference!) && freeAt(s, targetMs))
       : undefined;
     if (nearestTimes.length === 0 && !other) {
-      return { found: false, venueId, venueTitle, reason: "fully_booked_today" };
+      return {
+        found: false,
+        venueId,
+        venueTitle,
+        reason: "fully_booked_today",
+      };
     }
     return {
       found: false,
@@ -2298,7 +2391,7 @@ const TOOLS = [
           partySize: {
             type: "integer",
             description:
-              "Number of people, when known and a time is given — used only for the table availability check.",
+              "Number of people whenever the diner states it. It is used for availability filtering when a time is also known and returned to the app to pre-fill the booking form even when no time was given yet.",
           },
           requestBasis: {
             type: "string",
@@ -2331,7 +2424,7 @@ const TOOLS = [
     function: {
       name: "get_venue_details",
       description:
-        "Get the full real details (menu with prices, seating, description, address) of SPECIFIC venues by name. Use this for follow-up questions about venues already recommended in this conversation — which is cheaper, what exactly to order within a budget, which dishes fit a diet, what seating they have — or when the diner asks about one specific named venue without wanting to book. Words like \"there\", \"these places\", \"them\", \"that one\", \"the second one\" right after you recommended venues refer to THOSE venues (their names are listed at the top of your earlier reply) — use this tool with those names, not search_venues. It never finds new places; use search_venues for that.",
+        'Get the full real details (menu with prices, seating, description, address) of SPECIFIC venues by name. Use this for follow-up questions about venues already recommended in this conversation — which is cheaper, what exactly to order within a budget, which dishes fit a diet, what seating they have — or when the diner asks about one specific named venue without wanting to book. Words like "there", "these places", "them", "that one", "the second one" right after you recommended venues refer to THOSE venues (their names are listed at the top of your earlier reply) — use this tool with those names, not search_venues. It never finds new places; use search_venues for that.',
       parameters: {
         type: "object",
         properties: {
@@ -2339,7 +2432,7 @@ const TOOLS = [
             type: "array",
             items: { type: "string" },
             description:
-              "The venues' names exactly as they appeared earlier in this conversation (or as the diner named them). For \"which is cheaper\" across the ones you recommended, pass all of them.",
+              'The venues\' names exactly as they appeared earlier in this conversation (or as the diner named them). For "which is cheaper" across the ones you recommended, pass all of them.',
           },
         },
         required: ["venueNames"],
@@ -2369,7 +2462,7 @@ const TOOLS = [
             type: "string",
             enum: VALID_SEAT_TYPES,
             description:
-              "Seating preference for this booking, if stated or clearly implied (watching football/a match/the game -> \"tv\").",
+              'Seating preference for this booking, if stated or clearly implied (watching football/a match/the game -> "tv").',
           },
           time: {
             type: "string",
@@ -2402,7 +2495,10 @@ interface OpenAIChatResponse {
   usage?: {
     prompt_tokens?: number;
     completion_tokens?: number;
-    prompt_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number };
+    prompt_tokens_details?: {
+      cached_tokens?: number;
+      cache_write_tokens?: number;
+    };
     completion_tokens_details?: { reasoning_tokens?: number };
   };
 }
@@ -2485,7 +2581,9 @@ async function callOpenAI(
           }
           : m,
     );
-    console.log(`openai 429 persists for ${CHAT_MODEL}, falling back to gpt-4o-mini`);
+    console.log(
+      `openai 429 persists for ${CHAT_MODEL}, falling back to gpt-4o-mini`,
+    );
     return callOpenAI(
       { ...rest, messages, model: "gpt-4o-mini" },
       openaiKey,
@@ -2581,8 +2679,8 @@ function dropRepeatedSentences(text: string): string {
 // the model occasionally slips on the addition; code doesn't.
 const SUM_NUM = String.raw`\d+(?:\.\d+)?`;
 const SUM_UNIT = String.raw`(?:\s*(?:GEL|ლარი|ლარ|₾))?`;
-const SUM_TERM =
-  String.raw`${SUM_NUM}${SUM_UNIT}(?:\s*[×x*]\s*${SUM_NUM}${SUM_UNIT})?`;
+const SUM_TERM = String
+  .raw`${SUM_NUM}${SUM_UNIT}(?:\s*[×x*]\s*${SUM_NUM}${SUM_UNIT})?`;
 const SUM_EXPRESSION = new RegExp(
   String.raw`(${SUM_TERM}(?:\s*[+]\s*${SUM_TERM})*)(\s*=\s*\**)(${SUM_NUM})`,
   "g",
@@ -2807,7 +2905,7 @@ serve(async (req) => {
     }
 
     const langNames: Record<string, string> = { en: "English", ka: "Georgian" };
-    const responseLanguage = langNames[languageCode] ?? "English";
+    const requestedResponseLanguage = langNames[languageCode] ?? "English";
 
     const adminClient = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -2839,16 +2937,14 @@ serve(async (req) => {
         return message;
       },
     );
-    const titlePromise = conversationId
-      ? null
-      : generateConversationTitle(
-        message,
-        openaiKey,
-        responseLanguage,
-        usageLog,
-      ).catch(
-        () => message.slice(0, 60),
-      );
+    const titlePromise = conversationId ? null : generateConversationTitle(
+      message,
+      openaiKey,
+      requestedResponseLanguage,
+      usageLog,
+    ).catch(
+      () => message.slice(0, 60),
+    );
 
     // The diner's favorite cuisines, chosen by them in onboarding/Settings.
     // Nothing learned from earlier chats is read: every conversation starts
@@ -2967,6 +3063,17 @@ serve(async (req) => {
     // the search never looked for either). With both, the model reasons
     // over the clean English but can still catch anything it lost.
     const englishMessage = await translationPromise;
+    const normalizedOriginal = message.trim().toLocaleLowerCase();
+    const normalizedEnglish = englishMessage.trim().toLocaleLowerCase();
+    // The translation service is instructed to leave English unchanged,
+    // including foreign-script venue names. Check that signal first so an
+    // English request such as "Book რესტორანი for four" does not become a
+    // Georgian reply merely because the venue title uses Georgian letters.
+    const responseLanguage = normalizedEnglish === normalizedOriginal
+      ? "English"
+      : /[\u10A0-\u10FF]/u.test(message)
+      ? "Georgian"
+      : requestedResponseLanguage;
     const translatedHistory = [...history];
     translatedHistory[translatedHistory.length - 1] = {
       role: "user",
@@ -2976,9 +3083,9 @@ serve(async (req) => {
     };
     mark("translation");
 
-
     // Stated once, after the static rules (see the "reply language" rule).
-    const languageNote = `\nReply language for this conversation: ${responseLanguage}.`;
+    const languageNote =
+      `\nReply language for this conversation: ${responseLanguage}.`;
     const clientRequestedMaxResults = Number.isInteger(Number(maxResults)) &&
         Number(maxResults) >= 1
       ? Number(maxResults)
@@ -3030,7 +3137,7 @@ How you talk:
 - Do not use emojis excessively — at most one, only if it clearly fits naturally
 - Always respond in the reply language named at the very end of these instructions, real and correctly spelled, written in ITS OWN NATIVE SCRIPT/ALPHABET — no matter what script or language the diner used to write to you, and no matter what language the messages in this conversation appear in. In particular, if the reply language is Georgian, that means actual Georgian script (ქართული დამწერლობა) — NEVER Latin-letter transliteration, even if the diner themselves typed in Latin letters (e.g. "damijavshne"); reply with real Georgian letters like this sentence, not a phonetic Latin approximation of Georgian words. Keep venue names exactly as given, never translate or transliterate them. Write prices with "GEL" in an English reply and "ლარი" in a Georgian one — never mix the two.
 - IMPORTANT: the diner's own latest message in this conversation may come with a bracketed English translation attached, to make it easier for you to reason over precisely. The translation is machine-made: use it to understand, but if it's missing or changing anything the original says (a dish, a drink, a place, a number), go by the original — every food and drink the diner mentions belongs in your search. The translation is a note-to-self for YOUR OWN understanding only, never a signal about what language to reply in and never something to mention. The diner actually wrote to you in the reply language (or a Latin-letter transliteration of it), and your reply must be in the reply language regardless of what language you see in the conversation above.
-- When replying in Georgian: write prices as "ლარი" (never "GEL"); address the diner consistently with polite "თქვენ" forms for the whole reply, never mixing in "შენ"; spell Tbilisi street and district names in their standard Georgian form (e.g. Chavchavadze = ჭავჭავაძე, Paliashvili = ფალიაშვილი); and use precise food terms (draft beer = ჩამოსასხმელი ლუდი — never "ჩამოუსხმელი", which means the opposite).
+- When replying in Georgian: write prices as "ლარი" (never "GEL"); address the diner consistently with polite "თქვენ" forms for the whole reply, never mixing in "შენ"; spell a street or district in standard Georgian while preserving exactly the place named in that venue's own address — never introduce a different example street name; and use precise food terms (draft beer = ჩამოსასხმელი ლუდი — never "ჩამოუსხმელი", which means the opposite).
 - Georgian is very often typed fast in informal Latin letters rather than its own script, with inconsistent spelling — never mistake this for gibberish or a language you don't understand, and never mirror that Latin spelling back in your own reply. Vocabulary diners use constantly, whatever the exact spelling:
   - "damijavshne"/"დამიჯავშნე" = book/reserve for me; "javshani gavaketo"/"ჯავშანი გავაკეთო" = let me make a reservation; "damitsere magida"/"დამიწერე მაგიდა" = book me a table. These ARE clear, direct booking requests — just as much as saying "book" in English — never read them as vague or unclear.
   - "kaci"/"katsi"/"k'atsi" (კაცი) = person/people — used for GROUP SIZE (e.g. "4 katsi vart" = "we are 4 people"). A headcount, never an age.
@@ -3067,6 +3174,7 @@ Rules for booking:
 - reason "time_outside_booking_hours": say bookings here can start no later than "lastBookableTime" today, and offer the "freeTimes" or other places. Bookings are same-day only — if they ask for another day, say so kindly.
 - reason "no_table_for_party_size": no single table at this venue seats that many people (the result gives the smallest and largest table sizes) — say so plainly with those sizes, never suggest a table that doesn't fit, and offer to find other places that can seat the whole group (search_venues with the party size) or to split across tables via the live seat map.
 - reason "fully_booked_today": every fitting table here is booked for the rest of today — say so, offer to find other places with a free table (search_venues with "time"), and mention the live seat map. reason "booking_closed_today": the venue is closed today or it's too close to closing to book — say so plainly and offer other places that are still open.
+- In Georgian booking replies, keep a Georgian venue title in quotation marks instead of attaching case suffixes that change or duplicate its words. For booking_closed_today, use the natural Georgian equivalent of "Today it is not possible to book a table at [venue title]" — never wording equivalent to "the booking is closed". Call the UI the Georgian equivalent of "table map", not "live tables map".
 - The live seat map (a button the app shows under your reply whenever a table couldn't be suggested) lets them browse every table and time themselves — mention it as an option, never as a dead end.
 - Opening hours: every venue summary includes its weekly hours and whether it's open right now (Tbilisi time). Use them for any question about being open, opening early, closing late, or "still open" — quote the actual times. If a summary says hours are not listed, say you don't know them; never guess. A venue closed right now can still be recommended for later, but say when it opens.
 - Allergies and dietary safety: menus here list dish names, not ingredients, so never say a dish or venue is safe, and never treat "not listed" as "not in it". Name the dishes on the menus you have that TRADITIONALLY contain the allergen — for nuts that includes walnut-based Georgian dishes like satsivi, bazhe, nigvziani badrijani (eggplant with walnuts), pkhali, churchkhela and gozinaki — and always tell the diner to confirm ingredients and cross-contact with the venue before ordering.
@@ -3120,6 +3228,21 @@ Rules for booking:
       ranking?: unknown;
       dropped?: string[];
     }[] = [];
+    let bookingDraft: {
+      partySize?: number;
+      time?: string;
+      seatPreference?: string;
+    } | null = bookingRequest
+      ? {
+        ...(bookingRequest.partySize
+          ? { partySize: bookingRequest.partySize }
+          : {}),
+        ...(bookingRequest.time ? { time: bookingRequest.time } : {}),
+        ...(bookingRequest.seatPreference
+          ? { seatPreference: bookingRequest.seatPreference }
+          : {}),
+      }
+      : null;
     mark("round1");
 
     let assistantReply: string;
@@ -3149,7 +3272,9 @@ Rules for booking:
       if (Array.isArray(args.dishKeywords) && args.dishKeywords.length > 0) {
         return true;
       }
-      if (typeof args.seatingPreference === "string" && args.seatingPreference) {
+      if (
+        typeof args.seatingPreference === "string" && args.seatingPreference
+      ) {
         return true;
       }
       const words = dishNameWords(String(args.namedPreference ?? ""))
@@ -3204,6 +3329,34 @@ Rules for booking:
               ? { seatPreference: bookingRequest.seatPreference }
               : {}),
           };
+        }
+        if (
+          call.function.name === "search_venues" ||
+          call.function.name === "check_seat_availability"
+        ) {
+          const partySize = Number(args.partySize);
+          const time = typeof args.time === "string" &&
+              (args.time === "now" ||
+                /^([01]\d|2[0-3]):[0-5]\d$/.test(args.time))
+            ? args.time
+            : null;
+          const rawSeatPreference = call.function.name === "search_venues"
+            ? args.seatingPreference
+            : args.seatPreference;
+          const seatPreference = typeof rawSeatPreference === "string" &&
+              VALID_SEAT_TYPES.includes(rawSeatPreference)
+            ? rawSeatPreference
+            : null;
+          const nextDraft = {
+            ...(Number.isInteger(partySize) && partySize >= 1 && partySize <= 50
+              ? { partySize }
+              : {}),
+            ...(time ? { time } : {}),
+            ...(seatPreference ? { seatPreference } : {}),
+          };
+          if (Object.keys(nextDraft).length > 0) {
+            bookingDraft = { ...bookingDraft, ...nextDraft };
+          }
         }
         // What the model actually asked for — the first thing to check when
         // a recommendation misses what the diner said.
@@ -3420,6 +3573,16 @@ Rules for booking:
         "Sorry, I couldn't come up with a reply right now.";
     }
 
+    if (replyNeedsLanguageRepair(assistantReply, responseLanguage)) {
+      assistantReply = await rewriteReplyLanguage(
+        assistantReply,
+        responseLanguage,
+        openaiKey,
+        usageLog,
+      );
+      mark("languageRepair");
+    }
+
     assistantReply = fixArithmetic(
       dropRepeatedSentences(collapseRepeatedReply(assistantReply)),
     );
@@ -3547,6 +3710,7 @@ Rules for booking:
         recommendedVenues,
         suggestedSeat,
         seatMap,
+        bookingDraft,
         ...(debugTimings === true
           ? { timings, toolCalls: toolCallLog, usage: usageLog }
           : {}),

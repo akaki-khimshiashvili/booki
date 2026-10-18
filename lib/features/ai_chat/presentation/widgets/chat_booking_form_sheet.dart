@@ -82,6 +82,8 @@ Future<ChatBookingFormOutcome?> showChatBookingForm(
   required String venueTitle,
   required Future<List<BookableSeatShape>> seats,
   int? initialPartySize,
+  String? initialTime,
+  String? initialSeatPreference,
 }) {
   return showModalBottomSheet<ChatBookingFormOutcome>(
     context: context,
@@ -94,6 +96,8 @@ Future<ChatBookingFormOutcome?> showChatBookingForm(
       venueTitle: venueTitle,
       seats: seats,
       initialPartySize: initialPartySize,
+      initialTime: initialTime,
+      initialSeatPreference: initialSeatPreference,
     ),
   );
 }
@@ -135,12 +139,16 @@ class ChatBookingFormSheet extends StatefulWidget {
   /// never ask for a table the venue can't give them.
   final Future<List<BookableSeatShape>> seats;
   final int? initialPartySize;
+  final String? initialTime;
+  final String? initialSeatPreference;
 
   const ChatBookingFormSheet({
     super.key,
     required this.venueTitle,
     required this.seats,
     this.initialPartySize,
+    this.initialTime,
+    this.initialSeatPreference,
   });
 
   @override
@@ -155,10 +163,10 @@ class _ChatBookingFormSheetState extends State<ChatBookingFormSheet> {
     _minParty,
     _maxParty,
   );
-  String? _time;
-  String? _customTime;
+  late String? _time = _validInitialTime(widget.initialTime);
+  late String? _customTime = _time == 'now' ? null : _time;
   bool _customTimeTooEarly = false;
-  String? _seat;
+  late String? _seat = widget.initialSeatPreference;
   final _noteController = TextEditingController();
 
   /// Null while loading. Empty when the lookup failed — then Booki AI
@@ -170,12 +178,26 @@ class _ChatBookingFormSheetState extends State<ChatBookingFormSheet> {
     super.initState();
     widget.seats.then(
       (seats) {
-        if (mounted) setState(() => _seats = seats);
+        if (mounted) {
+          setState(() {
+            _seats = seats;
+            if (_seat != null && !_typesFitting(_partySize).contains(_seat)) {
+              _seat = null;
+            }
+          });
+        }
       },
       onError: (Object _) {
         if (mounted) setState(() => _seats = const []);
       },
     );
+  }
+
+  static String? _validInitialTime(String? value) {
+    if (value == 'now') return value;
+    return value != null && RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(value)
+        ? value
+        : null;
   }
 
   /// Seat types with at least one table that fits [partySize].

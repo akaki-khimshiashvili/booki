@@ -8,11 +8,11 @@ class SupabaseConfig {
 
   static Future<void> initialize({
     required String url,
-    required String anonKey,
+    required String publishableKey,
   }) async {
     await Supabase.initialize(
       url: url,
-      anonKey: anonKey,
+      publishableKey: publishableKey,
       authOptions: const FlutterAuthClientOptions(
         authFlowType: AuthFlowType.pkce, // best practice for mobile/web
       ),

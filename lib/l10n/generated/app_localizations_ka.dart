@@ -1374,4 +1374,13 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get seatMapFormText =>
       'უთხარით Booki AI-ს რამდენი მოხვალთ და როდის — ის შესაფერის მაგიდას მოგიძებნით. იქიდან ადგილების ნახვაც შეგიძლიათ.';
+
+  @override
+  String get copyConversationTooltip => 'საუბრის კოპირება';
+
+  @override
+  String get chatCopied => 'საუბარი დაკოპირდა';
+
+  @override
+  String get chatSpeakerYou => 'თქვენ';
 }
