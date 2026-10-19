@@ -1,4 +1,6 @@
 // lib/features/venues/presentation/screens/category_home_screen.dart
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/app_bottom_nav.dart';
@@ -440,68 +442,87 @@ class _VenueRow extends StatelessWidget {
   }
 }
 
-/// Flat, single-tone fill shared by every icon-led (no-photo) tile on
-/// Home — one quiet accent tint blended into the card surface, plus a
-/// hairline neutral border for edge definition. No gradient, no shadow:
-/// the surface stays flat like every other card in the app
-/// ([ThemeData.cardTheme] uses elevation 0 too) and the accent only ever
-/// shows up once, on the icon.
-BoxDecoration _tileDecoration(
-  ColorScheme colorScheme,
-  Color accent, {
-  double radius = 18,
-}) {
-  return BoxDecoration(
-    color: Color.alphaBlend(
-      accent.withValues(alpha: 0.06),
-      colorScheme.surfaceContainerHigh,
-    ),
-    borderRadius: BorderRadius.circular(radius),
-    border: Border.all(color: colorScheme.outline.withValues(alpha: 0.12)),
-  );
-}
+const double _tileRadius = 22;
 
-/// Icon container shared by every tile in this file — a flat single-tone
-/// fill, nothing else competing with the icon itself.
+/// Frosted-glass colors shared by every icon-led home tile — a flat,
+/// translucent milky fill and a single hairline white edge. No gradients,
+/// no glow: the glass reads from translucency, blur and the edge alone.
+Color _glassFill(bool isDark) => isDark
+    ? Colors.white.withValues(alpha: 0.06)
+    : Colors.white.withValues(alpha: 0.55);
+
+Color _glassBorder(bool isDark) => isDark
+    ? Colors.white.withValues(alpha: 0.14)
+    : Colors.white.withValues(alpha: 0.85);
+
+/// Icon container shared by every tile in this file — a smaller pane of
+/// the same frosted glass, the icon itself carrying the accent.
 class _IconBadge extends StatelessWidget {
   final IconData icon;
   final Color accent;
 
-  static const double size = 44;
+  static const double size = 46;
   static const double iconSize = 22;
 
   const _IconBadge({required this.icon, required this.accent});
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(14),
+        color: _glassFill(isDark),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: _glassBorder(isDark)),
       ),
       child: Icon(icon, color: accent, size: iconSize),
     );
   }
 }
 
-/// Shared pressable shell for every home tile built on [_tileDecoration]
-/// ([_ActionCard] and [_SquareActionTile], and everything built from them —
-/// BookiAI, the category tile, the randomizer card). Keeps the app's own
-/// flat, no-shadow card language untouched and adds exactly one thing on
-/// top of the existing ripple: the card dips the instant a finger lands,
-/// not when it lifts (apple-design §1 — feedback starts on press), and
-/// springs back on release *or* cancel, so dragging off to abort reads as
-/// cleanly as committing the tap.
+/// Small frosted circle around a trailing chevron, so the affordance reads
+/// as part of the same glass material as the badge.
+class _GlassChevron extends StatelessWidget {
+  const _GlassChevron();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: _glassFill(isDark),
+        border: Border.all(color: _glassBorder(isDark)),
+      ),
+      child: Icon(
+        Icons.chevron_right_rounded,
+        color: theme.colorScheme.onSurfaceVariant,
+        size: 18,
+      ),
+    );
+  }
+}
+
+/// Shared pressable glass shell for every icon-led home tile ([_ActionCard]
+/// and [_SquareActionTile], and everything built from them — BookiAI, the
+/// category tile, the randomizer card, the interest prompt): a backdrop
+/// blur under a flat translucent frost, with a hairline white edge. The
+/// card dips the instant a finger lands, not when it lifts (apple-design
+/// §1 — feedback starts on press), and springs back on release *or*
+/// cancel, so dragging off to abort reads as cleanly as committing the tap.
 class _PressableTile extends StatefulWidget {
-  final BoxDecoration decoration;
   final VoidCallback onTap;
   final Widget child;
 
   const _PressableTile({
-    required this.decoration,
     required this.onTap,
     required this.child,
   });
@@ -520,6 +541,10 @@ class _PressableTileState extends State<_PressableTile> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final borderRadius = BorderRadius.circular(_tileRadius);
+
     // A short, non-bouncy scale reads fine even with reduced motion on —
     // no slide, no overshoot, just the kind of immediate opacity/scale
     // feedback apple-design §14 says to keep rather than strip.
@@ -527,17 +552,31 @@ class _PressableTileState extends State<_PressableTile> {
       scale: _pressed ? 0.97 : 1.0,
       duration: const Duration(milliseconds: 100),
       curve: Curves.easeOut,
-      child: Container(
-        decoration: widget.decoration,
-        clipBehavior: Clip.antiAlias,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: widget.onTap,
-            onTapDown: (_) => _setPressed(true),
-            onTapCancel: () => _setPressed(false),
-            onTapUp: (_) => _setPressed(false),
-            child: widget.child,
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            decoration: BoxDecoration(
+              // Frost laid over the page surface so the tile still lifts
+              // off the flat home background it sits on.
+              color: Color.alphaBlend(
+                _glassFill(isDark),
+                theme.colorScheme.surfaceContainer,
+              ),
+              borderRadius: borderRadius,
+              border: Border.all(color: _glassBorder(isDark)),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: widget.onTap,
+                onTapDown: (_) => _setPressed(true),
+                onTapCancel: () => _setPressed(false),
+                onTapUp: (_) => _setPressed(false),
+                child: widget.child,
+              ),
+            ),
           ),
         ),
       ),
@@ -572,7 +611,6 @@ class _ActionCard extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return _PressableTile(
-      decoration: _tileDecoration(colorScheme, accent),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -605,11 +643,7 @@ class _ActionCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Icon(
-              Icons.chevron_right,
-              color: colorScheme.onSurfaceVariant,
-              size: 20,
-            ),
+            const _GlassChevron(),
           ],
         ),
       ),
@@ -933,7 +967,6 @@ class _SquareActionTile extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return _PressableTile(
-      decoration: _tileDecoration(colorScheme, accent),
       onTap: onTap,
       child: AspectRatio(
         aspectRatio: 1,
