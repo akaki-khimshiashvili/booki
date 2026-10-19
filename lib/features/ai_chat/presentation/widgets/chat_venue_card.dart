@@ -12,6 +12,7 @@ import '../../../../core/services/distance_service.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
+import '../../../../core/widgets/venue_rating_badge.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../favorites/presentation/widgets/favorite_button.dart';
 
@@ -117,6 +118,16 @@ class ChatVenueCard extends ConsumerWidget {
                     ),
                   ),
                 ),
+
+                if (venue.ratingAvg != null && venue.ratingCount != null)
+                  Positioned(
+                    top: 10,
+                    left: 10,
+                    child: VenueRatingBadge(
+                      ratingAvg: venue.ratingAvg!,
+                      ratingCount: venue.ratingCount!,
+                    ),
+                  ),
 
                 Positioned(
                   top: 8,

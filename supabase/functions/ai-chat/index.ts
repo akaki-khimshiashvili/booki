@@ -132,6 +132,7 @@ interface VenueDetailsRow {
   price_tier: string | null;
   address_line: string | null;
   rating_avg: number | null;
+  rating_count: number | null;
   story: string | null;
   atmosphere_description: string | null;
   specialization_text: string | null;
@@ -663,6 +664,10 @@ interface VenueResult {
   coverImagePath: string | null;
   latitude: number | null;
   longitude: number | null;
+  // For the venue cards in the app; the model already gets the rating in
+  // `summary`, so these stay hidden from it like every other "_" key.
+  _ratingAvg: number;
+  _ratingCount: number;
   // For the price check on the reply; stripped before the model sees it
   // (every key starting with "_" is).
   _menuPrices?: number[];
@@ -898,7 +903,7 @@ async function describeVenues(
     adminClient
       .from("venues")
       .select(
-        "id, title, description, primary_category, price_tier, address_line, rating_avg, story, atmosphere_description, specialization_text, avg_wait_time_minutes",
+        "id, title, description, primary_category, price_tier, address_line, rating_avg, rating_count, story, atmosphere_description, specialization_text, avg_wait_time_minutes",
       )
       .in("id", venueIds)
       .eq("is_active", true),
@@ -1016,6 +1021,8 @@ async function describeVenues(
       coverImagePath: coverMedia?.storage_path ?? null,
       latitude: coords?.latitude ?? null,
       longitude: coords?.longitude ?? null,
+      _ratingAvg: Number(v.rating_avg ?? 0),
+      _ratingCount: v.rating_count ?? 0,
       _menuPrices: dishes
         .filter((dish) => dish.venue_id === v.id && dish.price != null)
         .map((dish) => Number(dish.price)),
@@ -3727,6 +3734,8 @@ Rules for booking:
       coverImagePath: v.coverImagePath,
       latitude: v.latitude,
       longitude: v.longitude,
+      ratingAvg: v._ratingAvg,
+      ratingCount: v._ratingCount,
     }));
     const suggestedSeat = bookingResult?.found && bookingResult.seat
       ? {

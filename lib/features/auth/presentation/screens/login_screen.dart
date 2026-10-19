@@ -471,8 +471,9 @@ class _AuthHeader extends StatelessWidget {
           alignment: Alignment.center,
           child: Text(
             'B',
-            style: GoogleFonts.calistoga(
+            style: GoogleFonts.fraunces(
               fontSize: 28,
+              fontWeight: FontWeight.w700,
               color: colorScheme.onPrimary,
             ),
           ),
@@ -837,8 +838,8 @@ class GoldButton extends StatelessWidget {
                     ),
                   )
                 : Text(
-                    // labelLarge (Inter), not titleMedium — CTA text stays
-                    // on the sans body font; Calistoga is for headings only.
+                    // labelLarge (Lato), not titleMedium — CTA text stays
+                    // on the sans body font; Fraunces is for headings only.
                     label,
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: colorScheme.onPrimary,

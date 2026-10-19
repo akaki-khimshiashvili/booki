@@ -4,6 +4,7 @@ import '../../../../core/services/haptics_service.dart';
 import '../../../../core/utils/open_status.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
+import '../../../../core/widgets/venue_rating_badge.dart';
 import '../../../../core/utils/price_tiers.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -144,7 +145,17 @@ class FavoriteVenueCard extends StatelessWidget {
                       Positioned(
                         top: 12,
                         left: 12,
-                        child: _StatusChip(isOpen: isOpen),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _StatusChip(isOpen: isOpen),
+                            const SizedBox(width: 6),
+                            VenueRatingBadge(
+                              ratingAvg: venue.ratingAvg,
+                              ratingCount: venue.ratingCount,
+                            ),
+                          ],
+                        ),
                       ),
 
                       // Text content, bottom

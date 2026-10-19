@@ -14,6 +14,7 @@ import '../../../../core/widgets/filter_chips.dart';
 import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
+import '../../../../core/widgets/venue_rating_badge.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
 /// How many random venues Food mode suggests before the diner searches.
@@ -312,7 +313,6 @@ class _Header extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Calistoga ships a single weight — no faux bold.
                 Text(
                   l10n.randomizerSheetTitle,
                   style: theme.textTheme.headlineSmall?.copyWith(
@@ -1000,13 +1000,24 @@ class _VenueSummary extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                venue.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      venue.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  VenueRatingInline(
+                    ratingAvg: venue.ratingAvg,
+                    ratingCount: venue.ratingCount,
+                  ),
+                ],
               ),
               if (venue.cuisines.isNotEmpty || venue.districtName != null) ...[
                 const SizedBox(height: 2),

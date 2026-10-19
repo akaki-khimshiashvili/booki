@@ -21,18 +21,27 @@ class AppTheme {
   static const _darkSurfaceContainerHigh = Color(0xFF2C2C31);
   static const _darkOutline = Color(0xFF3A3A40);
 
-  // Calistoga only ships one weight (400) — don't request bold/600/700 on
-  // it; Inter carries all weight variation elsewhere in the type scale.
+  // Fraunces Bold (a soft, modern serif) for display/headline/title roles;
+  // Lato carries body and label text. Playfair Display was tried first, but
+  // its hairline strokes dropped out at small sizes on lower-density
+  // screens — Fraunces at w700 keeps every stroke solid. Lato only ships
+  // 100/300/400/700/900, so a w500/w600 request elsewhere resolves to the
+  // nearest of those.
+  static TextStyle _heading(TextStyle? style) => GoogleFonts.fraunces(
+    textStyle: style,
+    fontWeight: FontWeight.w700,
+  );
+
   static TextTheme _buildTextTheme(TextTheme base) {
-    return GoogleFonts.interTextTheme(base).copyWith(
-      displayLarge: GoogleFonts.calistoga(textStyle: base.displayLarge),
-      displayMedium: GoogleFonts.calistoga(textStyle: base.displayMedium),
-      displaySmall: GoogleFonts.calistoga(textStyle: base.displaySmall),
-      headlineLarge: GoogleFonts.calistoga(textStyle: base.headlineLarge),
-      headlineMedium: GoogleFonts.calistoga(textStyle: base.headlineMedium),
-      headlineSmall: GoogleFonts.calistoga(textStyle: base.headlineSmall),
-      titleLarge: GoogleFonts.calistoga(textStyle: base.titleLarge),
-      titleMedium: GoogleFonts.calistoga(textStyle: base.titleMedium),
+    return GoogleFonts.latoTextTheme(base).copyWith(
+      displayLarge: _heading(base.displayLarge),
+      displayMedium: _heading(base.displayMedium),
+      displaySmall: _heading(base.displaySmall),
+      headlineLarge: _heading(base.headlineLarge),
+      headlineMedium: _heading(base.headlineMedium),
+      headlineSmall: _heading(base.headlineSmall),
+      titleLarge: _heading(base.titleLarge),
+      titleMedium: _heading(base.titleMedium),
     );
   }
 

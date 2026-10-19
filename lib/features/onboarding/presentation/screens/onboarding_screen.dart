@@ -401,8 +401,9 @@ class _BrandMark extends StatelessWidget {
           alignment: Alignment.center,
           child: Text(
             'B',
-            style: GoogleFonts.calistoga(
+            style: GoogleFonts.fraunces(
               fontSize: 42,
+              fontWeight: FontWeight.w700,
               color: colorScheme.primary,
             ),
           ),

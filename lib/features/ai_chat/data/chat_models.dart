@@ -60,11 +60,17 @@ class RecommendedVenue {
   final String? coverImagePath;
   final double? latitude;
   final double? longitude;
+  // Null on messages saved before the ai-chat function started sending
+  // ratings — the card just skips the badge for those.
+  final double? ratingAvg;
+  final int? ratingCount;
 
   RecommendedVenue({
     required this.id,
     required this.title,
     this.coverImagePath,
+    this.ratingAvg,
+    this.ratingCount,
     this.latitude,
     this.longitude,
   });
@@ -76,6 +82,8 @@ class RecommendedVenue {
       coverImagePath: json['coverImagePath'] as String?,
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
+      ratingAvg: (json['ratingAvg'] as num?)?.toDouble(),
+      ratingCount: (json['ratingCount'] as num?)?.toInt(),
     );
   }
 

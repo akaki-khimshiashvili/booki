@@ -7,6 +7,7 @@ import '../../../../core/utils/text_formatting.dart';
 import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
+import '../../../../core/widgets/venue_rating_badge.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
 // How many matched-dish badges show before the rest collapse into a
@@ -142,8 +143,25 @@ class VenueCard extends StatelessWidget {
                   // Closed status, top-left — small glass chip matching the
                   // rest of the card's badge language, in the app's actual
                   // "closed" red rather than the open-state green.
-                  if (!venue.isOpen)
-                    const Positioned(top: 12, left: 12, child: _ClosedBadge()),
+                  // Rating, top-left — after the closed badge when the
+                  // venue is closed, so "closed" still reads first.
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!venue.isOpen) ...[
+                          const _ClosedBadge(),
+                          const SizedBox(width: 6),
+                        ],
+                        VenueRatingBadge(
+                          ratingAvg: venue.ratingAvg,
+                          ratingCount: venue.ratingCount,
+                        ),
+                      ],
+                    ),
+                  ),
 
                   // Text content, bottom
                   Positioned(

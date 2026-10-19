@@ -89,7 +89,8 @@ class AiChatScreen extends ConsumerStatefulWidget {
   ConsumerState<AiChatScreen> createState() => _AiChatScreenState();
 }
 
-class _AiChatScreenState extends ConsumerState<AiChatScreen> {
+class _AiChatScreenState extends ConsumerState<AiChatScreen>
+    with WidgetsBindingObserver {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
@@ -121,9 +122,14 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
 
   int get _userMessageCount => _messages.where((m) => m.isUser).length;
 
+  // Last seen keyboard height, so [didChangeMetrics] can tell the keyboard
+  // opening (growing) from it closing.
+  double _keyboardInset = 0;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _inputFocusNode.addListener(() => setState(() {}));
     _controller.addListener(_handleTextChanged);
   }
@@ -133,8 +139,28 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     if (hasText != _hasText) setState(() => _hasText = hasText);
   }
 
+  /// The Scaffold shrinks the conversation as the keyboard slides up, but
+  /// the list keeps its scroll offset — so the newest messages would end up
+  /// hidden behind the keyboard. While the keyboard is growing, keep the
+  /// list pinned to its end every frame, so the latest message rides up
+  /// with the keyboard and stays visible right above the composer.
+  @override
+  void didChangeMetrics() {
+    final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+    if (view == null) return;
+    final inset = view.viewInsets.bottom / view.devicePixelRatio;
+    final opening = inset > _keyboardInset;
+    _keyboardInset = inset;
+    if (!opening) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+    });
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ratingThanksTimer?.cancel();
     _controller.removeListener(_handleTextChanged);
     _controller.dispose();

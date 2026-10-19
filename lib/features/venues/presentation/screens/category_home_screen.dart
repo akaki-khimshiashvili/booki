@@ -21,6 +21,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../auth/presentation/widgets/auth_prompt.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
+import '../../../../core/widgets/venue_rating_badge.dart';
 
 class CategoryDefinition {
   final String title;
@@ -588,7 +589,7 @@ class _PressableTileState extends State<_PressableTile> {
 /// [_RandomizerCard]: icon, a title that says exactly what the card does,
 /// a one-line description, trailing chevron. Title carries the hierarchy
 /// on its own — no eyebrow label, no badge, nothing else fighting for the
-/// eye — set in the app's own display serif ([AppTheme]'s Calistoga) so it
+/// eye — set in the app's own display serif ([AppTheme]'s Fraunces) so it
 /// reads as considered typography rather than a bolded system-font label.
 class _ActionCard extends StatelessWidget {
   final IconData icon;
@@ -806,6 +807,14 @@ class _FeaturedVenueTile extends StatelessWidget {
                   ),
                 ),
                 Positioned(
+                  top: 12,
+                  left: 12,
+                  child: VenueRatingBadge(
+                    ratingAvg: venue.ratingAvg,
+                    ratingCount: venue.ratingCount,
+                  ),
+                ),
+                Positioned(
                   left: 16,
                   right: 16,
                   bottom: 14,
@@ -917,6 +926,15 @@ class _SmallVenueTile extends StatelessWidget {
                         Colors.black.withValues(alpha: 0.7),
                       ],
                     ),
+                  ),
+                ),
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: VenueRatingBadge(
+                    ratingAvg: venue.ratingAvg,
+                    ratingCount: venue.ratingCount,
+                    compact: true,
                   ),
                 ),
                 Positioned(
