@@ -50,6 +50,11 @@ class UserProfile {
     this.cuisineInterests = const [],
     this.interestsOnboarded = false,
   });
+
+  /// Every diner needs one before using the app signed in — accounts made
+  /// with Google (and older ones) start without, and are asked for it by
+  /// ensurePhoneOnFile.
+  bool get hasPhone => phone != null && phone!.trim().isNotEmpty;
 }
 
 final userProfileProvider = FutureProvider.autoDispose<UserProfile>((
@@ -162,6 +167,25 @@ class ProfileUpdateController extends StateNotifier<AsyncValue<void>> {
       return false;
     }
     return _update({'phone': normalized});
+  }
+
+  /// The "complete your profile" step after a Google sign-in (or for an
+  /// older account without a phone): name and phone saved together.
+  Future<bool> completeProfile({
+    required String firstName,
+    required String lastName,
+    required String phone,
+  }) async {
+    final normalized = normalizePhoneNumber(phone);
+    if (normalized == null) {
+      lastErrorMessage = 'Enter a valid mobile number';
+      return false;
+    }
+    return _update({
+      'first_name': _orNull(firstName),
+      'last_name': _orNull(lastName),
+      'phone': normalized,
+    });
   }
 
   /// Saves the diner's cuisine interests. [markOnboarded] is true for the

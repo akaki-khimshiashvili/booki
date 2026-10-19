@@ -62,6 +62,8 @@ dependencies:
   flutter_local_notifications: ^22.3.0
   timezone: ^0.11.1 # absolute instants for scheduled (zonedSchedule) notifications
   vector_map_tiles: 8.0.0
+  google_sign_in: ^7.2.0
+  crypto: ^3.0.7
 
 dev_dependencies:
   flutter_test:

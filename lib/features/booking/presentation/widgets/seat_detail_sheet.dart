@@ -296,6 +296,7 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
           'not_logged_in' => l10n.bookingErrorNotLoggedIn,
           'slot_taken' => l10n.bookingErrorSlotTaken,
           'rate_limited' => l10n.bookingErrorRateLimited,
+          'phone_required' => l10n.bookingErrorPhoneRequired,
           _ => l10n.bookingErrorGeneric,
         },
       );

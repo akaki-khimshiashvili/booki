@@ -297,12 +297,19 @@ class VenueMap extends ConsumerStatefulWidget {
 class VenueMapState extends ConsumerState<VenueMap>
     with SingleTickerProviderStateMixin {
   final MapController _mapController = MapController();
-  late final AnimationController _camera = AnimationController.unbounded(
-    vsync: this,
-  );
+  // Created in initState, not lazily: a map that never glided would
+  // otherwise first build it inside dispose(), where looking up the
+  // ticker's TickerMode ancestor is no longer allowed.
+  late final AnimationController _camera;
   bool _mapReady = false;
   bool _centeredOnUser = false;
   String? _selectedId;
+
+  @override
+  void initState() {
+    super.initState();
+    _camera = AnimationController.unbounded(vsync: this);
+  }
 
   @override
   void dispose() {

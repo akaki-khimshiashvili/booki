@@ -10,6 +10,7 @@ import 'core/providers/locale_provider.dart';
 import 'core/providers/onboarding_provider.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
+import 'features/auth/presentation/screens/complete_profile_screen.dart';
 import 'features/auth/presentation/widgets/auth_prompt.dart';
 import 'core/widgets/language_switcher.dart';
 import 'features/venues/presentation/providers/venue_provider.dart';
@@ -117,6 +118,14 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate> {
       }
       return const AppShell();
     }
+
+    // Signed in without a mobile number (a first Google sign-in, or an
+    // older account): ask for it before anything else, over whatever is
+    // showing — see ensurePhoneOnFile.
+    ref.listen(userProfileProvider, (_, next) {
+      final profile = next.valueOrNull;
+      if (profile != null && !profile.hasPhone) ensurePhoneOnFile(context);
+    });
 
     // Signed in: a new account picks cuisine interests once. While the
     // profile loads (or if it fails), stay on the app rather than flashing

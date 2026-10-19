@@ -1384,4 +1384,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatSpeakerYou => 'You';
+
+  @override
+  String get authErrorAccountUsesGoogle =>
+      'This email is registered with Google. Use “Continue with Google” instead.';
+
+  @override
+  String get authErrorAccountUsesOtherProvider =>
+      'This email is registered with a different sign-in method.';
+
+  @override
+  String get authErrorAccountExists =>
+      'An account with this email already exists. Log in instead.';
+
+  @override
+  String get authErrorGoogleNotConfigured =>
+      'Google sign-in isn\'t available right now. Please use your email.';
+
+  @override
+  String get authErrorGoogleFailed =>
+      'Google sign-in failed. Please try again.';
+
+  @override
+  String get bookingErrorPhoneRequired =>
+      'Add your mobile number to your profile before booking.';
+
+  @override
+  String get completeProfileTitle => 'One last step';
+
+  @override
+  String get completeProfileSubtitle =>
+      'Add your mobile number so venues can reach you about your bookings.';
+
+  @override
+  String get completeProfileContinue => 'Continue';
+
+  @override
+  String get completeProfileSaveFailed =>
+      'Couldn\'t save your details. Please try again.';
 }

@@ -149,9 +149,12 @@ The app reads its Supabase connection details from a `.env` file in the project 
    ```env
    SUPABASE_URL=your-project-url-here
    SUPABASE_ANON_KEY=your-anon-public-key-here
+   GOOGLE_WEB_CLIENT_ID=your-google-web-client-id
    ```
 
-> ⚠️ **Security note:** This `.env` file gets bundled *inside* the app itself (see `pubspec.yaml`), so anything in it could be extracted from the installed app by a determined user. Only put the `SUPABASE_URL` and `SUPABASE_ANON_KEY` in it. **Never** put your `SUPABASE_SERVICE_ROLE_KEY` or `OPENAI_API_KEY` in this file — those belong only in the Supabase Edge Function secrets from step 8.4, which run on the server, not on the phone.
+   `GOOGLE_WEB_CLIENT_ID` is needed for "Continue with Google". Ask the project owner for it, and see [GOOGLE_SIGN_IN.md](GOOGLE_SIGN_IN.md) for the rest of the Google setup, including registering your debug SHA-1 / iOS config.
+
+> ⚠️ **Security note:** This `.env` file gets bundled *inside* the app itself (see `pubspec.yaml`), so anything in it could be extracted from the installed app by a determined user. Only put the `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `GOOGLE_WEB_CLIENT_ID` in it. **Never** put your `SUPABASE_SERVICE_ROLE_KEY` or `OPENAI_API_KEY` in this file — those belong only in the Supabase Edge Function secrets from step 8.4, which run on the server, not on the phone.
 
 ---
 

@@ -1,0 +1,10 @@
+// Copy to ios/Flutter/GoogleSignIn.xcconfig (git-ignored) and fill in the
+// iOS OAuth client from Google Cloud Console (APIs & Services > Credentials,
+// type "iOS", bundle ID = this app's PRODUCT_BUNDLE_IDENTIFIER).
+//
+// Info.plist reads both: GIDClientID for the Google SDK, and the reversed ID
+// as a URL scheme so Google can hand the sign-in back to the app.
+// The web client ID (the "server" client Supabase verifies tokens for) goes
+// in .env as GOOGLE_WEB_CLIENT_ID, not here.
+GOOGLE_IOS_CLIENT_ID = 1234567890-abcdefg.apps.googleusercontent.com
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.1234567890-abcdefg

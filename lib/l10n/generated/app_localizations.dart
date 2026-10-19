@@ -2473,6 +2473,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You'**
   String get chatSpeakerYou;
+
+  /// No description provided for @authErrorAccountUsesGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'This email is registered with Google. Use “Continue with Google” instead.'**
+  String get authErrorAccountUsesGoogle;
+
+  /// No description provided for @authErrorAccountUsesOtherProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'This email is registered with a different sign-in method.'**
+  String get authErrorAccountUsesOtherProvider;
+
+  /// No description provided for @authErrorAccountExists.
+  ///
+  /// In en, this message translates to:
+  /// **'An account with this email already exists. Log in instead.'**
+  String get authErrorAccountExists;
+
+  /// No description provided for @authErrorGoogleNotConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Google sign-in isn\'t available right now. Please use your email.'**
+  String get authErrorGoogleNotConfigured;
+
+  /// No description provided for @authErrorGoogleFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Google sign-in failed. Please try again.'**
+  String get authErrorGoogleFailed;
+
+  /// No description provided for @bookingErrorPhoneRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your mobile number to your profile before booking.'**
+  String get bookingErrorPhoneRequired;
+
+  /// No description provided for @completeProfileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'One last step'**
+  String get completeProfileTitle;
+
+  /// No description provided for @completeProfileSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your mobile number so venues can reach you about your bookings.'**
+  String get completeProfileSubtitle;
+
+  /// No description provided for @completeProfileContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get completeProfileContinue;
+
+  /// No description provided for @completeProfileSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save your details. Please try again.'**
+  String get completeProfileSaveFailed;
 }
 
 class _AppLocalizationsDelegate

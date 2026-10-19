@@ -645,5 +645,15 @@
   "seatMapFormText": "Tell Booki AI how many of you are coming and when — it will find the right table. You can view the live seats from there too.",
   "copyConversationTooltip": "Copy conversation",
   "chatCopied": "Conversation copied",
-  "chatSpeakerYou": "You"
+  "chatSpeakerYou": "You",
+  "authErrorAccountUsesGoogle": "This email is registered with Google. Use “Continue with Google” instead.",
+  "authErrorAccountUsesOtherProvider": "This email is registered with a different sign-in method.",
+  "authErrorAccountExists": "An account with this email already exists. Log in instead.",
+  "authErrorGoogleNotConfigured": "Google sign-in isn't available right now. Please use your email.",
+  "authErrorGoogleFailed": "Google sign-in failed. Please try again.",
+  "bookingErrorPhoneRequired": "Add your mobile number to your profile before booking.",
+  "completeProfileTitle": "One last step",
+  "completeProfileSubtitle": "Add your mobile number so venues can reach you about your bookings.",
+  "completeProfileContinue": "Continue",
+  "completeProfileSaveFailed": "Couldn't save your details. Please try again."
 }
