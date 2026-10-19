@@ -75,6 +75,7 @@ class AuthController extends StateNotifier<AsyncValue<void>> {
     }
   }
 
+  /// Closing Google's account picker just returns to the form — no error.
   Future<bool> signInWithGoogle() async {
     state = const AsyncLoading();
     try {
@@ -82,7 +83,9 @@ class AuthController extends StateNotifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return true;
     } on AppFailure catch (e, st) {
-      state = AsyncError(e, st);
+      state = e.code == AuthFailureCodes.googleCancelled
+          ? const AsyncData(null)
+          : AsyncError(e, st);
       return false;
     }
   }

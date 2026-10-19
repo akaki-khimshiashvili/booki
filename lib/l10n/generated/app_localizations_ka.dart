@@ -1383,4 +1383,42 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get chatSpeakerYou => 'თქვენ';
+
+  @override
+  String get authErrorAccountUsesGoogle =>
+      'ეს ელფოსტა Google-ით არის დარეგისტრირებული. გამოიყენეთ „გაგრძელება Google-ით“.';
+
+  @override
+  String get authErrorAccountUsesOtherProvider =>
+      'ეს ელფოსტა სხვა მეთოდით არის დარეგისტრირებული.';
+
+  @override
+  String get authErrorAccountExists =>
+      'ამ ელფოსტით ანგარიში უკვე არსებობს. შედით ანგარიშზე.';
+
+  @override
+  String get authErrorGoogleNotConfigured =>
+      'Google-ით შესვლა ახლა მიუწვდომელია. გამოიყენეთ ელფოსტა.';
+
+  @override
+  String get authErrorGoogleFailed =>
+      'Google-ით შესვლა ვერ მოხერხდა. სცადეთ თავიდან.';
+
+  @override
+  String get bookingErrorPhoneRequired =>
+      'დაჯავშნამდე პროფილში დაამატეთ მობილურის ნომერი.';
+
+  @override
+  String get completeProfileTitle => 'ბოლო ნაბიჯი';
+
+  @override
+  String get completeProfileSubtitle =>
+      'დაამატეთ მობილურის ნომერი, რომ დაწესებულებამ ჯავშანთან დაკავშირებით დაგიკავშირდეთ.';
+
+  @override
+  String get completeProfileContinue => 'გაგრძელება';
+
+  @override
+  String get completeProfileSaveFailed =>
+      'მონაცემები ვერ შეინახა. სცადეთ თავიდან.';
 }

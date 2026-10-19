@@ -48,3 +48,9 @@ app.*.map.json
 
 .env
 /android/build/
+
+# Signing keys and local Google sign-in config
+/android/key.properties
+*.jks
+*.keystore
+/ios/Flutter/GoogleSignIn.xcconfig

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../auth_failure_message.dart';
 import '../providers/auth_provider.dart';
+import '../../data/auth_repository.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/utils/phone_number.dart';
@@ -75,6 +77,43 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  void _signInWithGoogle() {
+    ref.read(authControllerProvider.notifier).signInWithGoogle();
+  }
+
+  /// Shows why a request failed and, when the account behind the email
+  /// was made another way, moves the form toward that way.
+  void _showAuthError(Object error) {
+    final l10n = AppLocalizations.of(context)!;
+    final code = error is AppFailure ? error.code : null;
+
+    // Sign-up on an email that already has a password account: over to
+    // log-in, email kept.
+    if (code == AuthFailureCodes.accountExists && _isSignUp) {
+      setState(() => _isSignUp = false);
+    }
+
+    final offerGoogle =
+        code == AuthFailureCodes.accountUsesGoogle &&
+        AuthRepository.isGoogleSignInSupported;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(authFailureMessage(l10n, error)),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: offerGoogle ? 8 : 4),
+          action: offerGoogle
+              ? SnackBarAction(
+                  label: l10n.continueWithGoogle,
+                  textColor: Colors.white,
+                  onPressed: _signInWithGoogle,
+                )
+              : null,
+        ),
+      );
+  }
+
   /// Onboarding only ever shows once per device (OnboardingGate in
   /// main.dart) — this is the one way back to it for anyone who's already
   /// past that, logged-out visitors included, so it lives right here on
@@ -107,23 +146,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // Opened on top of the app (a guest tapped something that needs an
     // account): once they're signed in, step aside and hand them straight
     // back to what they were doing.
+    // Removed rather than popped if something (the phone prompt) has
+    // already been pushed above it, so that doesn't get closed instead.
     ref.listen(authStateProvider, (previous, next) {
       final signedIn = next.valueOrNull?.session != null;
       final navigator = Navigator.of(context);
-      if (signedIn && navigator.canPop()) navigator.pop(true);
+      final route = ModalRoute.of(context);
+      if (!signedIn || route == null || !navigator.canPop()) return;
+      if (route.isCurrent) {
+        navigator.pop(true);
+      } else {
+        navigator.removeRoute(route);
+      }
     });
 
     ref.listen(authControllerProvider, (previous, next) {
-      next.whenOrNull(
-        error: (error, _) {
-          final message = error is AppFailure
-              ? error.message
-              : 'Something went wrong';
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(message), backgroundColor: Colors.red),
-          );
-        },
-      );
+      next.whenOrNull(error: (error, _) => _showAuthError(error));
     });
 
     return Scaffold(
@@ -183,7 +221,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Expanded(
-                                      child: _LuxuryField(
+                                      child: LuxuryField(
                                         controller: _firstNameController,
                                         label: l10n.firstName,
                                         keyboardType: TextInputType.name,
@@ -202,7 +240,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
-                                      child: _LuxuryField(
+                                      child: LuxuryField(
                                         controller: _lastNameController,
                                         label: l10n.lastName,
                                         keyboardType: TextInputType.name,
@@ -224,7 +262,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               )
                             : const SizedBox(width: double.infinity),
                       ),
-                      _LuxuryField(
+                      LuxuryField(
                         controller: _emailController,
                         label: l10n.email,
                         keyboardType: TextInputType.emailAddress,
@@ -253,7 +291,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         child: _isSignUp
                             ? Padding(
                                 padding: const EdgeInsets.only(top: 18),
-                                child: _LuxuryField(
+                                child: LuxuryField(
                                   controller: _phoneController,
                                   label: l10n.phoneNumber,
                                   hintText: l10n.phoneHint,
@@ -277,7 +315,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             : const SizedBox(width: double.infinity),
                       ),
                       const SizedBox(height: 18),
-                      _LuxuryField(
+                      LuxuryField(
                         controller: _passwordController,
                         label: l10n.password,
                         obscureText: _obscurePassword,
@@ -325,7 +363,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ] else
                         const SizedBox(height: 8),
                       const SizedBox(height: 8),
-                      _GoldButton(
+                      GoldButton(
                         label: _isSignUp ? l10n.signUp : l10n.logIn,
                         isLoading: isLoading,
                         onTap: _submit,
@@ -358,16 +396,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          _SocialButton(
-                            icon: FontAwesomeIcons.google,
-                            iconColor: const Color(0xFF4285F4),
-                            tooltip: l10n.continueWithGoogle,
-                            enabled: !isLoading,
-                            onTap: () => ref
-                                .read(authControllerProvider.notifier)
-                                .signInWithGoogle(),
-                          ),
-                          const SizedBox(width: 20),
+                          // Native Google sign-in: Android and iOS only.
+                          if (AuthRepository.isGoogleSignInSupported) ...[
+                            _SocialButton(
+                              icon: FontAwesomeIcons.google,
+                              iconColor: const Color(0xFF4285F4),
+                              tooltip: l10n.continueWithGoogle,
+                              enabled: !isLoading,
+                              onTap: _signInWithGoogle,
+                            ),
+                            const SizedBox(width: 20),
+                          ],
                           _SocialButton(
                             icon: FontAwesomeIcons.facebookF,
                             iconColor: const Color(0xFF1877F2),
@@ -487,7 +526,7 @@ class _HeroHeader extends StatelessWidget {
 /// A text field with its label as a plain line of text sitting above the
 /// box — not Material's floating label (which shrinks into the border) —
 /// matching the reference design exactly. Filled, rounded, no glow.
-class _LuxuryField extends StatelessWidget {
+class LuxuryField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
   final bool enabled;
@@ -501,7 +540,8 @@ class _LuxuryField extends StatelessWidget {
   final String? Function(String?)? validator;
   final void Function(String)? onFieldSubmitted;
 
-  const _LuxuryField({
+  const LuxuryField({
+    super.key,
     required this.controller,
     required this.label,
     this.enabled = true,
@@ -595,12 +635,13 @@ class _LuxuryField extends StatelessWidget {
 }
 
 /// The gold pill CTA — flat, no glow/shadow.
-class _GoldButton extends StatelessWidget {
+class GoldButton extends StatelessWidget {
   final String label;
   final bool isLoading;
   final VoidCallback onTap;
 
-  const _GoldButton({
+  const GoldButton({
+    super.key,
     required this.label,
     required this.isLoading,
     required this.onTap,

@@ -8,6 +8,7 @@ Setting up the project from scratch, including the Supabase backend? Use one of 
 
 - [SETUP_MAC_IOS.md](SETUP_MAC_IOS.md) — setup on **macOS**, running on **iOS** (Simulator or iPhone)
 - [SETUP_WINDOWS_ANDROID.md](SETUP_WINDOWS_ANDROID.md) — setup on **Windows**, running on **Android** (Emulator or physical device)
+- [GOOGLE_SIGN_IN.md](GOOGLE_SIGN_IN.md) — Google sign-in setup (Google Cloud, Supabase, debug & release signing)
 
 ## Getting Started
 

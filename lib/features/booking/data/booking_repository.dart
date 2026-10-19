@@ -108,10 +108,14 @@ class BookingRepository {
       // The booking rate limit (20260914120000_booking_rate_limit.sql)
       // raises a plain P0001 — tagged here so the app can say it in the
       // diner's language instead of showing the database's English text.
+      // Same for the phone-on-file check
+      // (20261019120000_google_sign_in_and_required_phone.sql).
       throw AppFailure(
         e.message,
         code: e.message.contains('Too many booking requests')
             ? 'rate_limited'
+            : e.message.startsWith('phone_required')
+            ? 'phone_required'
             : e.code,
       );
     }

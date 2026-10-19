@@ -5,6 +5,7 @@ import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../screens/complete_profile_screen.dart';
 import '../screens/login_screen.dart';
 
 /// What a guest was trying to do when they hit something that needs an
@@ -93,18 +94,24 @@ Future<bool> requireSignIn(
 }
 
 /// Opens log-in (or sign-up) on top of whatever the guest was doing. It
-/// closes itself once they're signed in. Returns whether they are now.
+/// closes itself once they're signed in. Returns whether they are now —
+/// with a mobile number on file, so whatever they tapped (booking above
+/// all) never carries on for an account that still needs one (a first
+/// Google sign-in).
 Future<bool> openAuthScreen(
   BuildContext context, {
   required bool signUp,
 }) async {
-  await Navigator.of(context, rootNavigator: true).push(
+  final navigator = Navigator.of(context, rootNavigator: true);
+  await navigator.push(
     MaterialPageRoute<bool>(
       fullscreenDialog: true,
       builder: (_) => LoginScreen(initialSignUp: signUp),
     ),
   );
-  return _isSignedIn;
+  if (!_isSignedIn) return false;
+  if (!navigator.mounted) return true;
+  return ensurePhoneOnFile(navigator.context);
 }
 
 /// The sheet: what signing in unlocks for the thing they just tapped, then
