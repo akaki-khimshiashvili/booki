@@ -10,6 +10,7 @@ import '../providers/favorites_provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../auth/presentation/widgets/auth_prompt.dart';
 import '../widgets/favorite_venue_card.dart';
+import '../../../../core/widgets/load_error_view.dart';
 
 /// Saved venues — each shown as a [FavoriteVenueCard]: a themed cover photo
 /// with a "Book a table" action fused to its bottom, so reserving a saved
@@ -153,6 +154,6 @@ class _ErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(child: Text('Failed to load favorites: $error'));
+    return LoadErrorView(error: error);
   }
 }

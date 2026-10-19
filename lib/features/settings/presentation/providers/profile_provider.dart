@@ -1,6 +1,7 @@
 // lib/features/settings/presentation/providers/profile_provider.dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/cache/disk_cache.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/utils/phone_number.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -57,29 +58,40 @@ class UserProfile {
   bool get hasPhone => phone != null && phone!.trim().isNotEmpty;
 }
 
-final userProfileProvider = FutureProvider.autoDispose<UserProfile>((
-  ref,
-) async {
+String _profileCacheKey(String userId) =>
+    '${DiskCache.userPrefix}${userId}_profile';
+
+/// The signed-in diner's profile, saved on the device: the last known
+/// copy shows instantly (and offline), then the fresh one replaces it.
+/// Every edit goes through [ProfileUpdateController], which drops the
+/// saved copy first — so what's shown right after an edit is never stale.
+final userProfileProvider = StreamProvider.autoDispose<UserProfile>((ref) {
   // Reloads for whoever is signed in; a guest has no profile.
   ref.watch(currentUserIdProvider);
   final client = SupabaseConfig.client;
   final user = client.auth.currentUser;
 
   if (user == null) {
-    throw Exception('Not logged in');
+    return Stream.error(Exception('Not logged in'));
   }
 
-  final data = await client
-      .from('profiles')
-      .select(
-        'first_name, last_name, full_name, username, name_display, '
-        'public_name, phone, cuisine_interests, interests_onboarded',
-      )
-      .eq('id', user.id)
-      .single();
+  return cachedQuery(
+    key: _profileCacheKey(user.id),
+    fetch: () => client
+        .from('profiles')
+        .select(
+          'first_name, last_name, full_name, username, name_display, '
+          'public_name, phone, cuisine_interests, interests_onboarded',
+        )
+        .eq('id', user.id)
+        .single(),
+    parse: (raw) => _parseProfile(raw as Map<String, dynamic>, user.email),
+  );
+});
 
+UserProfile _parseProfile(Map<String, dynamic> data, String? email) {
   return UserProfile(
-    email: user.email ?? '',
+    email: email ?? '',
     firstName: data['first_name'] as String?,
     lastName: data['last_name'] as String?,
     fullName: data['full_name'] as String?,
@@ -92,7 +104,7 @@ final userProfileProvider = FutureProvider.autoDispose<UserProfile>((
         .toList(),
     interestsOnboarded: data['interests_onboarded'] as bool? ?? false,
   );
-});
+}
 
 final profileUpdateProvider =
     StateNotifierProvider<ProfileUpdateController, AsyncValue<void>>((ref) {
@@ -118,6 +130,7 @@ class ProfileUpdateController extends StateNotifier<AsyncValue<void>> {
       if (userId == null) throw Exception('Not logged in');
 
       await client.from('profiles').update(fields).eq('id', userId);
+      await DiskCache.remove(_profileCacheKey(userId));
 
       state = const AsyncData(null);
       _ref.invalidate(userProfileProvider);

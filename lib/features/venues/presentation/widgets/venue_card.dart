@@ -1,4 +1,5 @@
 // lib/features/venues/presentation/widgets/venue_card.dart
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../data/venue_detail_model.dart';
 import '../../data/venue_model.dart';
@@ -77,8 +78,10 @@ class VenueCard extends StatelessWidget {
                       venue.isOpen ? _identityMatrix : _greyscaleMatrix,
                     ),
                     child: venue.coverImageUrl != null
-                        ? Image.network(
-                            venue.coverImageUrl!,
+                        ? Image(
+                            image: CachedNetworkImageProvider(
+                              venue.coverImageUrl!,
+                            ),
                             fit: BoxFit.cover,
                             loadingBuilder: (context, child, progress) {
                               if (progress == null) return child;
@@ -288,8 +291,8 @@ class _MatchedDishBadge extends StatelessWidget {
               width: 24,
               height: 24,
               child: photoUrl != null
-                  ? Image.network(
-                      photoUrl,
+                  ? Image(
+                      image: CachedNetworkImageProvider(photoUrl),
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) =>
                           const _DishFallbackIcon(),

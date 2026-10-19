@@ -1434,4 +1434,20 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get completeProfileSaveFailed =>
       'მონაცემები ვერ შეინახა. სცადეთ თავიდან.';
+
+  @override
+  String get loadErrorOfflineTitle => 'ინტერნეტი არ არის';
+
+  @override
+  String get loadErrorOfflineBody =>
+      'დაუკავშირდით ინტერნეტს ამის სანახავად. უკვე ნანახი ადგილები ინტერნეტის გარეშეც მუშაობს.';
+
+  @override
+  String get loadErrorTitle => 'ვერ ჩაიტვირთა';
+
+  @override
+  String get loadErrorBody => 'რაღაც შეცდომა მოხდა. სცადეთ თავიდან.';
+
+  @override
+  String get loadErrorRetry => 'თავიდან ცდა';
 }

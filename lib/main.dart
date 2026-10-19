@@ -24,6 +24,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'features/onboarding/presentation/screens/cuisine_interest_screen.dart';
 import 'features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'features/settings/presentation/providers/profile_provider.dart';
+import 'core/widgets/load_error_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -224,7 +225,10 @@ class HomeScreen extends ConsumerWidget {
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (err, _) => Center(child: Text('Failed to load venues: $err')),
+          error: (err, _) => LoadErrorView(
+            error: err,
+            onRetry: () => ref.invalidate(venuesProvider),
+          ),
         ),
       ),
     );

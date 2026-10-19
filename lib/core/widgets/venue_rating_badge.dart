@@ -83,11 +83,17 @@ class VenueRatingInline extends StatelessWidget {
       children: [
         const Icon(Icons.star_rounded, size: 14, color: _kStarColor),
         const SizedBox(width: 3),
-        Text(
-          hasRatings ? '${ratingAvg.toStringAsFixed(1)} ($ratingCount)' : 'New',
-          style: theme.textTheme.bodySmall?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: theme.colorScheme.onSurface,
+        Flexible(
+          child: Text(
+            hasRatings
+                ? '${ratingAvg.toStringAsFixed(1)} ($ratingCount)'
+                : 'New',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.onSurface,
+            ),
           ),
         ),
       ],

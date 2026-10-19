@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -15,6 +16,7 @@ import '../../../../core/utils/apple_spring.dart';
 import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
+import '../../data/cached_map_style.dart';
 import '../../data/venue_map_pin.dart';
 import '../providers/venue_provider.dart';
 import '../screens/venue_detail_screen.dart';
@@ -34,10 +36,12 @@ const double _kInitialZoom = 13;
 const String _kLightStyle = 'https://tiles.openfreemap.org/styles/liberty';
 const String _kDarkStyle = 'https://tiles.openfreemap.org/styles/dark';
 
-/// The map style (colors, layers, where tiles come from), fetched once per
-/// app run and shared by every map — not re-downloaded per screen.
+/// The map style (colors, layers, where tiles come from), loaded once per
+/// app run and shared by every map — not re-downloaded per screen. Saved
+/// on the device, so the map opens instantly and still draws offline (see
+/// readCachedMapStyle).
 final _mapStyleProvider = FutureProvider.family<vmt.Style, bool>((ref, dark) {
-  return vmt.StyleReader(uri: dark ? _kDarkStyle : _kLightStyle).read();
+  return readCachedMapStyle(dark ? _kDarkStyle : _kLightStyle);
 });
 
 /// The app's base map, in the palette people know from Google/Apple Maps
@@ -885,8 +889,8 @@ class _PinPopup extends StatelessWidget {
                           width: 72,
                           height: 72,
                           child: photoUrl != null
-                              ? Image.network(
-                                  photoUrl,
+                              ? Image(
+                                  image: CachedNetworkImageProvider(photoUrl),
                                   fit: BoxFit.cover,
                                   loadingBuilder: (context, child, progress) {
                                     if (progress == null) return child;

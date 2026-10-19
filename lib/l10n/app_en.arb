@@ -659,5 +659,10 @@
   "completeProfileTitle": "One last step",
   "completeProfileSubtitle": "Add your mobile number so venues can reach you about your bookings.",
   "completeProfileContinue": "Continue",
-  "completeProfileSaveFailed": "Couldn't save your details. Please try again."
+  "completeProfileSaveFailed": "Couldn't save your details. Please try again.",
+  "loadErrorOfflineTitle": "You're offline",
+  "loadErrorOfflineBody": "Connect to the internet to see this. Places you've already opened still work offline.",
+  "loadErrorTitle": "Couldn't load this",
+  "loadErrorBody": "Something went wrong on our side. Please try again.",
+  "loadErrorRetry": "Try again"
 }

@@ -1,5 +1,6 @@
 // lib/features/venues/presentation/widgets/venue_preview_page.dart
 import 'dart:ui';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/venue_detail_provider.dart';
@@ -15,6 +16,7 @@ import '../../../ai_chat/presentation/widgets/chat_venue_card.dart'
     show ChatBookingScope;
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../favorites/presentation/widgets/favorite_button.dart';
+import '../../../../core/widgets/load_error_view.dart';
 
 /// Pushes [VenuePreviewPage] with a custom transition: the venue's cover
 /// photo (tagged [heroTag] on both ends) flies from wherever it was tapped
@@ -129,8 +131,11 @@ class VenuePreviewPage extends ConsumerWidget {
                   ),
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
-                  error: (err, _) =>
-                      Center(child: Text('Failed to load venue: $err')),
+                  error: (err, _) => LoadErrorView(
+                    error: err,
+                    onRetry: () =>
+                        ref.invalidate(venueDetailProvider(venueId)),
+                  ),
                 ),
                 Positioned(
                   top: 12,
@@ -354,8 +359,8 @@ class _CoverPhoto extends StatelessWidget {
                     initialIndex: mediaList.indexOf(coverItem),
                   ),
                 ),
-                child: Image.network(
-                  coverItem.url,
+                child: Image(
+                  image: CachedNetworkImageProvider(coverItem.url),
                   fit: BoxFit.cover,
                   loadingBuilder: (context, child, progress) {
                     if (progress == null) return child;

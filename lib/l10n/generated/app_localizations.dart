@@ -2557,6 +2557,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t save your details. Please try again.'**
   String get completeProfileSaveFailed;
+
+  /// No description provided for @loadErrorOfflineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline'**
+  String get loadErrorOfflineTitle;
+
+  /// No description provided for @loadErrorOfflineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to the internet to see this. Places you\'ve already opened still work offline.'**
+  String get loadErrorOfflineBody;
+
+  /// No description provided for @loadErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this'**
+  String get loadErrorTitle;
+
+  /// No description provided for @loadErrorBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong on our side. Please try again.'**
+  String get loadErrorBody;
+
+  /// No description provided for @loadErrorRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get loadErrorRetry;
 }
 
 class _AppLocalizationsDelegate

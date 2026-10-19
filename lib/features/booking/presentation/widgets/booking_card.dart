@@ -1,5 +1,6 @@
 // lib/features/booking/presentation/widgets/booking_card.dart
 import 'dart:ui';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/booking_item_model.dart';
@@ -434,8 +435,8 @@ class _BookingHeroState extends State<_BookingHero> {
         ),
       );
     } else if (cover != null) {
-      image = Image.network(
-        cover,
+      image = Image(
+        image: CachedNetworkImageProvider(cover),
         fit: BoxFit.cover,
         loadingBuilder: (context, child, progress) {
           if (progress == null) return child;
@@ -1276,8 +1277,8 @@ class _VenueThumbnail extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
       ),
       child: url != null
-          ? Image.network(
-              url,
+          ? Image(
+              image: CachedNetworkImageProvider(url),
               fit: BoxFit.cover,
               loadingBuilder: (context, child, progress) {
                 if (progress == null) return child;

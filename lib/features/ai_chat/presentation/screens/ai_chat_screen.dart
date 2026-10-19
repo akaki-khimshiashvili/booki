@@ -27,6 +27,7 @@ import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/chat_models.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../venues/presentation/widgets/randomizer_dialog.dart';
 
 class ChatMessage {
@@ -120,6 +121,11 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
   final Set<String> _ratingSettledConversations = {};
   Timer? _ratingThanksTimer;
 
+  // An opened past conversation: its saved copy, then the fresh one.
+  // Cancelled as soon as the diner sends, starts a new chat or opens
+  // another one, so a late refresh can never overwrite what's on screen.
+  StreamSubscription<Object?>? _historySubscription;
+
   int get _userMessageCount => _messages.where((m) => m.isUser).length;
 
   // Last seen keyboard height, so [didChangeMetrics] can tell the keyboard
@@ -161,6 +167,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _historySubscription?.cancel();
     _ratingThanksTimer?.cancel();
     _controller.removeListener(_handleTextChanged);
     _controller.dispose();
@@ -224,6 +231,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     // collapse it once the message is out. Done before the composer is
     // cleared, so the clear isn't pushed to a still-attached keyboard.
     _dismissKeyboard();
+    _historySubscription?.cancel();
     setState(() {
       _messages.add(ChatMessage(text: text, isUser: true));
       _sending = true;
@@ -469,6 +477,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
 
   void _startNewChat() {
     final l10n = AppLocalizations.of(context)!;
+    _historySubscription?.cancel();
     setState(() {
       _resetRatingPrompt();
       _conversationId = null;
@@ -484,7 +493,11 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     });
   }
 
+  /// Opens a past conversation. It's saved on the device, so the saved
+  /// copy shows instantly (and offline); the fresh copy from the server
+  /// then replaces it if anything changed.
   Future<void> _selectHistoryChat(String chatId) async {
+    _historySubscription?.cancel();
     setState(() {
       _resetRatingPrompt();
       _conversationId = chatId;
@@ -492,46 +505,55 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
       _messages.clear();
     });
 
-    try {
-      final repo = ref.read(chatRepositoryProvider);
-      final stored = await repo.fetchMessages(chatId);
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return;
+    final repo = ref.read(chatRepositoryProvider);
+    var firstLoad = true;
 
-      final allVenueIds = stored
-          .expand((m) => m.recommendedVenueIds)
-          .toSet()
-          .toList();
-      final venues = await repo.fetchVenuesByIds(allVenueIds);
-      final venuesById = {for (final v in venues) v.id: v};
-
-      if (!mounted) return;
-      setState(() {
-        _messages.addAll(
-          stored.map(
-            (m) => ChatMessage(
-              text: m.content,
-              isUser: m.isUser,
-              venues: m.recommendedVenueIds
-                  .map((id) => venuesById[id])
-                  .whereType<RecommendedVenue>()
-                  .toList(),
-              hadSuggestedSeat: m.hadSuggestedSeat,
-              animateIn: false,
-            ),
-          ),
+    _historySubscription = repo
+        .watchConversation(userId: userId, conversationId: chatId)
+        .listen(
+          (conversation) {
+            if (!mounted || _conversationId != chatId) return;
+            final venuesById = {for (final v in conversation.venues) v.id: v};
+            setState(() {
+              _messages
+                ..clear()
+                ..addAll(
+                  conversation.messages.map(
+                    (m) => ChatMessage(
+                      text: m.content,
+                      isUser: m.isUser,
+                      venues: m.recommendedVenueIds
+                          .map((id) => venuesById[id])
+                          .whereType<RecommendedVenue>()
+                          .toList(),
+                      hadSuggestedSeat: m.hadSuggestedSeat,
+                      animateIn: false,
+                    ),
+                  ),
+                );
+            });
+            if (firstLoad) {
+              firstLoad = false;
+              _scrollToBottom();
+            }
+          },
+          onError: (Object e) {
+            // Only reached with nothing saved to fall back on.
+            if (!mounted || _conversationId != chatId) return;
+            setState(() {
+              _messages.add(
+                ChatMessage(
+                  text: AppLocalizations.of(
+                    context,
+                  )!.aiChatLoadConversationFailed,
+                  isUser: false,
+                ),
+              );
+            });
+          },
         );
-      });
-      _scrollToBottom();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _messages.add(
-          ChatMessage(
-            text: AppLocalizations.of(context)!.aiChatLoadConversationFailed,
-            isUser: false,
-          ),
-        );
-      });
-    }
   }
 
   Future<void> _deleteChat(String chatId) async {
@@ -539,6 +561,11 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     try {
       final repo = ref.read(chatRepositoryProvider);
       await repo.deleteConversation(chatId);
+      final userId = ref.read(currentUserIdProvider);
+      if (userId != null) {
+        await repo.forgetConversation(userId, chatId);
+        await repo.forgetConversations(userId);
+      }
 
       if (_conversationId == chatId) {
         _startNewChat();

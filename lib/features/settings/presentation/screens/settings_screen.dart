@@ -16,6 +16,7 @@ import '../../../onboarding/presentation/screens/cuisine_interest_screen.dart';
 import '../../../onboarding/presentation/screens/onboarding_screen.dart';
 import '../providers/profile_provider.dart';
 import '../widgets/delete_account_dialog.dart';
+import '../../../../core/widgets/load_error_view.dart';
 
 const _themeModes = [ThemeMode.light, ThemeMode.dark, ThemeMode.system];
 
@@ -148,9 +149,9 @@ class SettingsScreen extends ConsumerWidget {
                       padding: EdgeInsets.all(16),
                       child: Center(child: CircularProgressIndicator()),
                     ),
-                    error: (err, _) => Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text('Failed to load profile: $err'),
+                    error: (err, _) => LoadErrorView(
+                      error: err,
+                      onRetry: () => ref.invalidate(userProfileProvider),
                     ),
                   ),
           ),

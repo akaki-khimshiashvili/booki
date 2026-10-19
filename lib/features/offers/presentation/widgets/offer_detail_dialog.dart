@@ -1,4 +1,5 @@
 // lib/features/offers/presentation/widgets/offer_detail_dialog.dart
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -101,8 +102,10 @@ class _OfferDetailDialogState extends State<OfferDetailDialog> {
                     AspectRatio(
                       aspectRatio: 16 / 9,
                       child: offer.displayImageUrl != null
-                          ? Image.network(
-                              offer.displayImageUrl!,
+                          ? Image(
+                              image: CachedNetworkImageProvider(
+                                offer.displayImageUrl!,
+                              ),
                               fit: BoxFit.cover,
                               loadingBuilder: (context, child, progress) {
                                 if (progress == null) return child;

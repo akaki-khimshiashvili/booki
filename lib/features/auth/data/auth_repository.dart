@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/cache/disk_cache.dart';
 import '../../../core/config/supabase_config.dart';
 import '../../../core/error/failure.dart';
 
@@ -294,6 +295,9 @@ class AuthRepository {
   }
 
   Future<void> signOut() async {
+    // Personal data saved on the device (profile, chats) goes with the
+    // session — cleared first, so it's gone even if the server call fails.
+    await DiskCache.clearUserData();
     await _client.auth.signOut();
   }
 

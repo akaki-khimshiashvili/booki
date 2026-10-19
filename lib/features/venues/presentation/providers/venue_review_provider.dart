@@ -56,6 +56,7 @@ class ReviewSubmissionController extends StateNotifier<AsyncValue<void>> {
         comment: comment,
         isAnonymous: isAnonymous,
       );
+      await repo.forgetVenueDetail(venueId);
       state = const AsyncData(null);
       _ref.invalidate(venueReviewsProvider(venueId));
       _ref.invalidate(venueDetailProvider(venueId));
@@ -74,6 +75,7 @@ class ReviewSubmissionController extends StateNotifier<AsyncValue<void>> {
     try {
       final repo = _ref.read(venueRepositoryProvider);
       await repo.deleteReview(reviewId);
+      await repo.forgetVenueDetail(venueId);
       state = const AsyncData(null);
       _ref.invalidate(venueReviewsProvider(venueId));
       _ref.invalidate(venueDetailProvider(venueId));

@@ -70,21 +70,20 @@ Widget _harness({
   _closedWithoutResult = false;
   return ProviderScope(
     overrides: [
-      venuesProvider.overrideWith((ref) async => _venues),
+      venuesProvider.overrideWith((ref) => Stream.value(_venues)),
       allCuisinesProvider.overrideWith(
-        (ref) async => ['georgian', 'italian', 'japanese', 'mexican'],
+        (ref) => Stream.value(['georgian', 'italian', 'japanese', 'mexican']),
       ),
       districtsProvider.overrideWith(
-        (ref) async => [
+        (ref) => Stream.value([
           (id: 'd1', name: 'Vake'),
           (id: 'd2', name: 'Saburtalo'),
           (id: 'd3', name: 'Old Town'),
-        ],
+        ]),
       ),
       userProfileProvider.overrideWith(
-        (ref) async => UserProfile(
-          email: 'diner@example.com',
-          cuisineInterests: interests,
+        (ref) => Stream.value(
+          UserProfile(email: 'diner@example.com', cuisineInterests: interests),
         ),
       ),
     ],

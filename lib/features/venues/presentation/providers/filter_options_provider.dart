@@ -5,22 +5,26 @@ import '../../../../core/providers/locale_provider.dart';
 import '../../data/venue_detail_model.dart';
 import 'venue_provider.dart';
 
-final allCuisinesProvider = FutureProvider.autoDispose<List<String>>((
-  ref,
-) async {
+// Cuisines, districts and the dish index are all saved on the device —
+// shown instantly from the last saved copy, then refreshed.
+final allCuisinesProvider = StreamProvider.autoDispose<List<String>>((ref) {
   final repo = ref.watch(venueRepositoryProvider);
-  final rows = await repo.fetchAllCuisines();
-  return rows.map((r) => r['name'] as String).toList();
+  return repo.watchAllCuisines().map(
+    (rows) => rows.map((r) => r['name'] as String).toList(),
+  );
 });
 
 final districtsProvider =
-    FutureProvider.autoDispose<List<({String id, String name})>>((ref) async {
+    StreamProvider.autoDispose<List<({String id, String name})>>((ref) {
       final locale = ref.watch(localeControllerProvider) ?? const Locale('en');
       final repo = ref.watch(venueRepositoryProvider);
-      final rows = await repo.fetchDistricts(languageCode: locale.languageCode);
-      return rows
-          .map((r) => (id: r['id'] as String, name: r['name'] as String))
-          .toList();
+      return repo
+          .watchDistricts(languageCode: locale.languageCode)
+          .map(
+            (rows) => rows
+                .map((r) => (id: r['id'] as String, name: r['name'] as String))
+                .toList(),
+          );
     });
 
 /// Every venue's dishes, grouped by venue id — lets the venue list's
@@ -31,12 +35,13 @@ final districtsProvider =
 /// search just quietly gains food-name matching once it resolves, rather
 /// than the whole list waiting on it.
 final venueDishIndexProvider =
-    FutureProvider.autoDispose<Map<String, List<VenueDishMatch>>>((ref) async {
+    StreamProvider.autoDispose<Map<String, List<VenueDishMatch>>>((ref) {
       final repo = ref.watch(venueRepositoryProvider);
-      final dishes = await repo.fetchAllDishSummaries();
-      final byVenue = <String, List<VenueDishMatch>>{};
-      for (final dish in dishes) {
-        (byVenue[dish.venueId] ??= []).add(dish);
-      }
-      return byVenue;
+      return repo.watchAllDishSummaries().map((dishes) {
+        final byVenue = <String, List<VenueDishMatch>>{};
+        for (final dish in dishes) {
+          (byVenue[dish.venueId] ??= []).add(dish);
+        }
+        return byVenue;
+      });
     });

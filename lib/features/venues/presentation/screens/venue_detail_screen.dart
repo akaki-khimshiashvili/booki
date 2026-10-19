@@ -1,4 +1,5 @@
 // lib/features/venues/presentation/screens/venue_detail_screen.dart
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/venue_detail_provider.dart';
@@ -17,6 +18,7 @@ import '../../../../core/widgets/press_feedback.dart';
 import '../../../ai_chat/presentation/book_with_ai.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../favorites/presentation/widgets/favorite_button.dart';
+import '../../../../core/widgets/load_error_view.dart';
 
 // Only the cover photo's own height — nothing text-dependent. The old
 // single _VenueHeader bundled the title/rating/cuisine-pill text block
@@ -134,7 +136,19 @@ class VenueDetailScreen extends ConsumerWidget {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(child: Text('Failed to load venue: $err')),
+        error: (err, _) => SafeArea(
+          child: Column(
+            children: [
+              const Align(alignment: Alignment.centerLeft, child: BackButton()),
+              Expanded(
+                child: LoadErrorView(
+                  error: err,
+                  onRetry: () => ref.invalidate(venueDetailProvider(venueId)),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -163,8 +177,8 @@ class _VenuePhotoHeader extends StatelessWidget {
             data: (mediaList) {
               final cover = mediaList.isNotEmpty ? mediaList.first.url : null;
               return cover != null
-                  ? Image.network(
-                      cover,
+                  ? Image(
+                      image: CachedNetworkImageProvider(cover),
                       fit: BoxFit.cover,
                       loadingBuilder: (context, child, progress) {
                         if (progress == null) return child;

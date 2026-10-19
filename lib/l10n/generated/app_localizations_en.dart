@@ -1435,4 +1435,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get completeProfileSaveFailed =>
       'Couldn\'t save your details. Please try again.';
+
+  @override
+  String get loadErrorOfflineTitle => 'You\'re offline';
+
+  @override
+  String get loadErrorOfflineBody =>
+      'Connect to the internet to see this. Places you\'ve already opened still work offline.';
+
+  @override
+  String get loadErrorTitle => 'Couldn\'t load this';
+
+  @override
+  String get loadErrorBody =>
+      'Something went wrong on our side. Please try again.';
+
+  @override
+  String get loadErrorRetry => 'Try again';
 }

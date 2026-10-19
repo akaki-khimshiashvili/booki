@@ -3,6 +3,7 @@
 // A seat's photos (uploaded by the venue in booki-partner): the thumbnail
 // strip shown in the seat sheet, plus the shared image/gallery helpers the
 // AI chat's suggested-seat card uses for its own photo header.
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/seat_model.dart';
@@ -40,8 +41,8 @@ class SeatPhotoImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Image.network(
-      photo.url,
+    return Image(
+      image: CachedNetworkImageProvider(photo.url),
       fit: BoxFit.cover,
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;

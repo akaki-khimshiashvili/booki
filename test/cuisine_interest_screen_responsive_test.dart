@@ -34,7 +34,7 @@ Widget _harness() {
     overrides: [
       // Avoids touching Supabase entirely — this test is purely about
       // layout, not data fetching.
-      allCuisinesProvider.overrideWith((ref) async => _cuisines),
+      allCuisinesProvider.overrideWith((ref) => Stream.value(_cuisines)),
     ],
     child: MaterialApp(
       supportedLocales: supportedLocales,

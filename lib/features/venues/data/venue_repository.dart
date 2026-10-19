@@ -1,4 +1,5 @@
 // lib/features/venues/data/venue_repository.dart
+import '../../../core/cache/disk_cache.dart';
 import '../../../core/config/supabase_config.dart';
 import '../../../core/error/failure.dart';
 import 'venue_model.dart';
@@ -11,19 +12,178 @@ import 'package:flutter/foundation.dart';
 class VenueRepository {
   final _client = SupabaseConfig.client;
 
-  Future<List<Venue>> fetchVenues({required String languageCode}) async {
+  /// Runs a request, turning database errors into [AppFailure]s.
+  Future<T> _guard<T>(Future<T> Function() request) async {
     try {
-      final data = await _client.rpc(
-        'get_venues',
-        params: {'lang': languageCode},
-      );
-      return (data as List)
-          .map((row) => Venue.fromJson(row as Map<String, dynamic>))
-          .toList();
+      return await request();
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }
   }
+
+  // --- Raw requests + parsers. Each response is fetched raw so it can be
+  // saved on the device as-is (see cachedQuery), and is parsed by the same
+  // function whether it came from the server or from the saved copy. ---
+
+  Future<Object?> _venuesRaw(String lang) =>
+      _guard(() => _client.rpc('get_venues', params: {'lang': lang}));
+
+  static List<Venue> _parseVenues(Object? data) => (data as List)
+      .map((row) => Venue.fromJson(row as Map<String, dynamic>))
+      .toList();
+
+  Future<Object?> _mapPinsRaw(String lang) =>
+      _guard(() => _client.rpc('get_venue_map_pins', params: {'lang': lang}));
+
+  static List<VenueMapPin> _parseMapPins(Object? data) => (data as List)
+      .map((row) => VenueMapPin.fromJson(row as Map<String, dynamic>))
+      .toList();
+
+  Future<Object?> _cuisinesRaw() =>
+      _guard(() => _client.from('cuisines').select('id, name').order('name'));
+
+  Future<Object?> _districtsRaw(String lang) =>
+      _guard(() => _client.rpc('get_districts', params: {'lang': lang}));
+
+  static List<Map<String, dynamic>> _parseRows(Object? data) =>
+      (data as List).cast<Map<String, dynamic>>();
+
+  Future<Object?> _venueDetailRaw(String venueId, String lang) => _guard(
+    () => _client.rpc(
+      'get_venue_detail',
+      params: {'p_venue_id': venueId, 'lang': lang},
+    ),
+  );
+
+  static VenueDetail _parseVenueDetail(Object? data) {
+    debugPrint('RAW RPC RESPONSE: $data'); // ← add this line temporarily
+    final row = (data as List).first as Map<String, dynamic>;
+    debugPrint('is_open in row: ${row['is_open']}'); // ← and this
+    return VenueDetail.fromJson(row);
+  }
+
+  Future<Object?> _venueMediaRaw(String venueId) => _guard(
+    () => _client.rpc('get_venue_media', params: {'p_venue_id': venueId}),
+  );
+
+  // Menu photos are retired (the real menu is venue_dishes) — any still
+  // stored from before are skipped so they never turn up as a cover or in
+  // a gallery.
+  static List<VenueMediaItem> _parseVenueMedia(Object? data) => (data as List)
+      .map((row) => VenueMediaItem.fromJson(row as Map<String, dynamic>))
+      .where((m) => m.category != 'menu')
+      .toList();
+
+  /// Same dish rows the AI chat backend reads for its "Signature dishes"
+  /// context (venue_dishes) — "Anyone can view venue_dishes" RLS, so a
+  /// plain select is enough, no RPC needed.
+  Future<Object?> _venueDishesRaw(String venueId) => _guard(
+    () => _client
+        .from('venue_dishes')
+        .select(
+          'id, name, description, price, photo_path, sort_order, avg_prep_minutes, '
+          'category_id, venue_dish_categories(name, sort_order)',
+        )
+        .eq('venue_id', venueId)
+        .order('sort_order'),
+  );
+
+  static List<VenueDish> _parseVenueDishes(Object? data) => (data as List)
+      .map((row) => VenueDish.fromJson(row as Map<String, dynamic>))
+      .toList();
+
+  /// Every dish across the whole catalog — just enough (which venue, a
+  /// name, an optional photo) to let the venue list's search bar match on
+  /// a food name ("khinkali") and then actually show which dish it found
+  /// on the matching card, without fetching each venue's full menu
+  /// (price, description, prep time, ...) up front. Same `venue_dishes`
+  /// table/RLS as [fetchVenueDishes].
+  Future<Object?> _dishSummariesRaw() => _guard(
+    () => _client.from('venue_dishes').select('id, venue_id, name, photo_path'),
+  );
+
+  static List<VenueDishMatch> _parseDishSummaries(Object? data) =>
+      (data as List)
+          .map(
+            (row) => VenueDishMatch(
+              venueId: row['venue_id'] as String,
+              id: row['id'] as String,
+              name: row['name'] as String? ?? '',
+              photoPath: row['photo_path'] as String?,
+            ),
+          )
+          .where((dish) => dish.name.isNotEmpty)
+          .toList();
+
+  // --- Saved-on-device streams: the last saved copy first (instant, and
+  // works offline), then the fresh one from the server. Responses that
+  // depend on the language are saved once per language. ---
+
+  Stream<List<Venue>> watchVenues({required String languageCode}) =>
+      cachedQuery(
+        key: 'venues_$languageCode',
+        fetch: () => _venuesRaw(languageCode),
+        parse: _parseVenues,
+      );
+
+  Stream<List<VenueMapPin>> watchVenueMapPins({required String languageCode}) =>
+      cachedQuery(
+        key: 'map_pins_$languageCode',
+        fetch: () => _mapPinsRaw(languageCode),
+        parse: _parseMapPins,
+      );
+
+  Stream<List<Map<String, dynamic>>> watchAllCuisines() =>
+      cachedQuery(key: 'cuisines', fetch: _cuisinesRaw, parse: _parseRows);
+
+  Stream<List<Map<String, dynamic>>> watchDistricts({
+    required String languageCode,
+  }) => cachedQuery(
+    key: 'districts_$languageCode',
+    fetch: () => _districtsRaw(languageCode),
+    parse: _parseRows,
+  );
+
+  Stream<List<VenueDishMatch>> watchAllDishSummaries() => cachedQuery(
+    key: 'dish_index',
+    fetch: _dishSummariesRaw,
+    parse: _parseDishSummaries,
+  );
+
+  static String venueDetailCacheKey(String venueId, String languageCode) =>
+      'venue_detail_${venueId}_$languageCode';
+
+  /// Drops a venue's saved details (every language), so the next load
+  /// comes straight from the server — used after the diner changes
+  /// something shown there, like their review moving the rating.
+  Future<void> forgetVenueDetail(String venueId) =>
+      DiskCache.removePrefix('venue_detail_${venueId}_');
+
+  Stream<VenueDetail> watchVenueDetail({
+    required String venueId,
+    required String languageCode,
+  }) => cachedQuery(
+    key: venueDetailCacheKey(venueId, languageCode),
+    fetch: () => _venueDetailRaw(venueId, languageCode),
+    parse: _parseVenueDetail,
+  );
+
+  Stream<List<VenueMediaItem>> watchVenueMedia(String venueId) => cachedQuery(
+    key: 'venue_media_$venueId',
+    fetch: () => _venueMediaRaw(venueId),
+    parse: _parseVenueMedia,
+  );
+
+  Stream<List<VenueDish>> watchVenueDishes(String venueId) => cachedQuery(
+    key: 'venue_menu_$venueId',
+    fetch: () => _venueDishesRaw(venueId),
+    parse: _parseVenueDishes,
+  );
+
+  // --- One-shot fetches, always straight from the server. ---
+
+  Future<List<Venue>> fetchVenues({required String languageCode}) async =>
+      _parseVenues(await _venuesRaw(languageCode));
 
   // venue_repository.dart
   Future<List<Venue>> fetchVenuesPage({
@@ -67,129 +227,28 @@ class VenueRepository {
   /// Every active venue that has a location, for the venue map's pins.
   Future<List<VenueMapPin>> fetchVenueMapPins({
     required String languageCode,
-  }) async {
-    try {
-      final data = await _client.rpc(
-        'get_venue_map_pins',
-        params: {'lang': languageCode},
-      );
-      return (data as List)
-          .map((row) => VenueMapPin.fromJson(row as Map<String, dynamic>))
-          .toList();
-    } on PostgrestException catch (e) {
-      throw AppFailure(e.message, code: e.code);
-    }
-  }
+  }) async => _parseMapPins(await _mapPinsRaw(languageCode));
 
-  Future<List<Map<String, dynamic>>> fetchAllCuisines() async {
-    try {
-      final data = await _client
-          .from('cuisines')
-          .select('id, name')
-          .order('name', ascending: true);
-      return (data as List).cast<Map<String, dynamic>>();
-    } on PostgrestException catch (e) {
-      throw AppFailure(e.message, code: e.code);
-    }
-  }
+  Future<List<Map<String, dynamic>>> fetchAllCuisines() async =>
+      _parseRows(await _cuisinesRaw());
 
   Future<List<Map<String, dynamic>>> fetchDistricts({
     required String languageCode,
-  }) async {
-    try {
-      final data = await _client.rpc(
-        'get_districts',
-        params: {'lang': languageCode},
-      );
-      return (data as List).cast<Map<String, dynamic>>();
-    } on PostgrestException catch (e) {
-      throw AppFailure(e.message, code: e.code);
-    }
-  }
+  }) async => _parseRows(await _districtsRaw(languageCode));
 
   Future<VenueDetail> fetchVenueDetail({
     required String venueId,
     required String languageCode,
-  }) async {
-    try {
-      final data = await _client.rpc(
-        'get_venue_detail',
-        params: {'p_venue_id': venueId, 'lang': languageCode},
-      );
-      debugPrint('RAW RPC RESPONSE: $data'); // ← add this line temporarily
-      final row = (data as List).first as Map<String, dynamic>;
-      debugPrint('is_open in row: ${row['is_open']}'); // ← and this
-      return VenueDetail.fromJson(row);
-    } on PostgrestException catch (e) {
-      throw AppFailure(e.message, code: e.code);
-    }
-  }
+  }) async => _parseVenueDetail(await _venueDetailRaw(venueId, languageCode));
 
-  Future<List<VenueMediaItem>> fetchVenueMedia(String venueId) async {
-    try {
-      final data = await _client.rpc(
-        'get_venue_media',
-        params: {'p_venue_id': venueId},
-      );
-      // Menu photos are retired (the real menu is venue_dishes) — any still
-      // stored from before are skipped so they never turn up as a cover or
-      // in a gallery.
-      return (data as List)
-          .map((row) => VenueMediaItem.fromJson(row as Map<String, dynamic>))
-          .where((m) => m.category != 'menu')
-          .toList();
-    } on PostgrestException catch (e) {
-      throw AppFailure(e.message, code: e.code);
-    }
-  }
+  Future<List<VenueMediaItem>> fetchVenueMedia(String venueId) async =>
+      _parseVenueMedia(await _venueMediaRaw(venueId));
 
-  /// Same dish rows the AI chat backend reads for its "Signature dishes"
-  /// context (venue_dishes) — "Anyone can view venue_dishes" RLS, so a
-  /// plain select is enough, no RPC needed.
-  Future<List<VenueDish>> fetchVenueDishes(String venueId) async {
-    try {
-      final data = await _client
-          .from('venue_dishes')
-          .select(
-            'id, name, description, price, photo_path, sort_order, avg_prep_minutes, '
-            'category_id, venue_dish_categories(name, sort_order)',
-          )
-          .eq('venue_id', venueId)
-          .order('sort_order');
-      return (data as List)
-          .map((row) => VenueDish.fromJson(row as Map<String, dynamic>))
-          .toList();
-    } on PostgrestException catch (e) {
-      throw AppFailure(e.message, code: e.code);
-    }
-  }
+  Future<List<VenueDish>> fetchVenueDishes(String venueId) async =>
+      _parseVenueDishes(await _venueDishesRaw(venueId));
 
-  /// Every dish across the whole catalog — just enough (which venue, a
-  /// name, an optional photo) to let the venue list's search bar match on
-  /// a food name ("khinkali") and then actually show which dish it found
-  /// on the matching card, without fetching each venue's full menu
-  /// (price, description, prep time, ...) up front. Same `venue_dishes`
-  /// table/RLS as [fetchVenueDishes].
-  Future<List<VenueDishMatch>> fetchAllDishSummaries() async {
-    try {
-      final data = await _client
-          .from('venue_dishes')
-          .select('id, venue_id, name, photo_path');
-      return (data as List)
-          .map(
-            (row) => VenueDishMatch(
-              venueId: row['venue_id'] as String,
-              id: row['id'] as String,
-              name: row['name'] as String? ?? '',
-              photoPath: row['photo_path'] as String?,
-            ),
-          )
-          .where((dish) => dish.name.isNotEmpty)
-          .toList();
-    } on PostgrestException catch (e) {
-      throw AppFailure(e.message, code: e.code);
-    }
-  }
+  Future<List<VenueDishMatch>> fetchAllDishSummaries() async =>
+      _parseDishSummaries(await _dishSummariesRaw());
 
   Future<List<VenueReview>> fetchVenueReviews(String venueId) async {
     try {

@@ -53,17 +53,20 @@ Widget _harness() {
   _lastResult = null;
   return ProviderScope(
     overrides: [
-      venuesProvider.overrideWith((ref) async => _mockVenues),
-      allCuisinesProvider.overrideWith((ref) async => ['georgian', 'italian']),
+      venuesProvider.overrideWith((ref) => Stream.value(_mockVenues)),
+      allCuisinesProvider.overrideWith(
+        (ref) => Stream.value(['georgian', 'italian']),
+      ),
       districtsProvider.overrideWith(
-        (ref) async => [
+        (ref) => Stream.value([
           (id: 'd1', name: 'Vake'),
           (id: 'd2', name: 'Saburtalo'),
-        ],
+        ]),
       ),
       userProfileProvider.overrideWith(
-        (ref) async =>
-            UserProfile(email: 'diner@example.com', cuisineInterests: const []),
+        (ref) => Stream.value(
+          UserProfile(email: 'diner@example.com', cuisineInterests: const []),
+        ),
       ),
     ],
     child: MaterialApp(

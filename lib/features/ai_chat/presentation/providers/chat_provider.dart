@@ -8,11 +8,14 @@ final chatRepositoryProvider = Provider<ChatRepository>((ref) {
   return ChatRepository();
 });
 
+// Saved on the device per user: the history drawer opens with the last
+// known list instantly, then refreshes.
 final conversationsProvider =
-    FutureProvider.autoDispose<List<ChatConversationSummary>>((ref) async {
-      ref.watch(currentUserIdProvider);
+    StreamProvider.autoDispose<List<ChatConversationSummary>>((ref) {
+      final userId = ref.watch(currentUserIdProvider);
       final repo = ref.watch(chatRepositoryProvider);
-      return repo.fetchConversations();
+      if (userId == null) return Stream.value(const []);
+      return repo.watchConversations(userId);
     });
 
 final messagesProvider = FutureProvider.autoDispose

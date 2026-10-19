@@ -1,6 +1,7 @@
 // lib/features/ai_chat/presentation/widgets/chat_venue_card.dart
 import 'dart:ui';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/chat_models.dart';
@@ -80,8 +81,10 @@ class ChatVenueCard extends ConsumerWidget {
                 Hero(
                   tag: heroTag,
                   child: venue.coverImageUrl != null
-                      ? Image.network(
-                          venue.coverImageUrl!,
+                      ? Image(
+                          image: CachedNetworkImageProvider(
+                            venue.coverImageUrl!,
+                          ),
                           fit: BoxFit.cover,
                           loadingBuilder: (context, child, progress) {
                             if (progress == null) return child;

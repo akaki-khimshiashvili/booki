@@ -9,6 +9,7 @@ import '../../../../core/services/haptics_service.dart';
 import '../../../../core/utils/tbilisi_time.dart';
 import '../../../../core/widgets/filter_chips.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../../core/widgets/load_error_view.dart';
 
 class BookingScreen extends ConsumerStatefulWidget {
   final String venueId;
@@ -184,8 +185,11 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                 );
               },
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, _) =>
-                  Center(child: Text(l10n.failedToLoadSeats(err.toString()))),
+              error: (err, _) => LoadErrorView(
+                error: err,
+                onRetry: () =>
+                    ref.invalidate(bookableSeatsProvider(widget.venueId)),
+              ),
             ),
           ),
         ],

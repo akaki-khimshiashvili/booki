@@ -1,6 +1,7 @@
 // lib/features/venues/presentation/widgets/venue_highlights.dart
 import 'dart:ui';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/services/haptics_service.dart';
@@ -194,8 +195,8 @@ class _HighlightTile extends StatelessWidget {
           children: [
             Hero(
               tag: mediaHeroTag(item.id),
-              child: Image.network(
-                item.url,
+              child: Image(
+                image: CachedNetworkImageProvider(item.url),
                 fit: BoxFit.cover,
                 frameBuilder: (context, child, frame, wasSync) {
                   if (wasSync) return child;

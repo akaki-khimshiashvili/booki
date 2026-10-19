@@ -17,7 +17,7 @@ Future<List<bool>> _pumpSignedIn(
     ProviderScope(
       overrides: [
         currentUserIdProvider.overrideWith((ref) => 'user-1'),
-        userProfileProvider.overrideWith((ref) async => profile),
+        userProfileProvider.overrideWith((ref) => Stream.value(profile)),
       ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,

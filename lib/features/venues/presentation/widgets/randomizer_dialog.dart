@@ -1,6 +1,7 @@
 // lib/features/venues/presentation/widgets/randomizer_dialog.dart
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/venue_model.dart';
@@ -982,8 +983,8 @@ class _VenueSummary extends StatelessWidget {
             width: 56,
             height: 56,
             child: venue.coverImageUrl != null
-                ? Image.network(
-                    venue.coverImageUrl!,
+                ? Image(
+                    image: CachedNetworkImageProvider(venue.coverImageUrl!),
                     fit: BoxFit.cover,
                     loadingBuilder: (context, child, progress) {
                       if (progress == null) return child;
@@ -1013,9 +1014,13 @@ class _VenueSummary extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  VenueRatingInline(
-                    ratingAvg: venue.ratingAvg,
-                    ratingCount: venue.ratingCount,
+                  // Shrinks (and truncates) too, so a narrow row at large
+                  // text sizes never overflows.
+                  Flexible(
+                    child: VenueRatingInline(
+                      ratingAvg: venue.ratingAvg,
+                      ratingCount: venue.ratingCount,
+                    ),
                   ),
                 ],
               ),

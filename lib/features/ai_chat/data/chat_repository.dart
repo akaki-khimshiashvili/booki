@@ -1,4 +1,5 @@
 // lib/features/ai_chat/data/chat_repository.dart
+import '../../../core/cache/disk_cache.dart';
 import '../../../core/config/supabase_config.dart';
 import '../../../core/error/failure.dart';
 import 'chat_models.dart';
@@ -7,37 +8,96 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class ChatRepository {
   final _client = SupabaseConfig.client;
 
-  Future<List<ChatConversationSummary>> fetchConversations() async {
+  // Chat history is the diner's own data: saved on the device under their
+  // user id, and wiped on sign-out (see DiskCache.clearUserData).
+  static String _conversationsKey(String userId) =>
+      '${DiskCache.userPrefix}${userId}_chats';
+  static String _conversationKey(String userId, String conversationId) =>
+      '${DiskCache.userPrefix}${userId}_chat_$conversationId';
+
+  Future<Object?> _conversationsRaw() async {
     try {
-      final data = await _client
+      return await _client
           .from('chat_conversations')
           .select('id, title, updated_at')
           .order('updated_at', ascending: false);
-      return (data as List)
-          .map(
-            (row) =>
-                ChatConversationSummary.fromJson(row as Map<String, dynamic>),
-          )
-          .toList();
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }
   }
 
-  Future<List<StoredChatMessage>> fetchMessages(String conversationId) async {
+  static List<ChatConversationSummary> _parseConversations(Object? data) =>
+      (data as List)
+          .map(
+            (row) =>
+                ChatConversationSummary.fromJson(row as Map<String, dynamic>),
+          )
+          .toList();
+
+  Future<List<ChatConversationSummary>> fetchConversations() async =>
+      _parseConversations(await _conversationsRaw());
+
+  /// The diner's past conversations: the saved list first, then fresh.
+  Stream<List<ChatConversationSummary>> watchConversations(String userId) =>
+      cachedQuery(
+        key: _conversationsKey(userId),
+        fetch: _conversationsRaw,
+        parse: _parseConversations,
+      );
+
+  /// Drops the saved conversation list, so the next load is fresh — used
+  /// after a delete, so the removed chat doesn't flash back from it.
+  Future<void> forgetConversations(String userId) =>
+      DiskCache.remove(_conversationsKey(userId));
+
+  Future<Object?> _messagesRaw(String conversationId) async {
     try {
-      final data = await _client
+      return await _client
           .from('chat_messages')
           .select('role, content, recommended_venue_ids, had_suggested_seat')
           .eq('conversation_id', conversationId)
           .order('created_at', ascending: true);
-      return (data as List)
-          .map((row) => StoredChatMessage.fromJson(row as Map<String, dynamic>))
-          .toList();
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }
   }
+
+  static List<StoredChatMessage> _parseMessages(Object? data) => (data as List)
+      .map((row) => StoredChatMessage.fromJson(row as Map<String, dynamic>))
+      .toList();
+
+  Future<List<StoredChatMessage>> fetchMessages(String conversationId) async =>
+      _parseMessages(await _messagesRaw(conversationId));
+
+  /// A past conversation with everything needed to redraw it — its
+  /// messages and the venue cards they recommended — saved on the device
+  /// as one piece: the saved copy first (instant, offline), then fresh.
+  Stream<({List<StoredChatMessage> messages, List<RecommendedVenue> venues})>
+  watchConversation({required String userId, required String conversationId}) =>
+      cachedQuery(
+        key: _conversationKey(userId, conversationId),
+        fetch: () async {
+          final messages = await _messagesRaw(conversationId);
+          final ids = _parseMessages(
+            messages,
+          ).expand((m) => m.recommendedVenueIds).toSet().toList();
+          return {'messages': messages, 'venues': await _venuesByIdsRaw(ids)};
+        },
+        parse: (raw) {
+          final map = raw as Map<String, dynamic>;
+          return (
+            messages: _parseMessages(map['messages']),
+            venues: (map['venues'] as List)
+                .map(
+                  (v) => RecommendedVenue.fromJson(v as Map<String, dynamic>),
+                )
+                .toList(),
+          );
+        },
+      );
+
+  Future<void> forgetConversation(String userId, String conversationId) =>
+      DiskCache.remove(_conversationKey(userId, conversationId));
 
   /// Every bookable table at a venue as (seat types, capacity), so the
   /// booking form only offers seating the venue really has for the party.
@@ -99,12 +159,17 @@ class ChatRepository {
 
   /// Reconstructs venue cards for previously recommended venues (used when
   /// reopening a chat from history, where only the venue ids are stored).
-  Future<List<RecommendedVenue>> fetchVenuesByIds(List<String> ids) async {
+  Future<List<RecommendedVenue>> fetchVenuesByIds(List<String> ids) async =>
+      (await _venuesByIdsRaw(ids)).map(RecommendedVenue.fromJson).toList();
+
+  /// [fetchVenuesByIds] as plain JSON maps in [RecommendedVenue.fromJson]'s
+  /// shape, so they can be saved on the device with the conversation.
+  Future<List<Map<String, dynamic>>> _venuesByIdsRaw(List<String> ids) async {
     if (ids.isEmpty) return [];
     try {
       final venuesData = await _client
           .from('venues')
-          .select('id, title')
+          .select('id, title, rating_avg, rating_count')
           .inFilter('id', ids);
       final mediaData = await _client
           .from('media')
@@ -135,13 +200,15 @@ class ChatRepository {
           .map((v) {
             final id = v['id'] as String;
             final coords = coordsByVenueId[id];
-            return RecommendedVenue(
-              id: id,
-              title: v['title'] as String? ?? '',
-              coverImagePath: mediaByVenueId[id],
-              latitude: (coords?['latitude'] as num?)?.toDouble(),
-              longitude: (coords?['longitude'] as num?)?.toDouble(),
-            );
+            return <String, dynamic>{
+              'id': id,
+              'title': v['title'] as String? ?? '',
+              'coverImagePath': mediaByVenueId[id],
+              'latitude': (coords?['latitude'] as num?)?.toDouble(),
+              'longitude': (coords?['longitude'] as num?)?.toDouble(),
+              'ratingAvg': (v['rating_avg'] as num?)?.toDouble() ?? 0,
+              'ratingCount': (v['rating_count'] as num?)?.toInt() ?? 0,
+            };
           })
           .toList();
     } on PostgrestException catch (e) {

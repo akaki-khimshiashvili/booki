@@ -52,7 +52,7 @@ void main() {
       ProviderScope(
         overrides: [
           chatRepositoryProvider.overrideWithValue(repo),
-          conversationsProvider.overrideWith((ref) async => []),
+          conversationsProvider.overrideWith((ref) => Stream.value(const [])),
         ],
         child: MaterialApp(
           supportedLocales: supportedLocales,

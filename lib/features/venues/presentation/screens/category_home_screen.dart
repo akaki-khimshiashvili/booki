@@ -1,6 +1,7 @@
 // lib/features/venues/presentation/screens/category_home_screen.dart
 import 'dart:ui';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/app_bottom_nav.dart';
@@ -523,10 +524,7 @@ class _PressableTile extends StatefulWidget {
   final VoidCallback onTap;
   final Widget child;
 
-  const _PressableTile({
-    required this.onTap,
-    required this.child,
-  });
+  const _PressableTile({required this.onTap, required this.child});
 
   @override
   State<_PressableTile> createState() => _PressableTileState();
@@ -771,8 +769,8 @@ class _FeaturedVenueTile extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 venue.coverImageUrl != null
-                    ? Image.network(
-                        venue.coverImageUrl!,
+                    ? Image(
+                        image: CachedNetworkImageProvider(venue.coverImageUrl!),
                         fit: BoxFit.cover,
                         loadingBuilder: (context, child, progress) {
                           if (progress == null) return child;
@@ -900,8 +898,8 @@ class _SmallVenueTile extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 venue.coverImageUrl != null
-                    ? Image.network(
-                        venue.coverImageUrl!,
+                    ? Image(
+                        image: CachedNetworkImageProvider(venue.coverImageUrl!),
                         fit: BoxFit.cover,
                         loadingBuilder: (context, child, progress) {
                           if (progress == null) return child;

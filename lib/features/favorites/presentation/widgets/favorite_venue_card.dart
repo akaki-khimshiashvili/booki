@@ -1,4 +1,5 @@
 // lib/features/favorites/presentation/widgets/favorite_venue_card.dart
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/utils/open_status.dart';
@@ -78,8 +79,10 @@ class FavoriteVenueCard extends StatelessWidget {
                           isOpen ? _identityMatrix : _greyscaleMatrix,
                         ),
                         child: venue.coverImageUrl != null
-                            ? Image.network(
-                                venue.coverImageUrl!,
+                            ? Image(
+                                image: CachedNetworkImageProvider(
+                                  venue.coverImageUrl!,
+                                ),
                                 fit: BoxFit.cover,
                                 loadingBuilder: (context, child, progress) {
                                   if (progress == null) return child;

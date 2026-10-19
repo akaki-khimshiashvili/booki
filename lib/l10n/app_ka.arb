@@ -416,5 +416,10 @@
   "completeProfileTitle": "ბოლო ნაბიჯი",
   "completeProfileSubtitle": "დაამატეთ მობილურის ნომერი, რომ დაწესებულებამ ჯავშანთან დაკავშირებით დაგიკავშირდეთ.",
   "completeProfileContinue": "გაგრძელება",
-  "completeProfileSaveFailed": "მონაცემები ვერ შეინახა. სცადეთ თავიდან."
+  "completeProfileSaveFailed": "მონაცემები ვერ შეინახა. სცადეთ თავიდან.",
+  "loadErrorOfflineTitle": "ინტერნეტი არ არის",
+  "loadErrorOfflineBody": "დაუკავშირდით ინტერნეტს ამის სანახავად. უკვე ნანახი ადგილები ინტერნეტის გარეშეც მუშაობს.",
+  "loadErrorTitle": "ვერ ჩაიტვირთა",
+  "loadErrorBody": "რაღაც შეცდომა მოხდა. სცადეთ თავიდან.",
+  "loadErrorRetry": "თავიდან ცდა"
 }

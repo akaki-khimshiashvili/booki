@@ -12,6 +12,7 @@ import '../providers/offer_provider.dart';
 import '../widgets/offer_card.dart';
 import '../widgets/offer_detail_dialog.dart';
 import '../widgets/offer_search_bar.dart';
+import '../../../../core/widgets/load_error_view.dart';
 
 class OffersScreen extends ConsumerWidget {
   const OffersScreen({super.key});
@@ -111,9 +112,10 @@ class OffersScreen extends ConsumerWidget {
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
                     Padding(
-                      padding: const EdgeInsets.only(top: 80),
-                      child: Center(
-                        child: Text(l10n.offersLoadError('$err')),
+                      padding: const EdgeInsets.only(top: 40),
+                      child: LoadErrorView(
+                        error: err,
+                        onRetry: () => ref.invalidate(offersProvider),
                       ),
                     ),
                   ],

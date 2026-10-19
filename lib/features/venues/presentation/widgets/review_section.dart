@@ -8,6 +8,7 @@ import 'review_composer_sheet.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../auth/presentation/widgets/auth_prompt.dart';
+import '../../../../core/widgets/load_error_view.dart';
 
 const _collapsedCharLimit = 150;
 
@@ -135,9 +136,9 @@ class ReviewSection extends ConsumerWidget {
             padding: EdgeInsets.symmetric(vertical: 20),
             child: Center(child: CircularProgressIndicator()),
           ),
-          error: (err, _) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: Text('Failed to load reviews: $err'),
+          error: (err, _) => LoadErrorView(
+            error: err,
+            onRetry: () => ref.invalidate(venueReviewsProvider(venueId)),
           ),
         ),
       ],

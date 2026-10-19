@@ -1,4 +1,5 @@
 // lib/features/venues/presentation/widgets/dish_detail_card.dart
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/venue_detail_model.dart';
@@ -82,8 +83,8 @@ class _DishDetailCardState extends ConsumerState<DishDetailCard> {
                       AspectRatio(
                         aspectRatio: 4 / 3,
                         child: photoUrl != null
-                            ? Image.network(
-                                photoUrl,
+                            ? Image(
+                                image: CachedNetworkImageProvider(photoUrl),
                                 fit: BoxFit.cover,
                                 loadingBuilder: (context, child, progress) {
                                   if (progress == null) return child;

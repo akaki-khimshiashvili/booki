@@ -1,5 +1,6 @@
 // lib/features/venues/presentation/widgets/fullscreen_gallery.dart
 import 'dart:ui';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 /// Minimal shape the gallery needs — deliberately decoupled from
@@ -119,8 +120,10 @@ class _FullscreenGalleryState extends State<FullscreenGallery> {
                       child: Hero(
                         tag: mediaHeroTag(widget.items[index].id),
                         child: InteractiveViewer(
-                          child: Image.network(
-                            widget.items[index].url,
+                          child: Image(
+                            image: CachedNetworkImageProvider(
+                              widget.items[index].url,
+                            ),
                             fit: BoxFit.contain,
                             errorBuilder: (_, _, _) => const Icon(
                               Icons.broken_image_outlined,

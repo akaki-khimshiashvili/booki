@@ -15,6 +15,7 @@ import '../widgets/gaming_hub_filter_sheet.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import 'venue_detail_screen.dart';
 import 'category_home_screen.dart';
+import '../../../../core/widgets/load_error_view.dart';
 
 class CategoryVenuesScreen extends ConsumerWidget {
   final CategoryDefinition category;
@@ -166,8 +167,11 @@ class CategoryVenuesScreen extends ConsumerWidget {
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
                     Padding(
-                      padding: const EdgeInsets.only(top: 80),
-                      child: Center(child: Text(l10n.venueLoadError('$err'))),
+                      padding: const EdgeInsets.only(top: 40),
+                      child: LoadErrorView(
+                        error: err,
+                        onRetry: () => ref.invalidate(venuesProvider),
+                      ),
                     ),
                   ],
                 ),

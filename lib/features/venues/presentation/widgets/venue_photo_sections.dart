@@ -1,4 +1,5 @@
 // lib/features/venues/presentation/widgets/venue_photo_sections.dart
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/services/haptics_service.dart';
@@ -271,8 +272,8 @@ class _MenuRow extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: photoUrl != null
-                      ? Image.network(
-                          photoUrl,
+                      ? Image(
+                          image: CachedNetworkImageProvider(photoUrl),
                           width: 56,
                           height: 56,
                           fit: BoxFit.cover,

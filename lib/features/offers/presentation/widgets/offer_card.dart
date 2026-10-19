@@ -1,4 +1,5 @@
 // lib/features/offers/presentation/widgets/offer_card.dart
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
@@ -37,8 +38,10 @@ class OfferCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   offer.displayImageUrl != null
-                      ? Image.network(
-                          offer.displayImageUrl!,
+                      ? Image(
+                          image: CachedNetworkImageProvider(
+                            offer.displayImageUrl!,
+                          ),
                           fit: BoxFit.cover,
                           loadingBuilder: (context, child, progress) {
                             if (progress == null) return child;
@@ -96,11 +99,7 @@ class OfferCard extends StatelessWidget {
                       ),
                     )
                   else if (offer.isNew)
-                    Positioned(
-                      top: 12,
-                      left: 12,
-                      child: _NewBadge(l10n: l10n),
-                    ),
+                    Positioned(top: 12, left: 12, child: _NewBadge(l10n: l10n)),
 
                   if (item.distanceMeters != null &&
                       item.distanceMeters!.isFinite)

@@ -73,12 +73,16 @@ Widget _harness() {
     overrides: [
       // Avoids touching Supabase entirely — this test is purely about
       // layout, not data fetching.
-      venueDetailProvider.overrideWith((ref, id) async => _venue),
-      venueMediaProvider.overrideWith((ref, id) async => const []),
-      venueDishesProvider.overrideWith((ref, id) async => const []),
-      venueReviewsProvider.overrideWith((ref, id) async => const <VenueReview>[]),
+      venueDetailProvider.overrideWith((ref, id) => Stream.value(_venue)),
+      venueMediaProvider.overrideWith((ref, id) => Stream.value(const [])),
+      venueDishesProvider.overrideWith((ref, id) => Stream.value(const [])),
+      venueReviewsProvider.overrideWith(
+        (ref, id) async => const <VenueReview>[],
+      ),
       myReviewProvider.overrideWith((ref, id) => null),
-      favoriteRepositoryProvider.overrideWith((ref) => _FakeFavoriteRepository()),
+      favoriteRepositoryProvider.overrideWith(
+        (ref) => _FakeFavoriteRepository(),
+      ),
       // A signed-in diner, without a real Supabase session behind it.
       currentUserIdProvider.overrideWith((ref) => 'test-user'),
     ],
@@ -99,9 +103,7 @@ void main() {
   };
 
   for (final entry in sizes.entries) {
-    testWidgets('no overflow on ${entry.key} (${entry.value})', (
-      tester,
-    ) async {
+    testWidgets('no overflow on ${entry.key} (${entry.value})', (tester) async {
       tester.view.physicalSize = entry.value;
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);

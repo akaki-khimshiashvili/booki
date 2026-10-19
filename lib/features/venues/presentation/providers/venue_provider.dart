@@ -10,17 +10,19 @@ final venueRepositoryProvider = Provider<VenueRepository>((ref) {
   return VenueRepository();
 });
 
-final venuesProvider = FutureProvider.autoDispose<List<Venue>>((ref) async {
+// Saved on the device: the last known list shows instantly, then the
+// fresh one replaces it (see cachedQuery).
+final venuesProvider = StreamProvider.autoDispose<List<Venue>>((ref) {
   final locale = ref.watch(localeControllerProvider) ?? const Locale('en');
   final repo = ref.watch(venueRepositoryProvider);
-  return repo.fetchVenues(languageCode: locale.languageCode);
+  return repo.watchVenues(languageCode: locale.languageCode);
 });
 
 /// Pins for the venue map — every active venue with a location.
-final venueMapPinsProvider = FutureProvider.autoDispose<List<VenueMapPin>>((
+final venueMapPinsProvider = StreamProvider.autoDispose<List<VenueMapPin>>((
   ref,
-) async {
+) {
   final locale = ref.watch(localeControllerProvider) ?? const Locale('en');
   final repo = ref.watch(venueRepositoryProvider);
-  return repo.fetchVenueMapPins(languageCode: locale.languageCode);
+  return repo.watchVenueMapPins(languageCode: locale.languageCode);
 });

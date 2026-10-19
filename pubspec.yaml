@@ -64,6 +64,11 @@ dependencies:
   vector_map_tiles: 8.0.0
   google_sign_in: ^7.2.0
   crypto: ^3.0.7
+  cached_network_image: ^3.4.1
+  path_provider: ^2.1.6
+  # Used directly by the offline map style loader (cached_map_style.dart).
+  http: ^1.6.0
+  vector_tile_renderer: ^5.2.1
 
 dev_dependencies:
   flutter_test:
