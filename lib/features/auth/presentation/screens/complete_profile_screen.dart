@@ -9,6 +9,11 @@ import 'login_screen.dart';
 
 Future<bool>? _pendingPhoneCheck;
 
+/// The phone screen [_pendingPhoneCheck] is waiting on, once pushed. If
+/// it's gone from the navigator without answering (the navigator itself
+/// was torn down), that check is dead and must not swallow later ones.
+Route<bool>? _phoneRoute;
+
 /// Makes sure the signed-in diner has a mobile number on file, asking for
 /// it (full screen, not skippable) when they don't — every account needs
 /// one, since venues use it to reach diners about a booking. Accounts made
@@ -21,10 +26,17 @@ Future<bool>? _pendingPhoneCheck;
 Future<bool> ensurePhoneOnFile(BuildContext context) {
   final navigator = Navigator.of(context, rootNavigator: true);
   final container = ProviderScope.containerOf(context, listen: false);
+  if (_phoneRoute != null && !_phoneRoute!.isActive) {
+    _pendingPhoneCheck = null;
+    _phoneRoute = null;
+  }
   return _pendingPhoneCheck ??= _ensurePhoneOnFile(
     navigator,
     container,
-  ).whenComplete(() => _pendingPhoneCheck = null);
+  ).whenComplete(() {
+    _pendingPhoneCheck = null;
+    _phoneRoute = null;
+  });
 }
 
 Future<bool> _ensurePhoneOnFile(
@@ -51,13 +63,11 @@ Future<bool> _ensurePhoneOnFile(
 
   if (profile.hasPhone) return true;
   if (!navigator.mounted) return false;
-  final completed = await navigator.push<bool>(
-    MaterialPageRoute(
-      fullscreenDialog: true,
-      builder: (_) => CompleteProfileScreen(profile: profile),
-    ),
+  final route = _phoneRoute = MaterialPageRoute<bool>(
+    fullscreenDialog: true,
+    builder: (_) => CompleteProfileScreen(profile: profile),
   );
-  return completed ?? false;
+  return await navigator.push(route) ?? false;
 }
 
 /// Name (prefilled — from Google, or sign-up) and mobile number, saved
