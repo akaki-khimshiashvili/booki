@@ -13,7 +13,7 @@ import '../../../booking/presentation/widgets/booking_outcome_listener.dart';
 import '../../../booking/presentation/widgets/booking_reminder_scheduler.dart';
 import '../../../settings/presentation/providers/profile_provider.dart';
 import '../../../onboarding/presentation/screens/cuisine_interest_screen.dart';
-import '../widgets/randomizer_sheet.dart';
+import '../widgets/randomizer_dialog.dart';
 import '../widgets/venue_map_card.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../auth/presentation/widgets/auth_prompt.dart';
@@ -99,7 +99,7 @@ class CategoryHomeScreen extends ConsumerWidget {
           !context.mounted) {
         return;
       }
-      final prompt = await showRandomizerSheet(context);
+      final prompt = await showRandomizer(context);
       if (prompt == null || !context.mounted) return;
       Navigator.of(context).push(
         MaterialPageRoute(

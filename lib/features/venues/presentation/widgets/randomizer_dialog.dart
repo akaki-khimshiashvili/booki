@@ -1,4 +1,4 @@
-// lib/features/venues/presentation/widgets/randomizer_sheet.dart
+// lib/features/venues/presentation/widgets/randomizer_dialog.dart
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -16,193 +16,496 @@ import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
-/// Opens the "Randomizer" popup. This doesn't pick anything itself — it
+/// How many random venues Food mode suggests before the diner searches.
+const _suggestedVenueCount = 5;
+
+/// The popup's fixed height (capped to 80% of short screens) — the card
+/// never resizes between tabs, so nothing around it shifts.
+const double _cardHeight = 640;
+
+/// Horizontal inset shared by the header, tabs, body and footer so every
+/// edge lines up down the card.
+const double _gutter = 24;
+
+/// Strong ease-out (emil-design-eng) for the segmented thumb and the
+/// content fades — starts fast, so a tap feels answered immediately.
+const _easeOut = Cubic(0.23, 1, 0.32, 1);
+
+/// Opens the Randomizer as a centered popup "window" — the same rounded,
+/// inset card on a dimmed backdrop as the offer detail popup, so both
+/// focused moments in the app look and open the same way (apple-design
+/// §16 — familiarity/consistency). This doesn't pick anything itself — it
 /// just collects what to ask BookiAI for (a whole venue, scoped by cuisine
 /// and/or district; or food at a venue the diner already picked) and
 /// resolves to that request as a plain sentence, ready to hand straight to
 /// the AI chat pipeline. Null if the diner closed it without asking
 /// anything.
-Future<String?> showRandomizerSheet(BuildContext context) {
-  return showModalBottomSheet<String>(
+Future<String?> showRandomizer(BuildContext context) {
+  return showGeneralDialog<String>(
     context: context,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (_) => const RandomizerSheet(),
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: Colors.black.withValues(alpha: 0.55),
+    transitionDuration: const Duration(milliseconds: 240),
+    pageBuilder: (context, animation, secondaryAnimation) =>
+        const RandomizerDialog(),
+    transitionBuilder: (context, animation, secondaryAnimation, child) {
+      // Matches OfferDetailDialog: a centered modal scales up a touch from
+      // its own center rather than from scale(0); reduced motion keeps
+      // just the fade (apple-design §7, §14).
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeIn,
+      );
+      final reduceMotion = MediaQuery.of(context).disableAnimations;
+      return FadeTransition(
+        opacity: curved,
+        child: reduceMotion
+            ? child
+            : ScaleTransition(
+                scale: Tween<double>(begin: 0.92, end: 1).animate(curved),
+                child: child,
+              ),
+      );
+    },
   );
 }
 
-class RandomizerSheet extends ConsumerStatefulWidget {
-  const RandomizerSheet({super.key});
+class RandomizerDialog extends ConsumerStatefulWidget {
+  const RandomizerDialog({super.key});
 
   @override
-  ConsumerState<RandomizerSheet> createState() => _RandomizerSheetState();
+  ConsumerState<RandomizerDialog> createState() => _RandomizerDialogState();
 }
 
-class _RandomizerSheetState extends ConsumerState<RandomizerSheet> {
+class _RandomizerDialogState extends ConsumerState<RandomizerDialog> {
   RandomizerMode _mode = RandomizerMode.venue;
   Venue? _foodVenue;
+  bool _showHelp = false;
+  bool _submitting = false;
 
-  void _submitVenueRequest(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final criteria = ref.read(randomizerCriteriaProvider);
-    final interests =
-        ref.read(userProfileProvider).valueOrNull?.cuisineInterests ??
-        const <String>[];
-    final districts = ref.read(districtsProvider).valueOrNull ?? const [];
-    final districtNamesById = {for (final d in districts) d.id: d.name};
+  // Food mode's search and suggestions live here, not in the picker, so
+  // they survive switching to the Venue tab and back.
+  final _searchController = TextEditingController();
+  List<Venue>? _suggestions;
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _setMode(RandomizerMode mode) {
+    if (mode == _mode && !_showHelp) return;
     HapticsService.tap();
-    Navigator.of(context).pop(
-      _buildVenuePrompt(
+    setState(() {
+      _mode = mode;
+      _showHelp = false;
+    });
+  }
+
+  void _submit() {
+    if (_submitting) return;
+    final l10n = AppLocalizations.of(context)!;
+    final String prompt;
+    if (_mode == RandomizerMode.venue) {
+      final criteria = ref.read(randomizerCriteriaProvider);
+      final interests =
+          ref.read(userProfileProvider).valueOrNull?.cuisineInterests ??
+          const <String>[];
+      final districts = ref.read(districtsProvider).valueOrNull ?? const [];
+      prompt = _buildVenuePrompt(
         l10n: l10n,
         criteria: criteria,
         interests: interests,
-        districtNamesById: districtNamesById,
-      ),
-    );
-  }
-
-  void _submitFoodRequest(BuildContext context, Venue venue) {
-    final l10n = AppLocalizations.of(context)!;
+        districtNamesById: {for (final d in districts) d.id: d.name},
+      );
+    } else {
+      final venue = _foodVenue;
+      if (venue == null) return;
+      prompt = l10n.randomizerPromptFoodAtVenue(venue.title);
+    }
+    _submitting = true;
     HapticsService.tap();
-    Navigator.of(context).pop(l10n.randomizerPromptFoodAtVenue(venue.title));
+    Navigator.of(context).pop(prompt);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final reduceMotion = MediaQuery.of(context).disableAnimations;
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      minChildSize: 0.4,
-      maxChildSize: 0.92,
-      expand: false,
-      builder: (context, scrollController) {
-        return ListView(
-          controller: scrollController,
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
+    // Watched here, for the dialog's whole lifetime, so the autoDispose
+    // providers behind both tabs stay loaded while either tab is hidden —
+    // otherwise leaving the Venue tab disposes the district/cuisine lists
+    // and coming back re-fetches them, popping chips in a beat late.
+    ref.watch(districtsProvider);
+    ref.watch(allCuisinesProvider);
+    final venuesAsync = ref.watch(venuesProvider);
+    final pool = (venuesAsync.valueOrNull ?? const <Venue>[])
+        .where((v) => randomizableCategoryKeys.contains(v.primaryCategory))
+        .toList();
+    // Sampled once, the first time venues are available, so suggestions
+    // stay put instead of reshuffling on every rebuild or tab switch.
+    if (_suggestions == null && pool.isNotEmpty) {
+      _suggestions = (List<Venue>.of(
+        pool,
+      )..shuffle(math.Random())).take(_suggestedVenueCount).toList();
+    }
+
+    final canSubmit = _mode == RandomizerMode.venue || _foodVenue != null;
+
+    final Widget body;
+    final String bodyKey;
+    if (_showHelp) {
+      bodyKey = 'help';
+      body = const _HowItWorks();
+    } else if (_mode == RandomizerMode.venue) {
+      bodyKey = 'venue';
+      body = const _VenuePane();
+    } else {
+      bodyKey = 'food';
+      body = _FoodPane(
+        venue: _foodVenue,
+        pool: pool,
+        suggestions: _suggestions ?? const [],
+        loading: venuesAsync.isLoading,
+        searchController: _searchController,
+        onSetVenue: (v) {
+          HapticsService.tap();
+          FocusScope.of(context).unfocus();
+          setState(() => _foodVenue = v);
+        },
+        onChangeVenue: () => setState(() => _foodVenue = null),
+      );
+    }
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+      // One fixed size for every tab/state. Dialog already clamps this to
+      // the space left when the keyboard is up.
+      child: SizedBox(
+        width: 440,
+        height: math.min(_cardHeight, MediaQuery.sizeOf(context).height * 0.8),
+        child: Material(
+          color: colorScheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+            side: BorderSide(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Header(
+                showHelp: _showHelp,
+                onToggleHelp: () {
+                  HapticsService.tap();
+                  setState(() => _showHelp = !_showHelp);
+                },
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(_gutter, 20, _gutter, 0),
+                child: _SegmentedTabs(
+                  labels: [l10n.randomizerModeVenue, l10n.randomizerModeFood],
+                  activeIndex: _mode == RandomizerMode.venue ? 0 : 1,
+                  onChanged: (i) => _setMode(
+                    i == 0 ? RandomizerMode.venue : RandomizerMode.food,
+                  ),
                 ),
               ),
-            ),
-            Row(
-              children: [
-                Icon(
-                  Icons.casino_outlined,
-                  color: theme.colorScheme.primary,
-                  size: 22,
+              Expanded(
+                // Opacity-only swap where the outgoing view leaves at once
+                // and the new one fades in — the two never overlap, so no
+                // half-transparent glass chips stacked over each other.
+                // Each view brings its own scroll view (keyed), so every
+                // tab opens scrolled to the top.
+                child: AnimatedSwitcher(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 160),
+                  switchInCurve: _easeOut,
+                  layoutBuilder: (current, previous) =>
+                      current ?? const SizedBox.shrink(),
+                  child: _ScrollBody(key: ValueKey(bodyKey), child: body),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(_gutter, 4, _gutter, 24),
+                child: GlassButton(
+                  onPressed: canSubmit ? _submit : null,
                   child: Text(
-                    l10n.randomizerSheetTitle,
-                    style: theme.textTheme.titleLarge,
-                  ),
-                ),
-                PressFeedback(
-                  child: IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
-                    tooltip: MaterialLocalizations.of(context).closeButtonLabel,
-                  ),
-                ),
-              ],
-            ),
-            Text(
-              l10n.randomizerSheetSubtitle,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 16),
-            // The app's own sliding-capsule segmented control (same spring
-            // physics as the filter sheet's Cuisine/District switcher and
-            // Settings' theme picker) in place of the stock Material
-            // SegmentedButton, so every either/or choice in the app moves
-            // the same way (apple-design §16 — familiarity/consistency).
-            PillTabBar(
-              labels: [l10n.randomizerModeVenue, l10n.randomizerModeFood],
-              activeIndex: _mode == RandomizerMode.venue ? 0 : 1,
-              onChanged: (i) {
-                HapticsService.tap();
-                setState(
-                  () => _mode = i == 0
-                      ? RandomizerMode.venue
-                      : RandomizerMode.food,
-                );
-              },
-            ),
-            const SizedBox(height: 20),
-            // Cross-fades + settles in from a touch below, instead of the
-            // Venue/Food content teleporting the instant the pill above
-            // moves (animate skill — "preventing a jarring change").
-            // Transform + opacity only, ease-out, well under 300ms; skips
-            // straight to the end state under reduced motion.
-            AnimatedSwitcher(
-              duration: reduceMotion
-                  ? Duration.zero
-                  : const Duration(milliseconds: 220),
-              switchInCurve: Curves.easeOut,
-              switchOutCurve: Curves.easeOut,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position:
-                      Tween<Offset>(
-                        begin: const Offset(0, 0.03),
-                        end: Offset.zero,
-                      ).animate(
-                        CurvedAnimation(
-                          parent: animation,
-                          curve: Curves.easeOut,
-                        ),
-                      ),
-                  child: child,
-                ),
-              ),
-              child: _mode == RandomizerMode.venue
-                  ? KeyedSubtree(
-                      key: const ValueKey('venue'),
-                      child: _VenuePane(
-                        onSubmit: () => _submitVenueRequest(context),
-                      ),
-                    )
-                  : KeyedSubtree(
-                      key: const ValueKey('food'),
-                      child: _FoodPane(
-                        venue: _foodVenue,
-                        onSetVenue: (v) => setState(() => _foodVenue = v),
-                        onChangeVenue: () => setState(() => _foodVenue = null),
-                        onSubmit: (v) => _submitFoodRequest(context, v),
-                      ),
+                    l10n.randomizerRandomizeButton,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
                     ),
-            ),
-          ],
-        );
-      },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
-/// Cuisine + district scoping for an AI-picked venue, then a single button
-/// that hands the composed request off to BookiAI — no local picking, no
-/// reveal, the AI does the actual choosing (venue and what to eat there).
-class _VenuePane extends StatelessWidget {
-  final VoidCallback onSubmit;
+/// Title + one-line subtitle, with the help and close actions as quiet
+/// round buttons — neutral until help is open, then accent-tinted so the
+/// "?" reads as a toggle that's currently on.
+class _Header extends StatelessWidget {
+  final bool showHelp;
+  final VoidCallback onToggleHelp;
 
-  const _VenuePane({required this.onSubmit});
+  const _Header({required this.showHelp, required this.onToggleHelp});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(_gutter, 22, 16, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Calistoga ships a single weight — no faux bold.
+                Text(
+                  l10n.randomizerSheetTitle,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    height: 1.1,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  l10n.randomizerSheetSubtitle,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          _RoundIconButton(
+            icon: Icons.question_mark_rounded,
+            tooltip: l10n.randomizerHowItWorks,
+            active: showHelp,
+            onPressed: onToggleHelp,
+          ),
+          const SizedBox(width: 8),
+          _RoundIconButton(
+            icon: Icons.close_rounded,
+            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RoundIconButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final bool active;
+
+  const _RoundIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.active = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Tooltip(
+      message: tooltip,
+      child: PressFeedback(
+        child: Material(
+          color: active
+              ? colorScheme.primary.withValues(alpha: 0.14)
+              : colorScheme.surfaceContainerHigh,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox(
+              width: 36,
+              height: 36,
+              child: Icon(
+                icon,
+                size: 18,
+                color: active
+                    ? colorScheme.primary
+                    : colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// iOS-style segmented control: a soft recessed track with a raised,
+/// surface-colored thumb that slides under the active label — no
+/// accent-filled capsule, so the tabs stay quiet next to the Randomize
+/// button. The thumb retargets from wherever it currently is, so a quick
+/// double-tap redirects smoothly instead of restarting.
+class _SegmentedTabs extends StatelessWidget {
+  final List<String> labels;
+  final int activeIndex;
+  final ValueChanged<int> onChanged;
+
+  const _SegmentedTabs({
+    required this.labels,
+    required this.activeIndex,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final thumbColor = isDark
+        ? Color.lerp(colorScheme.surfaceContainerHigh, Colors.white, 0.1)!
+        : colorScheme.surfaceContainerLowest;
+    final duration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 240);
+
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest.withValues(
+          alpha: isDark ? 0.6 : 0.8,
+        ),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            duration: duration,
+            curve: _easeOut,
+            alignment: Alignment(
+              labels.length == 1
+                  ? 0
+                  : -1 + 2 * activeIndex / (labels.length - 1),
+              0,
+            ),
+            child: FractionallySizedBox(
+              widthFactor: 1 / labels.length,
+              heightFactor: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: thumbColor,
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.25 : 0.08,
+                      ),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: List.generate(labels.length, (i) {
+              final active = i == activeIndex;
+              return Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: active,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onChanged(i),
+                    child: Center(
+                      child: AnimatedDefaultTextStyle(
+                        duration: duration,
+                        curve: _easeOut,
+                        style: theme.textTheme.labelLarge!.copyWith(
+                          color: active
+                              ? colorScheme.onSurface
+                              : colorScheme.onSurfaceVariant,
+                          fontWeight: active
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                        ),
+                        child: Text(labels[i]),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One tab's scrollable content. Its top and bottom edges fade out instead
+/// of cutting hard against the tabs and the Randomize button, so text
+/// scrolling past them dissolves rather than sliding underneath.
+class _ScrollBody extends StatelessWidget {
+  final Widget child;
+
+  const _ScrollBody({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (rect) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: const [
+          Colors.transparent,
+          Colors.black,
+          Colors.black,
+          Colors.transparent,
+        ],
+        stops: [0, 16 / rect.height, 1 - 20 / rect.height, 1],
+      ).createShader(rect),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(_gutter, 20, _gutter, 20),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: child,
+      ),
+    );
+  }
+}
+
+/// What the "?" swaps the tab content for — one short section per mode,
+/// headed by the same name as its tab so the two map onto each other.
+class _HowItWorks extends StatelessWidget {
+  const _HowItWorks();
 
   @override
   Widget build(BuildContext context) {
@@ -210,35 +513,80 @@ class _VenuePane extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _InfoBanner(text: l10n.randomizerVenueModeInfo),
-        const SizedBox(height: 20),
-        const _CuisineSection(),
-        const SizedBox(height: 20),
-        const _DistrictSection(),
+        _HelpSection(
+          title: l10n.randomizerModeVenue,
+          body: l10n.randomizerHelpVenue,
+        ),
         const SizedBox(height: 24),
-        _RandomizeButton(
-          label: l10n.randomizerRandomizeButton,
-          onSubmit: onSubmit,
+        _HelpSection(
+          title: l10n.randomizerModeFood,
+          body: l10n.randomizerHelpFood,
         ),
       ],
     );
   }
 }
 
+class _HelpSection extends StatelessWidget {
+  final String title;
+  final String body;
+
+  const _HelpSection({required this.title, required this.body});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: theme.textTheme.titleSmall),
+        const SizedBox(height: 6),
+        Text(
+          body,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            height: 1.5,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Cuisine + district scoping for an AI-picked venue — no local picking,
+/// the AI does the actual choosing (venue and what to eat there).
+class _VenuePane extends StatelessWidget {
+  const _VenuePane();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [_CuisineSection(), SizedBox(height: 28), _DistrictSection()],
+    );
+  }
+}
+
 /// Food mode has a hard precondition: a venue. Until one's picked, the
-/// only available action is picking it (by search) — once it's set, the
-/// only next action is asking BookiAI what to eat there.
+/// diner chooses from a few random suggestions (or searches by name) —
+/// once it's set, the only next action is asking BookiAI what to eat there.
 class _FoodPane extends StatelessWidget {
   final Venue? venue;
+  final List<Venue> pool;
+  final List<Venue> suggestions;
+  final bool loading;
+  final TextEditingController searchController;
   final ValueChanged<Venue> onSetVenue;
   final VoidCallback onChangeVenue;
-  final ValueChanged<Venue> onSubmit;
 
   const _FoodPane({
     required this.venue,
+    required this.pool,
+    required this.suggestions,
+    required this.loading,
+    required this.searchController,
     required this.onSetVenue,
     required this.onChangeVenue,
-    required this.onSubmit,
   });
 
   @override
@@ -251,192 +599,59 @@ class _FoodPane extends StatelessWidget {
     return AnimatedSwitcher(
       duration: reduceMotion
           ? Duration.zero
-          : const Duration(milliseconds: 220),
-      switchInCurve: Curves.easeOut,
-      switchOutCurve: Curves.easeOut,
-      transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 0.03),
-            end: Offset.zero,
-          ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOut)),
-          child: child,
-        ),
-      ),
+          : const Duration(milliseconds: 160),
+      switchInCurve: _easeOut,
+      layoutBuilder: (current, previous) => current ?? const SizedBox.shrink(),
       child: selected == null
           ? Column(
               key: const ValueKey('search'),
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
                   l10n.randomizerFoodPickVenueHint,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  style: theme.textTheme.titleSmall,
                 ),
                 const SizedBox(height: 12),
-                _SearchPane(onPick: onSetVenue),
-              ],
-            )
-          : Column(
-              key: const ValueKey('selected'),
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _SelectedVenueHeader(venue: selected, onChange: onChangeVenue),
-                const SizedBox(height: 20),
-                _RandomizeButton(
-                  label: l10n.randomizerRandomizeButton,
-                  onSubmit: () => onSubmit(selected),
+                _VenuePicker(
+                  controller: searchController,
+                  pool: pool,
+                  suggestions: suggestions,
+                  loading: loading,
+                  onPick: onSetVenue,
                 ),
               ],
-            ),
-    );
-  }
-}
-
-/// The "Randomize" CTA — the one climactic action this whole sheet leads
-/// to. Rare and deliberate (once per randomizer visit, not a control
-/// touched tens of times a day), so it earns the delight budget the
-/// animate skill reserves for that tier: the icon takes one full turn —
-/// literally rolling the dice — before the sheet hands off to BookiAI,
-/// instead of dismissing the instant it's tapped. `_submitting` blocks a
-/// second tap mid-roll; reduced motion skips the flourish and submits
-/// immediately.
-class _RandomizeButton extends StatefulWidget {
-  final String label;
-  final VoidCallback onSubmit;
-
-  const _RandomizeButton({required this.label, required this.onSubmit});
-
-  @override
-  State<_RandomizeButton> createState() => _RandomizeButtonState();
-}
-
-class _RandomizeButtonState extends State<_RandomizeButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _spinController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 380),
-  );
-  bool _submitting = false;
-
-  @override
-  void dispose() {
-    _spinController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _handleTap() async {
-    if (_submitting) return;
-    HapticsService.tap();
-    final reduceMotion = MediaQuery.of(context).disableAnimations;
-    if (reduceMotion) {
-      widget.onSubmit();
-      return;
-    }
-    setState(() => _submitting = true);
-    await _spinController.forward(from: 0);
-    if (!mounted) return;
-    widget.onSubmit();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GlassButton(
-      onPressed: _submitting ? null : _handleTap,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          AnimatedBuilder(
-            animation: _spinController,
-            builder: (context, child) {
-              // Rotation on screen reads best eased in and out, not linear
-              // (animate skill's easing table — "moving/morphing" → ease-in-out).
-              final t = Curves.easeInOut.transform(_spinController.value);
-              return Transform.rotate(angle: t * 2 * math.pi, child: child);
-            },
-            child: const Icon(Icons.auto_awesome),
-          ),
-          const SizedBox(width: 8),
-          Text(widget.label),
-        ],
-      ),
-    );
-  }
-}
-
-/// Clarifies what "randomize" actually means before the diner touches any
-/// filter — that leaving everything blank hands both the venue and the
-/// food choice to BookiAI, and that a venue-specific food roll lives on
-/// the Food tab instead.
-class _InfoBanner extends StatelessWidget {
-  final String text;
-
-  const _InfoBanner({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: colorScheme.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline, size: 18, color: colorScheme.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurface,
+            )
+          : KeyedSubtree(
+              key: const ValueKey('selected'),
+              child: _SelectedVenueCard(
+                venue: selected,
+                onChange: onChangeVenue,
               ),
             ),
-          ),
-        ],
-      ),
     );
   }
 }
 
-class _SelectedVenueHeader extends StatelessWidget {
+class _SelectedVenueCard extends StatelessWidget {
   final Venue venue;
   final VoidCallback onChange;
 
-  const _SelectedVenueHeader({required this.venue, required this.onChange});
+  const _SelectedVenueCard({required this.venue, required this.onChange});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
-          Icon(Icons.storefront_outlined, size: 18, color: colorScheme.primary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              venue.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
+          Expanded(child: _VenueSummary(venue: venue)),
           PressFeedback(
             child: TextButton(
               onPressed: onChange,
@@ -472,25 +687,22 @@ class _CuisineSection extends ConsumerWidget {
           l10n.randomizerCuisineSectionLabel,
           style: theme.textTheme.titleSmall,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             FilterOptionChip(
-              icon: Icons.favorite_rounded,
-              label: l10n.randomizerCuisineMyInterests,
-              selected: criteria.cuisineScope == CuisineScope.myInterests,
-              onTap: () => controller.setCuisineScope(CuisineScope.myInterests),
-            ),
-            FilterOptionChip(
-              icon: Icons.shuffle_rounded,
               label: l10n.randomizerCuisineOther,
               selected: criteria.cuisineScope == CuisineScope.other,
               onTap: () => controller.setCuisineScope(CuisineScope.other),
             ),
             FilterOptionChip(
-              icon: Icons.tune_rounded,
+              label: l10n.randomizerCuisineMyInterests,
+              selected: criteria.cuisineScope == CuisineScope.myInterests,
+              onTap: () => controller.setCuisineScope(CuisineScope.myInterests),
+            ),
+            FilterOptionChip(
               label: l10n.randomizerCuisineSelect,
               selected: criteria.cuisineScope == CuisineScope.selectCuisines,
               onTap: () =>
@@ -500,7 +712,7 @@ class _CuisineSection extends ConsumerWidget {
         ),
         if (criteria.cuisineScope == CuisineScope.myInterests &&
             interests.isEmpty) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             l10n.randomizerNoInterestsHint,
             style: theme.textTheme.bodySmall?.copyWith(
@@ -510,7 +722,7 @@ class _CuisineSection extends ConsumerWidget {
         ],
         if (criteria.cuisineScope == CuisineScope.selectCuisines &&
             cuisines.isNotEmpty) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -548,7 +760,7 @@ class _DistrictSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(l10n.randomizerDistrictLabel, style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -573,93 +785,102 @@ class _DistrictSection extends ConsumerWidget {
   }
 }
 
-/// A plain name search with the venue photo shown right in the result
-/// row, used by Food mode to pick which venue to ask BookiAI about.
-class _SearchPane extends ConsumerStatefulWidget {
+/// Food mode's venue picker: a handful of random venues straight away, with
+/// an optional name search on top for when the diner already knows where
+/// they're going. Stateless — the query and suggestions are owned by the
+/// dialog so they outlive tab switches.
+class _VenuePicker extends StatelessWidget {
+  final TextEditingController controller;
+  final List<Venue> pool;
+  final List<Venue> suggestions;
+  final bool loading;
   final ValueChanged<Venue> onPick;
 
-  const _SearchPane({required this.onPick});
-
-  @override
-  ConsumerState<_SearchPane> createState() => _SearchPaneState();
-}
-
-class _SearchPaneState extends ConsumerState<_SearchPane> {
-  final _controller = TextEditingController();
-  String _query = '';
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  const _VenuePicker({
+    required this.controller,
+    required this.pool,
+    required this.suggestions,
+    required this.loading,
+    required this.onPick,
+  });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final venuesAsync = ref.watch(venuesProvider);
-    final allVenues = venuesAsync.valueOrNull ?? const <Venue>[];
-    final pool = allVenues
-        .where((v) => randomizableCategoryKeys.contains(v.primaryCategory))
-        .toList();
+    final colorScheme = theme.colorScheme;
 
-    final query = _query.trim().toLowerCase();
-    final results = query.isEmpty
-        ? pool
-        : pool.where((v) => v.title.toLowerCase().contains(query)).toList();
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final query = value.text.trim().toLowerCase();
+        final results = query.isEmpty
+            ? suggestions
+            : pool.where((v) => v.title.toLowerCase().contains(query)).toList();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          controller: _controller,
-          autofocus: true,
-          onChanged: (value) => setState(() => _query = value),
-          decoration: InputDecoration(
-            hintText: l10n.randomizerSearchHint,
-            prefixIcon: const Icon(Icons.search),
-            isDense: true,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-        const SizedBox(height: 12),
-        if (venuesAsync.isLoading)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else if (results.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 40),
-            child: Center(
-              child: Text(
-                l10n.randomizerSearchEmptyMessage,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: controller,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: l10n.randomizerSearchHint,
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: value.text.isEmpty
+                    ? null
+                    : IconButton(
+                        onPressed: controller.clear,
+                        icon: const Icon(Icons.close, size: 18),
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).deleteButtonTooltip,
+                      ),
+                isDense: true,
+                filled: true,
+                fillColor: colorScheme.surfaceContainerHigh,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
                 ),
               ),
             ),
-          )
-        else
-          for (final venue in results)
-            _SearchResultTile(venue: venue, onTap: () => widget.onPick(venue)),
-      ],
+            const SizedBox(height: 8),
+            if (loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (results.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: Text(
+                    l10n.randomizerSearchEmptyMessage,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              )
+            else
+              for (final venue in results)
+                _VenueTile(venue: venue, onTap: () => onPick(venue)),
+          ],
+        );
+      },
     );
   }
 }
 
-class _SearchResultTile extends StatelessWidget {
+class _VenueTile extends StatelessWidget {
   final Venue venue;
   final VoidCallback onTap;
 
-  const _SearchResultTile({required this.venue, required this.onTap});
+  const _VenueTile({required this.venue, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
     return PressFeedback(
       child: Material(
         color: Colors.transparent,
@@ -669,85 +890,80 @@ class _SearchResultTile extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: 56,
-                    height: 56,
-                    child: venue.coverImageUrl != null
-                        ? Image.network(
-                            venue.coverImageUrl!,
-                            fit: BoxFit.cover,
-                            loadingBuilder: (context, child, progress) {
-                              if (progress == null) return child;
-                              return AppShimmer(
-                                child: Container(
-                                  color: colorScheme.surfaceContainerHigh,
-                                ),
-                              );
-                            },
-                            errorBuilder: (context, error, stackTrace) =>
-                                Container(
-                                  color: colorScheme.surfaceContainerHigh,
-                                  child: Icon(
-                                    Icons.storefront_outlined,
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                          )
-                        : Container(
-                            color: colorScheme.surfaceContainerHigh,
-                            child: Icon(
-                              Icons.storefront_outlined,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        venue.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (venue.cuisines.isNotEmpty ||
-                          venue.districtName != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          [
-                            if (venue.cuisines.isNotEmpty)
-                              venue.cuisines
-                                  .take(2)
-                                  .map(formatEnumLabel)
-                                  .join(' · '),
-                            if (venue.districtName != null) venue.districtName!,
-                          ].join(' • '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
-              ],
-            ),
+            child: _VenueSummary(venue: venue),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Photo + name + cuisine/district line, shared by the picker rows and the
+/// selected-venue card.
+class _VenueSummary extends StatelessWidget {
+  final Venue venue;
+
+  const _VenueSummary({required this.venue});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final placeholder = Container(color: colorScheme.surfaceContainerHighest);
+
+    return Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            width: 56,
+            height: 56,
+            child: venue.coverImageUrl != null
+                ? Image.network(
+                    venue.coverImageUrl!,
+                    fit: BoxFit.cover,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return AppShimmer(child: placeholder);
+                    },
+                    errorBuilder: (context, error, stackTrace) => placeholder,
+                  )
+                : placeholder,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                venue.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (venue.cuisines.isNotEmpty || venue.districtName != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    if (venue.cuisines.isNotEmpty)
+                      venue.cuisines.take(2).map(formatEnumLabel).join(' · '),
+                    if (venue.districtName != null) venue.districtName!,
+                  ].join(' • '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

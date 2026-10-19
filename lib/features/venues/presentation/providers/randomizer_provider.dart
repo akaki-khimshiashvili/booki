@@ -13,11 +13,11 @@ enum RandomizerMode { venue, food }
 
 /// How cuisine should be scoped when BookiAI picks the venue.
 enum CuisineScope {
+  /// Deliberately ignore usual taste — something different. The default.
+  other,
+
   /// Lean on the diner's saved cuisine interests.
   myInterests,
-
-  /// Deliberately ignore usual taste — something different.
-  other,
 
   /// A specific, hand-picked set of cuisines.
   selectCuisines,
@@ -33,7 +33,7 @@ class RandomizerCriteria {
   final Set<String> districtIds;
 
   const RandomizerCriteria({
-    this.cuisineScope = CuisineScope.myInterests,
+    this.cuisineScope = CuisineScope.other,
     this.selectedCuisines = const {},
     this.districtIds = const {},
   });

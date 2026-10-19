@@ -1640,11 +1640,23 @@ abstract class AppLocalizations {
   /// **'BookiAI picks — tell it what you\'re in the mood for'**
   String get randomizerSheetSubtitle;
 
-  /// No description provided for @randomizerVenueModeInfo.
+  /// No description provided for @randomizerHelpVenue.
   ///
   /// In en, this message translates to:
-  /// **'Leave everything below untouched and BookiAI will surprise you with both the venue and what to eat there — completely at random. Already know where you\'re headed? Switch to the Food tab to randomize just the menu.'**
-  String get randomizerVenueModeInfo;
+  /// **'BookiAI picks a restaurant for you and tells you what to eat there. Narrow it down by cuisine and location, or keep “Something different” to discover somewhere new.'**
+  String get randomizerHelpVenue;
+
+  /// No description provided for @randomizerHelpFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Already know where you\'re going? Pick the venue and BookiAI chooses what you should order.'**
+  String get randomizerHelpFood;
+
+  /// No description provided for @randomizerHowItWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'How it works'**
+  String get randomizerHowItWorks;
 
   /// No description provided for @randomizerModeVenue.
   ///

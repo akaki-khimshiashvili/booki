@@ -889,8 +889,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'BookiAI picks — tell it what you\'re in the mood for';
 
   @override
-  String get randomizerVenueModeInfo =>
-      'Leave everything below untouched and BookiAI will surprise you with both the venue and what to eat there — completely at random. Already know where you\'re headed? Switch to the Food tab to randomize just the menu.';
+  String get randomizerHelpVenue =>
+      'BookiAI picks a restaurant for you and tells you what to eat there. Narrow it down by cuisine and location, or keep “Something different” to discover somewhere new.';
+
+  @override
+  String get randomizerHelpFood =>
+      'Already know where you\'re going? Pick the venue and BookiAI chooses what you should order.';
+
+  @override
+  String get randomizerHowItWorks => 'How it works';
 
   @override
   String get randomizerModeVenue => 'Venue';

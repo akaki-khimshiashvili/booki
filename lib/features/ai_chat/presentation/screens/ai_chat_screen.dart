@@ -27,7 +27,7 @@ import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/chat_models.dart';
-import '../../../venues/presentation/widgets/randomizer_sheet.dart';
+import '../../../venues/presentation/widgets/randomizer_dialog.dart';
 
 class ChatMessage {
   final String text;
@@ -174,6 +174,17 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     });
   }
 
+  /// Leaves nothing behind once a message is out: the composer loses focus
+  /// (no focus ring, no caret), any copy/paste menu closes, and the
+  /// platform keyboard is told to hide outright — some Android keyboards
+  /// otherwise linger for a moment after the field detaches.
+  void _dismissKeyboard() {
+    _inputFocusNode.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
+    ContextMenuController.removeAny();
+    SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+  }
+
   Future<void> _sendMessage({
     int? maxResults,
     String? textOverride,
@@ -182,16 +193,17 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     final text = (textOverride ?? _controller.text).trim();
     if (text.isEmpty || _sending) return;
 
+    // Put the keyboard away on every send, so the reply (and its venue
+    // cards) get the whole screen — on iPhone there's no other way to
+    // collapse it once the message is out. Done before the composer is
+    // cleared, so the clear isn't pushed to a still-attached keyboard.
+    _dismissKeyboard();
     setState(() {
       _messages.add(ChatMessage(text: text, isUser: true));
       _sending = true;
     });
     // A booking-form message never touches what's in the composer.
     if (textOverride == null) _controller.clear();
-    // Put the keyboard away on every send, so the reply (and its venue
-    // cards) get the whole screen — on iPhone there's no other way to
-    // collapse it once the message is out.
-    _inputFocusNode.unfocus();
     _scrollToBottom();
 
     try {
@@ -332,7 +344,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   /// exactly those answers (sent as a normal message, so the chat shows
   /// what was asked). The form can also open the live seat map.
   Future<void> _openBookingForm(String venueId, String venueTitle) async {
-    _inputFocusNode.unfocus();
+    _dismissKeyboard();
     final outcome = await showChatBookingForm(
       context,
       venueTitle: venueTitle,
@@ -421,7 +433,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   /// stages that request into the input and sends it exactly like a
   /// diner-typed message, landing in this same conversation.
   Future<void> _openRandomizer() async {
-    final prompt = await showRandomizerSheet(context);
+    final prompt = await showRandomizer(context);
     if (prompt == null || !mounted) return;
     _controller.text = prompt;
     // A random pick should read as one confident answer, not a padded-out

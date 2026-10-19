@@ -9,7 +9,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 /// every other popup this screen opens (the randomizer, the filter
 /// sheets), instead of the one-off centered `AlertDialog` this used to be.
 /// Tapping an example prompt pops the sheet with that prompt's text — the
-/// same contract as [showRandomizerSheet] — so the caller can drop it
+/// same contract as [showRandomizer] — so the caller can drop it
 /// straight into the composer and send it: a worked example becomes
 /// something to try in one tap, not something to read and re-type
 /// (apple-design §16 — simplicity: show the common path, one tap away).

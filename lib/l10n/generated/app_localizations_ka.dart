@@ -895,8 +895,15 @@ class AppLocalizationsKa extends AppLocalizations {
       'Booki AI ირჩევს — უთხარი რა გუნებაზე ხარ';
 
   @override
-  String get randomizerVenueModeInfo =>
-      'დატოვეთ ქვემოთ მოცემული ყველაფერი უცვლელად და Booki AI სრულიად შემთხვევით შემოგთავაზებთ როგორც ობიექტს, ისე იქ საჭმელს. უკვე იცით, სად მიდიხართ? გადადით ჩანართზე „საკვები“ და შემთხვევით აირჩიეთ მხოლოდ მენიუდან რამე.';
+  String get randomizerHelpVenue =>
+      'Booki AI აგირჩევთ რესტორანს და გეტყვით, რა მიირთვათ იქ. დააზუსტეთ სამზარეულო და მდებარეობა, ან დატოვეთ „რაღაც განსხვავებული“ ახალი ადგილის აღმოსაჩენად.';
+
+  @override
+  String get randomizerHelpFood =>
+      'უკვე იცით, სად მიდიხართ? აირჩიეთ ობიექტი და Booki AI გეტყვით, რა შეუკვეთოთ.';
+
+  @override
+  String get randomizerHowItWorks => 'როგორ მუშაობს';
 
   @override
   String get randomizerModeVenue => 'ობიექტი';
