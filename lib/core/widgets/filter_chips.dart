@@ -44,10 +44,7 @@ class PillTabBar extends StatelessWidget {
             final segmentWidth = constraints.maxWidth / labels.length;
             return Stack(
               children: [
-                _SlidingSegment(
-                  index: activeIndex,
-                  segmentWidth: segmentWidth,
-                ),
+                _SlidingSegment(index: activeIndex, segmentWidth: segmentWidth),
                 Row(
                   children: List.generate(labels.length, (i) {
                     final active = i == activeIndex;
@@ -188,10 +185,7 @@ class FilterOptionChip extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 9,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -203,12 +197,17 @@ class FilterOptionChip extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                   ],
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: labelColor,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                  // Flexible so a label wider than the row (narrow phone,
+                  // large accessibility text) wraps inside the chip
+                  // instead of overflowing past its edge.
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: labelColor,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ],
@@ -264,12 +263,14 @@ class RemovableFilterChip extends StatelessWidget {
                     Icon(icon, size: 15, color: colorScheme.onPrimary),
                     const SizedBox(width: 6),
                   ],
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: colorScheme.onPrimary,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: colorScheme.onPrimary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 2),

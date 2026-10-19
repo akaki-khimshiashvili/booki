@@ -157,6 +157,9 @@ class _RandomizerDialogState extends ConsumerState<RandomizerDialog> {
     }
 
     final canSubmit = _mode == RandomizerMode.venue || _foodVenue != null;
+    // Pinned below the scroll area so the one action this popup leads to
+    // stays in reach however far the diner scrolls.
+    final footer = _Footer(onPressed: canSubmit ? _submit : null);
 
     final Widget body;
     final String bodyKey;
@@ -200,17 +203,16 @@ class _RandomizerDialogState extends ConsumerState<RandomizerDialog> {
             ),
           ),
           clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _Header(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final header = _Header(
                 showHelp: _showHelp,
                 onToggleHelp: () {
                   HapticsService.tap();
                   setState(() => _showHelp = !_showHelp);
                 },
-              ),
-              Padding(
+              );
+              final tabs = Padding(
                 padding: const EdgeInsets.fromLTRB(_gutter, 20, _gutter, 0),
                 child: _SegmentedTabs(
                   labels: [l10n.randomizerModeVenue, l10n.randomizerModeFood],
@@ -219,38 +221,67 @@ class _RandomizerDialogState extends ConsumerState<RandomizerDialog> {
                     i == 0 ? RandomizerMode.venue : RandomizerMode.food,
                   ),
                 ),
-              ),
-              Expanded(
-                // Opacity-only swap where the outgoing view leaves at once
-                // and the new one fades in — the two never overlap, so no
-                // half-transparent glass chips stacked over each other.
-                // Each view brings its own scroll view (keyed), so every
-                // tab opens scrolled to the top.
-                child: AnimatedSwitcher(
-                  duration: reduceMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 160),
-                  switchInCurve: _easeOut,
-                  layoutBuilder: (current, previous) =>
-                      current ?? const SizedBox.shrink(),
-                  child: _ScrollBody(key: ValueKey(bodyKey), child: body),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(_gutter, 4, _gutter, 24),
-                child: GlassButton(
-                  onPressed: canSubmit ? _submit : null,
-                  child: Text(
-                    l10n.randomizerRandomizeButton,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
+              );
+              // Header + tabs stay pinned above the scrolling content only
+              // when the card has room for them at the current text size.
+              // On a short card (small phone, keyboard up) or with large
+              // accessibility text they scroll along with the content
+              // instead, so nothing ever overflows the fixed-height card.
+              final textScale = MediaQuery.textScalerOf(context).scale(1);
+              final pinChrome = constraints.maxHeight >= 420 * textScale;
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (pinChrome) ...[header, tabs],
+                  Expanded(
+                    // Opacity-only swap where the outgoing view leaves at
+                    // once and the new one fades in — the two never
+                    // overlap, so no half-transparent glass chips stacked
+                    // over each other. Each view brings its own scroll
+                    // view (keyed), so every tab opens scrolled to the top.
+                    child: AnimatedSwitcher(
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 160),
+                      switchInCurve: _easeOut,
+                      layoutBuilder: (current, previous) =>
+                          current ?? const SizedBox.shrink(),
+                      child: _ScrollBody(
+                        key: ValueKey(bodyKey),
+                        leading: pinChrome ? null : [header, tabs],
+                        child: body,
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ],
+                  footer,
+                ],
+              );
+            },
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Footer extends StatelessWidget {
+  final VoidCallback? onPressed;
+
+  const _Footer({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(_gutter, 4, _gutter, 24),
+      child: GlassButton(
+        onPressed: onPressed,
+        child: Text(
+          l10n.randomizerRandomizeButton,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
         ),
       ),
     );
@@ -456,7 +487,11 @@ class _SegmentedTabs extends StatelessWidget {
                               ? FontWeight.w600
                               : FontWeight.w500,
                         ),
-                        child: Text(labels[i]),
+                        child: Text(
+                          labels[i],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                   ),
@@ -476,7 +511,11 @@ class _SegmentedTabs extends StatelessWidget {
 class _ScrollBody extends StatelessWidget {
   final Widget child;
 
-  const _ScrollBody({super.key, required this.child});
+  /// Header + tabs, when the card is too short to pin them (they bring
+  /// their own padding).
+  final List<Widget>? leading;
+
+  const _ScrollBody({super.key, required this.child, this.leading});
 
   @override
   Widget build(BuildContext context) {
@@ -494,9 +533,17 @@ class _ScrollBody extends StatelessWidget {
         stops: [0, 16 / rect.height, 1 - 20 / rect.height, 1],
       ).createShader(rect),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(_gutter, 20, _gutter, 20),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        child: child,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ...?leading,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(_gutter, 20, _gutter, 20),
+              child: child,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -643,22 +690,38 @@ class _SelectedVenueCard extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
 
+    final change = PressFeedback(
+      child: TextButton(
+        onPressed: onChange,
+        child: Text(l10n.randomizerChangeVenueButton),
+      ),
+    );
+    // Side by side normally; "Change" drops under the venue when the card
+    // is too narrow for both (small phone + large accessibility text).
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
-        children: [
-          Expanded(child: _VenueSummary(venue: venue)),
-          PressFeedback(
-            child: TextButton(
-              onPressed: onChange,
-              child: Text(l10n.randomizerChangeVenueButton),
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) =>
+            constraints.maxWidth >= 220 * textScale
+            ? Row(
+                children: [
+                  Expanded(child: _VenueSummary(venue: venue)),
+                  change,
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _VenueSummary(venue: venue),
+                  Align(alignment: Alignment.centerRight, child: change),
+                ],
+              ),
       ),
     );
   }
@@ -991,7 +1054,11 @@ String _buildVenuePrompt({
       break;
     case CuisineScope.selectCuisines:
       if (criteria.selectedCuisines.isNotEmpty) {
-        final names = criteria.selectedCuisines.map(formatEnumLabel).join(', ');
+        // "or", not a comma list: "serving Georgian, Asian" read as one
+        // place serving both, so BookiAI hunted for that combination.
+        final names = criteria.selectedCuisines
+            .map(formatEnumLabel)
+            .join(' ${l10n.randomizerPromptJoinOr} ');
         clauses.add(l10n.randomizerPromptCuisineSelected(names));
       }
       break;

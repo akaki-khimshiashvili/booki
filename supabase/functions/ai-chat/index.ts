@@ -635,6 +635,10 @@ async function resolveDistrictId(
 interface SearchVenuesArgs {
   query: string;
   cuisine?: string;
+  // Cuisines the diner wants to AVOID ("something different from my
+  // usual", "anything but Georgian") — venues tagged with any of them are
+  // filtered out of the results, not just ranked lower.
+  excludeCuisines?: string[];
   district?: string;
   dishKeywords?: string[];
   seatingPreference?: string;
@@ -1150,6 +1154,12 @@ async function searchVenues(
   const cuisine = args.cuisine && VALID_CUISINES.includes(args.cuisine)
     ? args.cuisine
     : null;
+  // A cuisine that's both asked for and excluded is a contradiction from
+  // the model — the positive request wins.
+  const excludedCuisines = new Set(
+    (Array.isArray(args.excludeCuisines) ? args.excludeCuisines : [])
+      .filter((c) => VALID_CUISINES.includes(c) && c !== cuisine),
+  );
   const dishKeywords = Array.isArray(args.dishKeywords)
     ? args.dishKeywords.filter((k) => typeof k === "string" && k.trim())
       .slice(0, 5)
@@ -1181,7 +1191,15 @@ async function searchVenues(
   if (dishKeywords.length > 0) {
     contextHints.push(`dishes wanted: ${dishKeywords.join(", ")}`);
   }
-  if (contextHints.length === 0 && interestCuisineNames.length > 0) {
+  // ...and never when the diner is deliberately steering AWAY from their
+  // usual taste: hinting "usual favorite: georgian" into the embedding of
+  // a "something different" search pulled Georgian venues straight back
+  // to the top.
+  if (
+    contextHints.length === 0 &&
+    excludedCuisines.size === 0 &&
+    interestCuisineNames.length > 0
+  ) {
     contextHints.push(
       `this diner's usual favorite cuisines: ${
         interestCuisineNames.join(", ")
@@ -1231,7 +1249,9 @@ async function searchVenues(
       : Promise.resolve({ data: [] as { venue_id: string; name: string }[] }),
   ]);
 
-  const candidateCount = isBroad ? 40 : 20;
+  // Excluding cuisines can remove most of a small candidate set (the top
+  // 20 for a vague query may all be Georgian), so fetch more to filter.
+  const candidateCount = isBroad || excludedCuisines.size > 0 ? 40 : 20;
   // A dish-style cuisine is also served by its parent cuisine's venues
   // (pizza at Italian places, burgers at fast-food spots) — tagged only
   // "italian", Little Roma was invisible to a "pizza in Vake" search, which
@@ -1358,6 +1378,33 @@ async function searchVenues(
           venue_id: v.id,
           similarity: semanticFloor + DISH_BONUS * itemCoverage(v.id),
         });
+      }
+    }
+  }
+
+  // Hard filter, not a ranking nudge: embeddings can't express "not
+  // Georgian" (the word itself pulls Georgian venues closer), so any
+  // venue tagged with an excluded cuisine is dropped outright.
+  if (excludedCuisines.size > 0 && candidates.length > 0) {
+    const { data: cuisineRows } = await adminClient
+      .from("venue_cuisines")
+      .select("venue_id, cuisines(name)")
+      .in("venue_id", candidates.map((c) => c.venue_id));
+    // The embedded cuisine comes back as one object (many-to-one), but the
+    // generated types call it an array — accept either.
+    const excludedVenueIds = new Set(
+      rowsOrEmpty<{
+        venue_id: string;
+        cuisines: { name: string } | { name: string }[] | null;
+      }>(cuisineRows)
+        .filter((r) =>
+          [r.cuisines ?? []].flat().some((c) => excludedCuisines.has(c.name))
+        )
+        .map((r) => r.venue_id),
+    );
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      if (excludedVenueIds.has(candidates[i].venue_id)) {
+        candidates.splice(i, 1);
       }
     }
   }
@@ -1489,7 +1536,12 @@ async function searchVenues(
   // check, so when it removes unrelated picks the next genuine matches (not
   // fillers) take their place — for "cocktail bar" the real bars can rank
   // below several wine places.
-  const poolSize = Math.min(finalCount * 3, 10);
+  // The app's Randomizer asks for exactly one venue. Always taking the top
+  // match made it anything but random (the same prompt returned the same
+  // place every time), so a single client-requested pick draws from a
+  // wider pool of genuine matches instead — see the draw further down.
+  const singleRandomPick = ctx.clientRequestedMaxResults === 1;
+  const poolSize = singleRandomPick ? 6 : Math.min(finalCount * 3, 10);
   const matchedVenueIds =
     (notShownBefore.length > 0
       ? notShownBefore.slice(0, poolSize)
@@ -1574,6 +1626,17 @@ async function searchVenues(
           : v
       );
   }
+  // Random draw among the top relevant matches for a single pick. Every
+  // one of them already passed the quality margin and the relevance
+  // check, and the hard filters (district, cuisine, exclusions, opening
+  // hours, seating) were applied before — so variety never costs fit.
+  // Skipped when a table time was asked for: there the order means
+  // "has a free table first" and must be kept.
+  if (singleRandomPick && !args.time && keptVenues.length > 1) {
+    const drawFrom = keptVenues.slice(0, 5);
+    const picked = drawFrom[Math.floor(Math.random() * drawFrom.length)];
+    keptVenues = [picked, ...keptVenues.filter((v) => v !== picked)];
+  }
   const relevantVenues = keptVenues.slice(0, finalCount);
 
   return {
@@ -1644,6 +1707,32 @@ async function getVenueDetails(
         .limit(1)
         .maybeSingle();
       id = byName?.id;
+    }
+    if (!id) {
+      // The app shows (and the Randomizer's Food tab sends) each venue's
+      // TRANSLATED title, which for some venues isn't in venues.title at
+      // all — "Saburtalo Cafe" is stored as "კაფე საბურთალო", its English
+      // name living only in translations — so it was never found.
+      const { data: byTranslation } = await adminClient
+        .from("translations")
+        .select("entity_id")
+        .eq("entity_type", "venue")
+        .eq("field_name", "title")
+        .ilike("translated_text", `%${name.replace(/[%_]/g, "")}%`)
+        .limit(5);
+      const translatedIds = rowsOrEmpty<{ entity_id: string }>(
+        byTranslation,
+      ).map((r) => r.entity_id);
+      if (translatedIds.length > 0) {
+        const { data: active } = await adminClient
+          .from("venues")
+          .select("id")
+          .in("id", translatedIds)
+          .eq("is_active", true)
+          .limit(1)
+          .maybeSingle();
+        id = active?.id;
+      }
     }
     if (id && !ids.includes(id)) ids.push(id);
     if (!id) notFound.push(name);
@@ -2350,6 +2439,12 @@ const TOOLS = [
             enum: VALID_CUISINES,
             description:
               "Only set if a cuisine CATEGORY is clearly asked for or strongly implied. Leave unset if the dishes named span more than one cuisine category (dishKeywords carries that signal instead). When the cuisine is itself a dish (pizza, sushi, burgers), ALSO put that dish in dishKeywords, so places of other cuisines that serve it are found too.",
+          },
+          excludeCuisines: {
+            type: "array",
+            items: { type: "string", enum: VALID_CUISINES },
+            description:
+              'Cuisine categories the diner wants to AVOID — venues with any of them are removed from the results. Set it for "anything but Georgian" -> ["georgian"], and for "something different from what I usually pick / my usual taste / something new" -> their saved favorite cuisines (listed in your instructions, if any). Never put the same cuisine in both cuisine and excludeCuisines.',
           },
           district: {
             type: "string",
@@ -3110,7 +3205,7 @@ The diner's latest message came from the app's booking form for ${bookingRequest
         interestCuisineNames.join(", ")
       }. When you ask what they're in the mood for, offer these first (e.g. "one of your favorites like ${
         interestCuisineNames.slice(0, 2).join(" or ")
-      }, or something different?").`
+      }, or something different?"). If they ask for something different from their usual taste or what they'd usually pick, search with excludeCuisines set to exactly these.`
       : "";
 
     // The shared persona + grounding rules — used for both the tool-

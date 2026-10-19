@@ -154,7 +154,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_lastResult, isNotNull);
-      expect(_lastResult, contains('serving Georgian, Italian'));
+      expect(_lastResult, contains('serving Georgian or Italian'));
       expect(_lastResult, contains('in Vake or Saburtalo'));
     },
   );
