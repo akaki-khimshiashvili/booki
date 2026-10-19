@@ -6,6 +6,8 @@
   "loginSubtitle": "დაჯავშენით მაგიდები საუკეთესო რესტორნებში — BookiAI ზრუნავს ყველა დეტალზე.",
   "signUpSubtitle": "მხოლოდ ელფოსტა და პაროლი — მეტი არაფერია საჭირო.",
   "orContinueWith": "ან გააგრძელეთ",
+  "orDivider": "ან",
+  "rememberMe": "დამიმახსოვრე",
   "continueWithGoogle": "გაგრძელება Google-ით",
   "continueWithFacebook": "გაგრძელება Facebook-ით",
   "interestsTitle": "რისი ჭამა გიყვართ?",

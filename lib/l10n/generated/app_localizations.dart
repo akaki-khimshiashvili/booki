@@ -134,6 +134,18 @@ abstract class AppLocalizations {
   /// **'or continue with'**
   String get orContinueWith;
 
+  /// No description provided for @orDivider.
+  ///
+  /// In en, this message translates to:
+  /// **'Or'**
+  String get orDivider;
+
+  /// No description provided for @rememberMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember me'**
+  String get rememberMe;
+
   /// No description provided for @continueWithGoogle.
   ///
   /// In en, this message translates to:

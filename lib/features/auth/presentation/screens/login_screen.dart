@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../auth_failure_message.dart';
 import '../providers/auth_provider.dart';
 import '../../data/auth_repository.dart';
+import '../../data/remember_me.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/utils/phone_number.dart';
@@ -36,6 +37,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   late bool _isSignUp = widget.initialSignUp;
   bool _obscurePassword = true;
+  bool _rememberMe = true;
+
+  @override
+  void initState() {
+    super.initState();
+    RememberMe.load().then((value) {
+      if (mounted) setState(() => _rememberMe = value);
+    });
+  }
+
+  void _setRememberMe(bool value) {
+    HapticsService.tap();
+    setState(() => _rememberMe = value);
+    RememberMe.save(value);
+  }
 
   @override
   void dispose() {
@@ -166,7 +182,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
-      extendBodyBehindAppBar: true,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         // Guests reach this from inside the app, so there's always a way
@@ -193,248 +208,235 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ],
       ),
       body: SafeArea(
-        bottom: false,
+        top: false,
         child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _HeroHeader(isSignUp: _isSignUp),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Sign-up only: first and last name side by side —
-                      // together they're the name venues see on a booking
-                      // (changeable later in Settings, where a username can
-                      // be shown instead).
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 220),
-                        curve: const Cubic(0.23, 1, 0.32, 1),
-                        alignment: Alignment.topCenter,
-                        child: _isSignUp
-                            ? Padding(
-                                padding: const EdgeInsets.only(bottom: 18),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: LuxuryField(
-                                        controller: _firstNameController,
-                                        label: l10n.firstName,
-                                        keyboardType: TextInputType.name,
-                                        textCapitalization:
-                                            TextCapitalization.words,
-                                        autofillHints: const [
-                                          AutofillHints.givenName,
-                                        ],
-                                        enabled: !isLoading,
-                                        validator: (value) =>
-                                            (value == null ||
-                                                value.trim().isEmpty)
-                                            ? l10n.firstNameRequired
-                                            : null,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: LuxuryField(
-                                        controller: _lastNameController,
-                                        label: l10n.lastName,
-                                        keyboardType: TextInputType.name,
-                                        textCapitalization:
-                                            TextCapitalization.words,
-                                        autofillHints: const [
-                                          AutofillHints.familyName,
-                                        ],
-                                        enabled: !isLoading,
-                                        validator: (value) =>
-                                            (value == null ||
-                                                value.trim().isEmpty)
-                                            ? l10n.lastNameRequired
-                                            : null,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            : const SizedBox(width: double.infinity),
-                      ),
-                      LuxuryField(
-                        controller: _emailController,
-                        label: l10n.email,
-                        keyboardType: TextInputType.emailAddress,
-                        enabled: !isLoading,
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return l10n.emailRequired;
-                          }
-                          final emailRegex = RegExp(
-                            r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                          );
-                          if (!emailRegex.hasMatch(value.trim())) {
-                            return l10n.emailInvalid;
-                          }
-                          return null;
+                _AuthHeader(isSignUp: _isSignUp),
+                const SizedBox(height: 28),
+                _AuthModeTabs(
+                  isSignUp: _isSignUp,
+                  logInLabel: l10n.logIn,
+                  signUpLabel: l10n.signUp,
+                  onChanged: isLoading
+                      ? null
+                      : (signUp) {
+                          if (signUp == _isSignUp) return;
+                          HapticsService.tap();
+                          setState(() => _isSignUp = signUp);
                         },
-                      ),
-                      // Sign-up only: a mobile number is required to make
-                      // an account (venues use it to reach diners about a
-                      // booking). Slides open between email and password
-                      // when switching modes rather than popping in.
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 220),
-                        curve: const Cubic(0.23, 1, 0.32, 1),
-                        alignment: Alignment.topCenter,
-                        child: _isSignUp
-                            ? Padding(
-                                padding: const EdgeInsets.only(top: 18),
+                ),
+                const SizedBox(height: 24),
+                // Sign-up only: first and last name side by side —
+                // together they're the name venues see on a booking
+                // (changeable later in Settings, where a username can be
+                // shown instead).
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: const Cubic(0.23, 1, 0.32, 1),
+                  alignment: Alignment.topCenter,
+                  child: _isSignUp
+                      ? Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
                                 child: LuxuryField(
-                                  controller: _phoneController,
-                                  label: l10n.phoneNumber,
-                                  hintText: l10n.phoneHint,
-                                  prefixText: '$kDefaultDialCode ',
-                                  keyboardType: TextInputType.phone,
+                                  controller: _firstNameController,
+                                  label: l10n.firstName,
+                                  icon: Icons.person_outline_rounded,
+                                  keyboardType: TextInputType.name,
+                                  textCapitalization: TextCapitalization.words,
                                   autofillHints: const [
-                                    AutofillHints.telephoneNumber,
+                                    AutofillHints.givenName,
                                   ],
                                   enabled: !isLoading,
-                                  validator: (value) {
-                                    if (value == null || value.trim().isEmpty) {
-                                      return l10n.phoneRequired;
-                                    }
-                                    if (normalizePhoneNumber(value) == null) {
-                                      return l10n.phoneInvalid;
-                                    }
-                                    return null;
-                                  },
+                                  validator: (value) =>
+                                      (value == null || value.trim().isEmpty)
+                                      ? l10n.firstNameRequired
+                                      : null,
                                 ),
-                              )
-                            : const SizedBox(width: double.infinity),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: LuxuryField(
+                                  controller: _lastNameController,
+                                  label: l10n.lastName,
+                                  keyboardType: TextInputType.name,
+                                  textCapitalization: TextCapitalization.words,
+                                  autofillHints: const [
+                                    AutofillHints.familyName,
+                                  ],
+                                  enabled: !isLoading,
+                                  validator: (value) =>
+                                      (value == null || value.trim().isEmpty)
+                                      ? l10n.lastNameRequired
+                                      : null,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+                LuxuryField(
+                  controller: _emailController,
+                  label: l10n.email,
+                  icon: Icons.mail_outline_rounded,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  enabled: !isLoading,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return l10n.emailRequired;
+                    }
+                    final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+                    if (!emailRegex.hasMatch(value.trim())) {
+                      return l10n.emailInvalid;
+                    }
+                    return null;
+                  },
+                ),
+                // Sign-up only: a mobile number is required to make an
+                // account (venues use it to reach diners about a booking).
+                // Slides open between email and password when switching
+                // modes rather than popping in.
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: const Cubic(0.23, 1, 0.32, 1),
+                  alignment: Alignment.topCenter,
+                  child: _isSignUp
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 14),
+                          child: LuxuryField(
+                            controller: _phoneController,
+                            label: l10n.phoneNumber,
+                            icon: Icons.phone_outlined,
+                            hintText: l10n.phoneHint,
+                            prefixText: '$kDefaultDialCode ',
+                            keyboardType: TextInputType.phone,
+                            autofillHints: const [
+                              AutofillHints.telephoneNumber,
+                            ],
+                            enabled: !isLoading,
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return l10n.phoneRequired;
+                              }
+                              if (normalizePhoneNumber(value) == null) {
+                                return l10n.phoneInvalid;
+                              }
+                              return null;
+                            },
+                          ),
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+                const SizedBox(height: 14),
+                LuxuryField(
+                  controller: _passwordController,
+                  label: l10n.password,
+                  icon: Icons.lock_outline_rounded,
+                  obscureText: _obscurePassword,
+                  autofillHints: [
+                    _isSignUp
+                        ? AutofillHints.newPassword
+                        : AutofillHints.password,
+                  ],
+                  enabled: !isLoading,
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      color: colorScheme.primary,
+                    ),
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return l10n.passwordRequired;
+                    }
+                    if (value.length < 6) {
+                      return l10n.passwordTooShort;
+                    }
+                    return null;
+                  },
+                  onFieldSubmitted: (_) => _submit(),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    _RememberMeToggle(
+                      value: _rememberMe,
+                      label: l10n.rememberMe,
+                      onChanged: isLoading ? null : _setRememberMe,
+                    ),
+                    const Spacer(),
+                    if (!_isSignUp)
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: colorScheme.primary,
+                          textStyle: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        onPressed: isLoading
+                            ? null
+                            : () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const ForgotPasswordScreen(),
+                                ),
+                              ),
+                        child: Text(l10n.forgotPassword),
                       ),
-                      const SizedBox(height: 18),
-                      LuxuryField(
-                        controller: _passwordController,
-                        label: l10n.password,
-                        obscureText: _obscurePassword,
-                        enabled: !isLoading,
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
+                  ],
+                ),
+                const SizedBox(height: 20),
+                GoldButton(
+                  label: _isSignUp ? l10n.signUp : l10n.logIn,
+                  isLoading: isLoading,
+                  onTap: _submit,
+                ),
+                // Native Google sign-in: Android and iOS only — elsewhere
+                // there's no alternative to offer, so no divider either.
+                if (AuthRepository.isGoogleSignInSupported) ...[
+                  const SizedBox(height: 28),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Divider(color: colorScheme.outlineVariant),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Text(
+                          l10n.orDivider,
+                          style: theme.textTheme.bodyMedium?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
-                          onPressed: () => setState(
-                            () => _obscurePassword = !_obscurePassword,
-                          ),
                         ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return l10n.passwordRequired;
-                          }
-                          if (value.length < 6) {
-                            return l10n.passwordTooShort;
-                          }
-                          return null;
-                        },
-                        onFieldSubmitted: (_) => _submit(),
                       ),
-                      if (!_isSignUp) ...[
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            style: TextButton.styleFrom(
-                              foregroundColor: colorScheme.primary,
-                            ),
-                            onPressed: isLoading
-                                ? null
-                                : () => Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          const ForgotPasswordScreen(),
-                                    ),
-                                  ),
-                            child: Text(l10n.forgotPassword),
-                          ),
-                        ),
-                      ] else
-                        const SizedBox(height: 8),
-                      const SizedBox(height: 8),
-                      GoldButton(
-                        label: _isSignUp ? l10n.signUp : l10n.logIn,
-                        isLoading: isLoading,
-                        onTap: _submit,
-                      ),
-                      const SizedBox(height: 28),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Divider(
-                              color: colorScheme.outline.withValues(alpha: 0.4),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(
-                              l10n.orContinueWith,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Divider(
-                              color: colorScheme.outline.withValues(alpha: 0.4),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          // Native Google sign-in: Android and iOS only.
-                          if (AuthRepository.isGoogleSignInSupported) ...[
-                            _SocialButton(
-                              icon: FontAwesomeIcons.google,
-                              iconColor: const Color(0xFF4285F4),
-                              tooltip: l10n.continueWithGoogle,
-                              enabled: !isLoading,
-                              onTap: _signInWithGoogle,
-                            ),
-                            const SizedBox(width: 20),
-                          ],
-                          _SocialButton(
-                            icon: FontAwesomeIcons.facebookF,
-                            iconColor: const Color(0xFF1877F2),
-                            tooltip: l10n.continueWithFacebook,
-                            enabled: !isLoading,
-                            onTap: () => ref
-                                .read(authControllerProvider.notifier)
-                                .signInWithFacebook(),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 32),
-                      Center(
-                        child: TextButton(
-                          style: TextButton.styleFrom(
-                            foregroundColor: colorScheme.primary,
-                          ),
-                          onPressed: isLoading
-                              ? null
-                              : () => setState(() => _isSignUp = !_isSignUp),
-                          child: Text(
-                            _isSignUp ? l10n.haveAccount : l10n.noAccount,
-                          ),
-                        ),
+                      Expanded(
+                        child: Divider(color: colorScheme.outlineVariant),
                       ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 28),
+                  _SocialButton(
+                    icon: FontAwesomeIcons.google,
+                    iconColor: const Color(0xFF4285F4),
+                    label: l10n.continueWithGoogle,
+                    tooltip: l10n.continueWithGoogle,
+                    enabled: !isLoading,
+                    onTap: _signInWithGoogle,
+                  ),
+                ],
               ],
             ),
           ),
@@ -444,91 +446,197 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 }
 
-/// Dark, moody hero: brand mark over a soft gold glow, then the
-/// welcome/create-account headline and a short reassurance subtitle.
-class _HeroHeader extends StatelessWidget {
+/// Brand tile, then the welcome/create-account headline and a short
+/// subtitle — centered, quiet, on the plain page background.
+class _AuthHeader extends StatelessWidget {
   final bool isSignUp;
 
-  const _HeroHeader({required this.isSignUp});
+  const _AuthHeader({required this.isSignUp});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context)!;
 
-    final heroBase = isDark
-        ? colorScheme.surface
-        : colorScheme.surfaceContainerHigh;
+    return Column(
+      children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: colorScheme.primary,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            'B',
+            style: GoogleFonts.calistoga(
+              fontSize: 28,
+              color: colorScheme.onPrimary,
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          isSignUp ? l10n.signUpTitle : l10n.loginWelcome,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineMedium?.copyWith(
+            color: colorScheme.onSurface,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          isSignUp ? l10n.signUpSubtitle : l10n.loginSubtitle,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: colorScheme.onSurfaceVariant,
+            height: 1.4,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Log in / Sign up segmented switch: a sliding accent pill inside a
+/// tinted track.
+class _AuthModeTabs extends StatelessWidget {
+  final bool isSignUp;
+  final String logInLabel;
+  final String signUpLabel;
+  final ValueChanged<bool>? onChanged;
+
+  const _AuthModeTabs({
+    required this.isSignUp,
+    required this.logInLabel,
+    required this.signUpLabel,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    Widget tab(String label, bool signUp) {
+      final selected = signUp == isSignUp;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: selected,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onChanged == null ? null : () => onChanged!(signUp),
+            child: Center(
+              child: AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 200),
+                style: theme.textTheme.labelLarge!.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: selected
+                      ? colorScheme.onPrimary
+                      : colorScheme.onSurfaceVariant,
+                ),
+                child: Text(label),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(24, 56, 24, 32),
-      color: heroBase,
+      height: 52,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(14),
+      ),
       child: Stack(
-        alignment: Alignment.topCenter,
-        clipBehavior: Clip.none,
         children: [
-          Column(
-            children: [
-              Container(
-                width: 64,
-                height: 64,
+          AnimatedAlign(
+            duration: const Duration(milliseconds: 260),
+            curve: const Cubic(0.23, 1, 0.32, 1),
+            alignment: isSignUp ? Alignment.centerRight : Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: 0.5,
+              heightFactor: 1,
+              child: DecoratedBox(
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: heroBase,
-                  border: Border.all(color: colorScheme.primary, width: 1.4),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  'B',
-                  style: GoogleFonts.calistoga(
-                    fontSize: 28,
-                    color: colorScheme.primary,
-                  ),
+                  color: colorScheme.primary,
+                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              const SizedBox(height: 10),
-              Text(
-                'BOOKI',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: colorScheme.onSurface.withValues(alpha: 0.75),
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 4,
-                ),
-              ),
-              const SizedBox(height: 28),
-              Text(
-                isSignUp ? l10n.signUpTitle : l10n.loginWelcome,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  color: colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                isSignUp ? l10n.signUpSubtitle : l10n.loginSubtitle,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurface.withValues(alpha: 0.65),
-                  height: 1.4,
-                ),
-              ),
-            ],
+            ),
           ),
+          Row(children: [tab(logInLabel, false), tab(signUpLabel, true)]),
         ],
       ),
     );
   }
 }
 
-/// A text field with its label as a plain line of text sitting above the
-/// box — not Material's floating label (which shrinks into the border) —
-/// matching the reference design exactly. Filled, rounded, no glow.
+class _RememberMeToggle extends StatelessWidget {
+  final bool value;
+  final String label;
+  final ValueChanged<bool>? onChanged;
+
+  const _RememberMeToggle({
+    required this.value,
+    required this.label,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onChanged == null ? null : () => onChanged!(!value),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 20,
+              height: 20,
+              child: Checkbox(
+                value: value,
+                onChanged: onChanged == null ? null : (v) => onChanged!(v!),
+                activeColor: colorScheme.primary,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+                side: BorderSide(color: colorScheme.outline, width: 1.2),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(5),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              label,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The app's text field: an outlined rounded box with an optional accent
+/// icon on the left and its label sitting small inside the box, above the
+/// value. Shared by sign-in, sign-up and complete-profile.
 class LuxuryField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
+  final IconData? icon;
   final bool enabled;
   final bool obscureText;
   final TextInputType? keyboardType;
@@ -544,6 +652,7 @@ class LuxuryField extends StatelessWidget {
     super.key,
     required this.controller,
     required this.label,
+    this.icon,
     this.enabled = true,
     this.obscureText = false,
     this.keyboardType,
@@ -560,81 +669,137 @@ class LuxuryField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final radius = BorderRadius.circular(16);
+    final isDark = theme.brightness == Brightness.dark;
+    final radius = BorderRadius.circular(14);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: colorScheme.onSurface.withValues(alpha: 0.85),
-            fontWeight: FontWeight.w600,
-          ),
+    InputBorder box(Color color, [double width = 1]) => _BoxInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide(color: color, width: width),
+    );
+
+    return TextFormField(
+      controller: controller,
+      enabled: enabled,
+      obscureText: obscureText,
+      autocorrect: false,
+      enableSuggestions: !obscureText,
+      keyboardType: keyboardType,
+      autofillHints: autofillHints,
+      textCapitalization: textCapitalization,
+      validator: validator,
+      onFieldSubmitted: onFieldSubmitted,
+      style: theme.textTheme.bodyLarge?.copyWith(
+        color: colorScheme.onSurface,
+        fontWeight: FontWeight.w500,
+      ),
+      decoration: InputDecoration(
+        labelText: label,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        labelStyle: theme.textTheme.bodyMedium?.copyWith(
+          color: colorScheme.onSurfaceVariant,
         ),
-        const SizedBox(height: 8),
-        // Semantics label ties the visible Text above to this field for
-        // screen readers, since we're deliberately not using Material's
-        // own (floating) labelText rendering here.
-        Semantics(
-          textField: true,
-          label: label,
-          child: TextFormField(
-            controller: controller,
-            enabled: enabled,
-            obscureText: obscureText,
-            autocorrect: false,
-            enableSuggestions: !obscureText,
-            keyboardType: keyboardType,
-            autofillHints: autofillHints,
-            textCapitalization: textCapitalization,
-            validator: validator,
-            onFieldSubmitted: onFieldSubmitted,
-            style: TextStyle(color: colorScheme.onSurface),
-            decoration: InputDecoration(
-              suffixIcon: suffixIcon,
-              hintText: hintText,
-              hintStyle: TextStyle(
-                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-              ),
-              prefixText: prefixText,
-              prefixStyle: TextStyle(
-                color: colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
-              filled: true,
-              fillColor: colorScheme.surfaceContainer,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 16,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: radius,
-                borderSide: BorderSide.none,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: radius,
-                borderSide: BorderSide(
-                  color: colorScheme.outline.withValues(alpha: 0.4),
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: radius,
-                borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
-              ),
-              errorBorder: OutlineInputBorder(
-                borderRadius: radius,
-                borderSide: BorderSide(color: colorScheme.error),
-              ),
-            ),
-          ),
+        floatingLabelStyle: theme.textTheme.bodyMedium?.copyWith(
+          color: colorScheme.onSurfaceVariant,
         ),
-      ],
+        prefixIcon: icon == null
+            ? null
+            : Padding(
+                padding: const EdgeInsetsDirectional.only(start: 14, end: 4),
+                child: Icon(icon, color: colorScheme.primary, size: 22),
+              ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 40),
+        suffixIcon: suffixIcon,
+        hintText: hintText,
+        hintStyle: TextStyle(
+          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+        ),
+        prefixText: prefixText,
+        prefixStyle: TextStyle(
+          color: colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
+        filled: true,
+        fillColor: isDark
+            ? colorScheme.surfaceContainer
+            : colorScheme.surfaceContainerLowest,
+        contentPadding: const EdgeInsetsDirectional.fromSTEB(14, 14, 14, 12),
+        border: box(colorScheme.outlineVariant),
+        enabledBorder: box(colorScheme.outlineVariant),
+        disabledBorder: box(colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        focusedBorder: box(colorScheme.primary, 1.5),
+        errorBorder: box(colorScheme.error),
+        focusedErrorBorder: box(colorScheme.error, 1.5),
+      ),
     );
   }
 }
 
-/// The gold pill CTA — flat, no glow/shadow.
+/// A full rounded-rectangle stroke that, unlike [OutlineInputBorder],
+/// doesn't notch a gap for the label — so the floating label stays inside
+/// the box, above the value.
+class _BoxInputBorder extends InputBorder {
+  final BorderRadius borderRadius;
+
+  const _BoxInputBorder({
+    required this.borderRadius,
+    super.borderSide = const BorderSide(),
+  });
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(borderSide.width);
+
+  @override
+  _BoxInputBorder copyWith({BorderSide? borderSide}) => _BoxInputBorder(
+    borderRadius: borderRadius,
+    borderSide: borderSide ?? this.borderSide,
+  );
+
+  @override
+  ShapeBorder scale(double t) => _BoxInputBorder(
+    borderRadius: borderRadius * t,
+    borderSide: borderSide.scale(t),
+  );
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()
+        ..addRRect(borderRadius.toRRect(rect).deflate(borderSide.strokeInset));
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRRect(borderRadius.toRRect(rect));
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0.0,
+    double gapPercentage = 0.0,
+    TextDirection? textDirection,
+  }) {
+    if (borderSide.style == BorderStyle.none) return;
+    canvas.drawRRect(
+      borderRadius.toRRect(rect).inflate(borderSide.strokeOffset / 2),
+      borderSide.toPaint(),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _BoxInputBorder &&
+      other.borderSide == borderSide &&
+      other.borderRadius == borderRadius;
+
+  @override
+  int get hashCode => Object.hash(borderSide, borderRadius);
+}
+
+/// The primary CTA — a solid accent block with rounded corners, matching
+/// the fields and the mode switch.
 class GoldButton extends StatelessWidget {
   final String label;
   final bool isLoading;
@@ -651,23 +816,15 @@ class GoldButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final radius = BorderRadius.circular(14);
 
-    return Container(
+    return SizedBox(
       height: 56,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: LinearGradient(
-          colors: [
-            colorScheme.primary,
-            colorScheme.primary.withValues(alpha: 0.85),
-          ],
-        ),
-      ),
       child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(28),
+        color: colorScheme.primary,
+        borderRadius: radius,
         child: InkWell(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: radius,
           onTap: isLoading ? null : onTap,
           child: Center(
             child: isLoading
@@ -699,6 +856,7 @@ class GoldButton extends StatelessWidget {
 class _SocialButton extends StatelessWidget {
   final FaIconData icon;
   final Color iconColor;
+  final String label;
   final String tooltip;
   final bool enabled;
   final VoidCallback onTap;
@@ -706,6 +864,7 @@ class _SocialButton extends StatelessWidget {
   const _SocialButton({
     required this.icon,
     required this.iconColor,
+    required this.label,
     required this.tooltip,
     required this.onTap,
     this.enabled = true,
@@ -713,27 +872,46 @@ class _SocialButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final radius = BorderRadius.circular(14);
 
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: colorScheme.surfaceContainer,
-        shape: CircleBorder(
-          side: BorderSide(color: colorScheme.outline.withValues(alpha: 0.4)),
+        color: isDark
+            ? colorScheme.surfaceContainer
+            : colorScheme.surfaceContainerLowest,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: colorScheme.outlineVariant),
         ),
         child: InkWell(
-          customBorder: const CircleBorder(),
+          borderRadius: radius,
           onTap: enabled ? onTap : null,
           child: SizedBox(
-            width: 56,
-            height: 56,
-            child: Center(
-              child: FaIcon(
-                icon,
-                size: 20,
-                color: enabled ? iconColor : iconColor.withValues(alpha: 0.4),
-              ),
+            height: 54,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                FaIcon(
+                  icon,
+                  size: 20,
+                  color: enabled ? iconColor : iconColor.withValues(alpha: 0.4),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  label,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    color: colorScheme.onSurface.withValues(
+                      alpha: enabled ? 1 : 0.4,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

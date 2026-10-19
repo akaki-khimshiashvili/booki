@@ -29,6 +29,12 @@ class AppLocalizationsKa extends AppLocalizations {
   String get orContinueWith => 'ან გააგრძელეთ';
 
   @override
+  String get orDivider => 'ან';
+
+  @override
+  String get rememberMe => 'დამიმახსოვრე';
+
+  @override
   String get continueWithGoogle => 'გაგრძელება Google-ით';
 
   @override

@@ -29,6 +29,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get orContinueWith => 'or continue with';
 
   @override
+  String get orDivider => 'Or';
+
+  @override
+  String get rememberMe => 'Remember me';
+
+  @override
   String get continueWithGoogle => 'Continue with Google';
 
   @override

@@ -9,6 +9,7 @@ import 'core/services/notification_service.dart';
 import 'core/providers/locale_provider.dart';
 import 'core/providers/onboarding_provider.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'features/auth/data/remember_me.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/auth/presentation/screens/complete_profile_screen.dart';
 import 'features/auth/presentation/widgets/auth_prompt.dart';
@@ -31,6 +32,7 @@ Future<void> main() async {
     url: dotenv.env['SUPABASE_URL']!,
     publishableKey: dotenv.env['SUPABASE_ANON_KEY']!,
   );
+  await RememberMe.applyOnLaunch();
 
   await GoogleFonts.pendingFonts();
   // Fire-and-forget: notification permission prompts shouldn't gate the
