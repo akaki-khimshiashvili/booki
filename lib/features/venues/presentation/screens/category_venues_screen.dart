@@ -50,8 +50,6 @@ class CategoryVenuesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final categoryKey = category.title;
     final filteredAsync = ref.watch(
@@ -78,16 +76,6 @@ class CategoryVenuesScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(category.title)),
       body: Column(
         children: [
-          if (category.subtitle.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: Text(
-                category.subtitle,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
           VenueSearchBar(
             initialValue: filters.searchQuery,
             onChanged: filterController.setSearchQuery,
@@ -179,9 +167,7 @@ class CategoryVenuesScreen extends ConsumerWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(top: 80),
-                      child: Center(
-                        child: Text(l10n.venueLoadError('$err')),
-                      ),
+                      child: Center(child: Text(l10n.venueLoadError('$err'))),
                     ),
                   ],
                 ),
@@ -228,7 +214,9 @@ class _QuickFilterRow extends StatelessWidget {
             iconColor: Colors.amber,
             selected: topRated,
             onTap: () => controller.setSortOption(
-              topRated ? VenueSortOption.recommended : VenueSortOption.ratingHighToLow,
+              topRated
+                  ? VenueSortOption.recommended
+                  : VenueSortOption.ratingHighToLow,
             ),
           ),
           for (final cuisine in cuisines) ...[

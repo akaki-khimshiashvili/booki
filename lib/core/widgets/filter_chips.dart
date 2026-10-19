@@ -22,12 +22,15 @@ import 'press_feedback.dart';
 /// on this screen.
 class PillTabBar extends StatelessWidget {
   final List<String> labels;
+  // Optional leading icon per segment, parallel to [labels].
+  final List<IconData>? icons;
   final int activeIndex;
   final ValueChanged<int> onChanged;
 
   const PillTabBar({
     super.key,
     required this.labels,
+    this.icons,
     required this.activeIndex,
     required this.onChanged,
   });
@@ -64,7 +67,30 @@ class PillTabBar extends StatelessWidget {
                                 fontWeight: FontWeight.w600,
                                 fontSize: 13,
                               ),
-                              child: Text(labels[i]),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (icons != null) ...[
+                                    TweenAnimationBuilder<Color?>(
+                                      duration: const Duration(
+                                        milliseconds: 150,
+                                      ),
+                                      tween: ColorTween(
+                                        end: active
+                                            ? colorScheme.onPrimary
+                                            : colorScheme.onSurfaceVariant,
+                                      ),
+                                      builder: (context, color, _) => Icon(
+                                        icons![i],
+                                        size: 16,
+                                        color: color,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  Text(labels[i]),
+                                ],
+                              ),
                             ),
                           ),
                         ),

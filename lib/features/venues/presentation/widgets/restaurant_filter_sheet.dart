@@ -3,17 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/venue_filter_provider.dart';
 import '../../../../core/utils/cuisine_visuals.dart';
+import '../../../../core/utils/price_tiers.dart';
 import '../../../../core/utils/text_formatting.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/widgets/filter_chips.dart';
 import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
-
-const priceTierLabels = {
-  'budget': '\$',
-  'moderate': '\$\$',
-  'upscale': '\$\$\$',
-  'luxury': '\$\$\$\$',
-};
 
 class RestaurantFilterSheet extends ConsumerWidget {
   final String categoryKey;
@@ -32,6 +27,7 @@ class RestaurantFilterSheet extends ConsumerWidget {
     final filters = ref.watch(venueFilterProvider(categoryKey));
     final controller = ref.read(venueFilterProvider(categoryKey).notifier);
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     return DraggableScrollableSheet(
       initialChildSize: 0.75,
@@ -78,12 +74,15 @@ class RestaurantFilterSheet extends ConsumerWidget {
                 children: [
                   FilterOptionChip(
                     label: 'Recommended',
+                    icon: Icons.thumb_up_alt_rounded,
                     selected: filters.sortOption == VenueSortOption.recommended,
                     onTap: () =>
                         controller.setSortOption(VenueSortOption.recommended),
                   ),
                   FilterOptionChip(
                     label: 'Highest rated',
+                    icon: Icons.star_rounded,
+                    iconColor: Colors.amber,
                     selected:
                         filters.sortOption == VenueSortOption.ratingHighToLow,
                     onTap: () => controller.setSortOption(
@@ -92,6 +91,7 @@ class RestaurantFilterSheet extends ConsumerWidget {
                   ),
                   FilterOptionChip(
                     label: 'Price: low to high',
+                    icon: Icons.trending_up_rounded,
                     selected:
                         filters.sortOption == VenueSortOption.priceLowToHigh,
                     onTap: () => controller.setSortOption(
@@ -100,6 +100,7 @@ class RestaurantFilterSheet extends ConsumerWidget {
                   ),
                   FilterOptionChip(
                     label: 'Price: high to low',
+                    icon: Icons.trending_down_rounded,
                     selected:
                         filters.sortOption == VenueSortOption.priceHighToLow,
                     onTap: () => controller.setSortOption(
@@ -110,19 +111,18 @@ class RestaurantFilterSheet extends ConsumerWidget {
               ),
 
               const SizedBox(height: 28),
-              _SectionLabel('Price'),
+              _SectionLabel('Price per person'),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: priceTierLabels.entries.map((entry) {
-                  final selected = filters.selectedPriceTiers.contains(
-                    entry.key,
-                  );
+                children: priceTierRanges.keys.map((tier) {
+                  final selected = filters.selectedPriceTiers.contains(tier);
                   return FilterOptionChip(
-                    label: entry.value,
+                    label: l10n.priceGel(priceTierRangeText(tier)!),
+                    icon: Icons.payments_outlined,
                     selected: selected,
-                    onTap: () => controller.togglePriceTier(entry.key),
+                    onTap: () => controller.togglePriceTier(tier),
                   );
                 }).toList(),
               ),
@@ -223,6 +223,7 @@ class _CuisineDistrictPickerState
               for (final d in selectedDistricts)
                 RemovableFilterChip(
                   label: d.name,
+                  icon: Icons.location_on_rounded,
                   onRemove: () => controller.toggleDistrict(d.id),
                 ),
             ],
@@ -232,6 +233,7 @@ class _CuisineDistrictPickerState
 
         PillTabBar(
           labels: const ['Cuisine', 'District'],
+          icons: const [Icons.restaurant_menu_rounded, Icons.map_rounded],
           activeIndex: _tab,
           onChanged: (i) => setState(() => _tab = i),
         ),
@@ -255,6 +257,7 @@ class _CuisineDistrictPickerState
               : [
                   FilterOptionChip(
                     label: 'All',
+                    icon: Icons.public_rounded,
                     selected: filters.selectedDistrictIds.isEmpty,
                     onTap: controller.clearDistricts,
                   ),
@@ -262,6 +265,7 @@ class _CuisineDistrictPickerState
                     final selected = filters.selectedDistrictIds.contains(d.id);
                     return FilterOptionChip(
                       label: d.name,
+                      icon: Icons.location_on_rounded,
                       selected: selected,
                       onTap: () => controller.toggleDistrict(d.id),
                     );

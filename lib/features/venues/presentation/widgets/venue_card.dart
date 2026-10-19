@@ -2,20 +2,12 @@
 import 'package:flutter/material.dart';
 import '../../data/venue_detail_model.dart';
 import '../../data/venue_model.dart';
+import '../../../../core/utils/price_tiers.dart';
 import '../../../../core/utils/text_formatting.dart';
 import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-
-// Price tier as an ordinal 1-4 (rather than a rendered "$$$" string) so it
-// can drive a level indicator instead of stacked glyphs.
-const _priceTierLevels = {
-  'budget': 1,
-  'moderate': 2,
-  'upscale': 3,
-  'luxury': 4,
-};
 
 // How many matched-dish badges show before the rest collapse into a
 // "+N more" chip — enough to prove the match without the photo's bottom
@@ -139,13 +131,12 @@ class VenueCard extends StatelessWidget {
                     ),
 
                   // Price tier badge, top-right (only if set)
-                  if (venue.priceTier != null)
+                  if (venue.priceTier != null &&
+                      priceTierRangeText(venue.priceTier!) != null)
                     Positioned(
                       top: 12,
                       right: 12,
-                      child: _PriceBadge(
-                        level: _priceTierLevels[venue.priceTier] ?? 1,
-                      ),
+                      child: _PriceBadge(tier: venue.priceTier!),
                     ),
 
                   // Closed status, top-left — small glass chip matching the
@@ -366,48 +357,32 @@ class _StatusDot extends StatelessWidget {
   }
 }
 
-// Price tier as a single "$" glyph plus 4 equal-size dots (filled up to the
-// tier), in place of a repeated "$$$$" string. Ascending bars were tried
-// first and read as a wifi/signal-strength icon — uniform dots read as a
-// level scale instead, echoing the open/closed status dot used elsewhere
-// on this same card.
+// Price tier as the approximate spend per guest ("25–50 GEL") rather
+// than an abstract "$$$" — a concrete number a diner can budget against.
 class _PriceBadge extends StatelessWidget {
-  final int level; // 1-4
+  final String tier;
 
-  const _PriceBadge({required this.level});
+  const _PriceBadge({required this.tier});
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return PhotoGlassBadge(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            '\$',
-            style: TextStyle(
+          const Icon(Icons.person_rounded, size: 13, color: Colors.white),
+          const SizedBox(width: 4),
+          Text(
+            l10n.priceGel(priceTierRangeText(tier)!),
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 12,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               height: 1,
             ),
-          ),
-          const SizedBox(width: 6),
-          Row(
-            children: List.generate(4, (i) {
-              final filled = i < level;
-              return Container(
-                margin: EdgeInsets.only(left: i == 0 ? 0 : 3),
-                width: 5,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: filled
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.3),
-                  shape: BoxShape.circle,
-                ),
-              );
-            }),
           ),
         ],
       ),

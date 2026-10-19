@@ -151,17 +151,9 @@ class VenueLocationSection extends ConsumerWidget {
                     ),
                   ),
                 ),
+                const Positioned(left: 4, bottom: 4, child: MapAttribution()),
               ],
             ),
-          ),
-        ),
-
-        const SizedBox(height: 4),
-        Text(
-          'OpenFreeMap © OpenMapTiles © OpenStreetMap',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            fontSize: 10,
           ),
         ),
 

@@ -69,20 +69,40 @@ class AppMapTiles extends ConsumerWidget {
   }
 }
 
-/// Tile credit the OpenFreeMap/OpenStreetMap terms require, sized to stay
-/// out of the way.
+/// Tile credit the OpenFreeMap/OpenStreetMap terms require, folded into
+/// a small "i" button on the map instead of a line of text — tapping it
+/// shows the full credit, the same way Apple/Google Maps handle it.
 class MapAttribution extends StatelessWidget {
   const MapAttribution({super.key});
+
+  static const _credit = 'OpenFreeMap © OpenMapTiles © OpenStreetMap';
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return IgnorePointer(
-      child: Text(
-        'OpenFreeMap © OpenMapTiles © OpenStreetMap',
-        style: TextStyle(
-          fontSize: 9,
-          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.5),
+    final fg = (isDark ? Colors.white : Colors.black).withValues(alpha: 0.55);
+
+    return Semantics(
+      button: true,
+      label: 'Map data credits',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text(_credit))),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Container(
+            width: 20,
+            height: 20,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: (isDark ? Colors.black : Colors.white).withValues(
+                alpha: 0.6,
+              ),
+            ),
+            child: Icon(Icons.info_outline_rounded, size: 14, color: fg),
+          ),
         ),
       ),
     );
@@ -475,7 +495,7 @@ class VenueMapState extends ConsumerState<VenueMap>
             bottom: 12,
             child: Center(child: _LoadingPill()),
           ),
-        const Positioned(left: 8, bottom: 4, child: MapAttribution()),
+        const Positioned(left: 4, bottom: 4, child: MapAttribution()),
       ],
     );
   }

@@ -1,4 +1,6 @@
 // lib/features/venues/presentation/widgets/venue_social_links.dart
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -6,7 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/widgets/press_feedback.dart';
 
-/// One way to reach the venue: a glyph, a short label, where it goes.
+/// One way to reach the venue: its brand logo, a label (for screen
+/// readers and the long-press tooltip), and where it goes.
 class VenueSocialLink {
   final FaIconData icon;
   final String label;
@@ -43,7 +46,7 @@ List<VenueSocialLink> venueSocialLinks({
       ),
     if (facebookUrl != null)
       VenueSocialLink(
-        icon: FontAwesomeIcons.facebook,
+        icon: FontAwesomeIcons.squareFacebook,
         label: 'Facebook',
         uri: Uri.parse(facebookUrl),
       ),
@@ -62,12 +65,9 @@ List<VenueSocialLink> venueSocialLinks({
   ];
 }
 
-/// The venue's socials as one row of equal-width action buttons, the
-/// same shape as the action row on an Apple Maps place card. They're all
-/// drawn in the app's own accent as "tinted" buttons (a soft accent fill,
-/// accent glyph and label), so the row belongs to Booki instead of being
-/// five competing brand colors. The brand glyph alone is enough to tell
-/// them apart (apple-design §16, familiarity + restraint).
+/// The venue's socials as a row of rounded-square glass buttons — no
+/// panel or labels around them, just each brand's logo drawn in the app's
+/// own accent so the row belongs to Booki rather than five brand colors.
 class VenueSocialLinks extends StatelessWidget {
   final List<VenueSocialLink> links;
 
@@ -76,74 +76,103 @@ class VenueSocialLinks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (links.isEmpty) return const SizedBox.shrink();
-    return Row(
-      children: [
-        for (final (i, link) in links.indexed) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(child: _SocialTile(link: link)),
-        ],
-      ],
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      children: [for (final link in links) _SocialButton(link: link)],
     );
   }
 }
 
-class _SocialTile extends StatelessWidget {
+class _SocialButton extends StatelessWidget {
   final VenueSocialLink link;
 
-  const _SocialTile({required this.link});
+  const _SocialButton({required this.link});
+
+  static const double _size = 52;
+  static const _radius = BorderRadius.all(Radius.circular(16));
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final accent = colorScheme.primary;
 
-    return Semantics(
-      button: true,
-      label: link.label,
-      child: PressFeedback(
-        scale: 0.95,
-        child: Material(
-          color: Color.alphaBlend(
-            accent.withValues(alpha: isDark ? 0.18 : 0.12),
-            colorScheme.surface,
-          ),
-          borderRadius: BorderRadius.circular(14),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
+    return Tooltip(
+      message: link.label,
+      child: Semantics(
+        button: true,
+        label: link.label,
+        child: PressFeedback(
+          scale: 0.92,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
             // Haptic on touch-down, so the feel lands with the press dip
             // rather than after the finger lifts (apple-design §1, §13).
             onTapDown: (_) => HapticsService.tap(),
             onTap: () =>
                 launchUrl(link.uri, mode: LaunchMode.externalApplication),
-            splashColor: accent.withValues(alpha: 0.12),
-            highlightColor: accent.withValues(alpha: 0.08),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    height: 24,
-                    child: Center(
-                      child: FaIcon(link.icon, size: 21, color: accent),
+            child: ClipRRect(
+              borderRadius: _radius,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                child: Container(
+                  width: _size,
+                  height: _size,
+                  decoration: BoxDecoration(
+                    borderRadius: _radius,
+                    // Frosted fill: translucent, lighter at the top-left
+                    // catch-light, with a faint wash of the app's accent.
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color.alphaBlend(
+                          colorScheme.primary.withValues(
+                            alpha: isDark ? 0.10 : 0.06,
+                          ),
+                          Colors.white.withValues(alpha: isDark ? 0.14 : 0.7),
+                        ),
+                        Color.alphaBlend(
+                          colorScheme.primary.withValues(
+                            alpha: isDark ? 0.16 : 0.10,
+                          ),
+                          Colors.white.withValues(alpha: isDark ? 0.04 : 0.3),
+                        ),
+                      ],
+                    ),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.16)
+                          : colorScheme.outline.withValues(alpha: 0.5),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      link.label,
-                      maxLines: 1,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.2,
-                        color: accent,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // Specular sheen across the top half of the tile.
+                      Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: _radius,
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.white.withValues(
+                                  alpha: isDark ? 0.12 : 0.5,
+                                ),
+                                Colors.white.withValues(alpha: 0),
+                              ],
+                              stops: const [0.0, 0.5],
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                      FaIcon(link.icon, size: 22, color: colorScheme.primary),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
