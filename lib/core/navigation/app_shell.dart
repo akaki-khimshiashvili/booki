@@ -18,17 +18,12 @@ import '../../l10n/generated/app_localizations.dart';
 /// isn't a tab — both Home's AI prompt tile and the persistent floating
 /// launcher push AiChatScreen as a standalone route.
 ///
-/// Tabs are pageable — a horizontal drag anywhere in the body flips
-/// between them exactly like tapping the bottom nav does, with the same
-/// sliding pill following along underneath either way (apple-design
-/// §2/§7: direct manipulation, and spatial consistency between the two
-/// ways of switching tabs — a swipe and a tap land on the same place).
-/// [PageView] on its own would dispose a tab's whole widget subtree once
-/// it scrolls far enough away, silently losing whatever state that screen
-/// held (scroll position, an in-progress form) — the exact regression the
-/// former [IndexedStack] was chosen to avoid. Each child is wrapped in
-/// [_KeepAlivePage] so every tab still stays alive for the lifetime of the
-/// shell, the same guarantee as before, just now also reachable by swipe.
+/// Tapping a nav icon switches straight to that tab with a short fade,
+/// the way iOS tab bars (Facebook, Instagram, ...) do — never sliding
+/// through every tab in between, as a [PageView] did when jumping from
+/// Settings back to Home. Every tab stays alive for the lifetime of the
+/// shell (see [_TabStack]), so scroll positions and in-progress forms
+/// survive switching away and back.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -39,16 +34,14 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   static const _bookingsTab = 3;
 
-  late final PageController _pageController;
   int _index = 0;
 
   @override
   void initState() {
     super.initState();
-    _pageController = PageController();
     NotificationService.bookingToOpen.addListener(_openBookingsForReminder);
     // A reminder tap that launched the app may have landed before this
-    // shell existed -- handle it once the PageView is attached.
+    // shell existed -- handle it once the first frame is up.
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _openBookingsForReminder(),
     );
@@ -57,7 +50,6 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     NotificationService.bookingToOpen.removeListener(_openBookingsForReminder);
-    _pageController.dispose();
     super.dispose();
   }
 
@@ -74,22 +66,6 @@ class _AppShellState extends State<AppShell> {
   void _goToTab(int index) {
     if (index == _index) return;
     setState(() => _index = index);
-    // Tapping a nav icon glides there rather than jump-cutting — the same
-    // spatial move a swipe makes, just triggered a different way
-    // (apple-design §7 — spatial consistency between the two paths).
-    _pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 320),
-      curve: Curves.easeOutCubic,
-    );
-  }
-
-  void _onPageChanged(int index) {
-    if (index == _index) return;
-    setState(() => _index = index);
-    // Same haptic tick tapping a nav icon gives — landing on a new tab by
-    // swipe should feel identical, not like a lesser, silent path.
-    HapticsService.tap();
   }
 
   Future<void> _openAiChat() async {
@@ -112,15 +88,14 @@ class _AppShellState extends State<AppShell> {
       // tab adds AppBottomNav.reservedHeight(context) as bottom padding on
       // its scrollable/pinned content so nothing ends up trapped under it.
       extendBody: true,
-      body: PageView(
-        controller: _pageController,
-        onPageChanged: _onPageChanged,
+      body: _TabStack(
+        index: _index,
         children: const [
-          _KeepAlivePage(child: CategoryHomeScreen()),
-          _KeepAlivePage(child: FavoritesScreen()),
-          _KeepAlivePage(child: OffersScreen()),
-          _KeepAlivePage(child: BookingsOverviewScreen()),
-          _KeepAlivePage(child: SettingsScreen()),
+          CategoryHomeScreen(),
+          FavoritesScreen(),
+          OffersScreen(),
+          BookingsOverviewScreen(),
+          SettingsScreen(),
         ],
       ),
       floatingActionButton: ChatLauncherButton(
@@ -133,26 +108,118 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-/// Keeps a [PageView] child's whole subtree alive once scrolled off-screen,
-/// instead of letting it dispose and rebuild from scratch on return —
-/// [PageView] otherwise only guarantees this for its immediate neighbors.
-class _KeepAlivePage extends StatefulWidget {
-  final Widget child;
+/// Shows only the tab at [index], keeping every other tab mounted but
+/// offstage — like [IndexedStack], so no tab ever loses its state. The
+/// newly selected tab settles in instead of hard-cutting: it fades up
+/// while rising a few pixels and easing from just under full size —
+/// small enough to read as polish, fast enough never to feel like a wait.
+/// Skipped when the device asks for reduced motion. Offstage tabs have
+/// their tickers paused, so a hidden screen's animations (shimmers,
+/// spinners) don't keep running behind the one in view.
+class _TabStack extends StatefulWidget {
+  final int index;
+  final List<Widget> children;
 
-  const _KeepAlivePage({required this.child});
+  const _TabStack({required this.index, required this.children});
 
   @override
-  State<_KeepAlivePage> createState() => _KeepAlivePageState();
+  State<_TabStack> createState() => _TabStackState();
 }
 
-class _KeepAlivePageState extends State<_KeepAlivePage>
-    with AutomaticKeepAliveClientMixin {
+class _TabStackState extends State<_TabStack>
+    with SingleTickerProviderStateMixin {
+  static const _riseDistance = 10.0;
+  static const _startScale = 0.985;
+
+  late final AnimationController _enter = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1,
+  );
+  late final Animation<double> _progress = CurvedAnimation(
+    parent: _enter,
+    curve: Curves.easeOutCubic,
+  );
+
   @override
-  bool get wantKeepAlive => true;
+  void didUpdateWidget(covariant _TabStack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index == widget.index) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _enter.value = 1;
+    } else {
+      _enter.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _enter.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-    return widget.child;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (var i = 0; i < widget.children.length; i++)
+          Offstage(
+            offstage: i != widget.index,
+            child: TickerMode(
+              enabled: i == widget.index,
+              // Every tab gets the same wrapper, only the animation
+              // differs — swapping the widget type in and out would
+              // remount the tab and throw its state away.
+              child: _TabEntrance(
+                progress: i == widget.index
+                    ? _progress
+                    : kAlwaysCompleteAnimation,
+                riseDistance: _riseDistance,
+                startScale: _startScale,
+                child: widget.children[i],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Fade + small rise + slight scale-up, all driven by one 0→1 [progress].
+/// The child is passed through untouched so the tab's subtree is never
+/// rebuilt by the animation itself, only repainted.
+class _TabEntrance extends StatelessWidget {
+  final Animation<double> progress;
+  final double riseDistance;
+  final double startScale;
+  final Widget child;
+
+  const _TabEntrance({
+    required this.progress,
+    required this.riseDistance,
+    required this.startScale,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: progress,
+      child: AnimatedBuilder(
+        animation: progress,
+        child: child,
+        builder: (context, child) {
+          final t = progress.value;
+          return Transform.translate(
+            offset: Offset(0, riseDistance * (1 - t)),
+            child: Transform.scale(
+              scale: startScale + (1 - startScale) * t,
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
   }
 }

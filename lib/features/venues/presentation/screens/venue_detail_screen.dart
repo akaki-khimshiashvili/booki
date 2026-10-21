@@ -113,7 +113,7 @@ class VenueDetailScreen extends ConsumerWidget {
                           tabs: const [
                             Tab(text: 'Overview'),
                             Tab(text: 'Menu'),
-                            Tab(text: 'About'),
+                            Tab(text: 'Reviews'),
                           ],
                         ),
                       ),
@@ -128,7 +128,7 @@ class VenueDetailScreen extends ConsumerWidget {
                       dishesAsync: dishesAsync,
                       initialSearchQuery: initialMenuSearch,
                     ),
-                    _AboutTab(venue: venue),
+                    _ReviewsTab(venueId: venue.id),
                   ],
                 ),
               ),
@@ -458,7 +458,14 @@ class _OverviewTab extends StatelessWidget {
 
   List<Widget> _buildChildren(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    // Already in the app's language — get_venue_detail picks the
+    // partner's English or Georgian text from the `lang` it's called with.
+    final description = venue.description?.trim();
     return [
+      if (description != null && description.isNotEmpty) ...[
+        Text(description, style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height: 20),
+      ],
       SizedBox(
         width: double.infinity,
         child: PressFeedback(
@@ -608,12 +615,12 @@ class _MenuTab extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------
-// About tab
+// Reviews tab — the description lives on Overview now.
 // ---------------------------------------------------------------------
-class _AboutTab extends StatelessWidget {
-  final VenueDetail venue;
+class _ReviewsTab extends StatelessWidget {
+  final String venueId;
 
-  const _AboutTab({required this.venue});
+  const _ReviewsTab({required this.venueId});
 
   @override
   Widget build(BuildContext context) {
@@ -628,21 +635,7 @@ class _AboutTab extends StatelessWidget {
               padding: const EdgeInsets.all(20),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  if (venue.description != null &&
-                      venue.description!.isNotEmpty)
-                    Text(
-                      venue.description!,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    )
-                  else
-                    Text(
-                      'No additional information yet.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  const SizedBox(height: 24),
-                  ReviewSection(venueId: venue.id),
+                  ReviewSection(venueId: venueId),
                 ]),
               ),
             ),
