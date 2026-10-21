@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/venue_detail_provider.dart';
 import '../../data/venue_detail_model.dart';
 import '../widgets/review_section.dart';
-import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/utils/cuisine_labels.dart';
 import '../widgets/venue_location_section.dart';
 import '../widgets/venue_photo_sections.dart';
 import '../widgets/venue_highlights.dart';
@@ -110,10 +110,14 @@ class VenueDetailScreen extends ConsumerWidget {
                           unselectedLabelColor: Theme.of(
                             context,
                           ).colorScheme.onSurfaceVariant,
-                          tabs: const [
-                            Tab(text: 'Overview'),
-                            Tab(text: 'Menu'),
-                            Tab(text: 'Reviews'),
+                          tabs: [
+                            Tab(
+                              text: AppLocalizations.of(context)!.tabOverview,
+                            ),
+                            Tab(text: AppLocalizations.of(context)!.tabMenu),
+                            Tab(
+                              text: AppLocalizations.of(context)!.reviewsTitle,
+                            ),
                           ],
                         ),
                       ),
@@ -276,7 +280,10 @@ class _VenueInfoSection extends StatelessWidget {
               // it shrink and truncate instead.
               Flexible(
                 child: Text(
-                  '${venue.ratingAvg.toStringAsFixed(1)} (${venue.ratingCount} reviews)',
+                  AppLocalizations.of(context)!.ratingWithReviewCount(
+                    venue.ratingAvg.toStringAsFixed(1),
+                    venue.ratingCount,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium,
@@ -333,13 +340,18 @@ class _CuisinePillRow extends StatelessWidget {
         children: [
           for (final cuisine in shown) ...[
             _CuisinePill(
-              label: formatEnumLabel(cuisine),
+              label: cuisineLabel(AppLocalizations.of(context)!, cuisine),
               icon: cuisineVisualFor(cuisine).icon,
               iconColor: cuisineVisualFor(cuisine).tint,
             ),
             const SizedBox(width: 6),
           ],
-          if (remaining > 0) _CuisinePill(label: '+$remaining more'),
+          if (remaining > 0)
+            _CuisinePill(
+              label: AppLocalizations.of(
+                context,
+              )!.venueCardMoreDishes(remaining),
+            ),
         ],
       ),
     );
@@ -530,11 +542,12 @@ class _OverviewTab extends StatelessWidget {
       facebookUrl: venue.facebookUrl,
       telegramUrl: venue.telegramUrl,
       websiteUrl: venue.websiteUrl,
+      websiteLabel: AppLocalizations.of(context)!.websiteLabel,
     );
     if (links.isEmpty) return const [];
     return [
       Text(
-        'Socials',
+        AppLocalizations.of(context)!.socialsTitle,
         style: Theme.of(
           context,
         ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),
@@ -577,7 +590,7 @@ class _MenuTab extends StatelessWidget {
                     hasScrollBody: false,
                     child: Center(
                       child: Text(
-                        'No menu yet',
+                        AppLocalizations.of(context)!.noMenuYet,
                         style: TextStyle(color: colorScheme.onSurfaceVariant),
                       ),
                     ),
@@ -600,10 +613,12 @@ class _MenuTab extends StatelessWidget {
                   child: Center(child: CircularProgressIndicator()),
                 ),
               ],
-              error: (_, _) => const [
+              error: (_, _) => [
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(child: Text('Failed to load menu')),
+                  child: Center(
+                    child: Text(AppLocalizations.of(context)!.menuLoadFailed),
+                  ),
                 ),
               ],
             ),

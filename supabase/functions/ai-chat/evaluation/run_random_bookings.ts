@@ -76,7 +76,7 @@ const georgianPrompts = [
   (venue: string, party: number, time: string, seat: string) =>
     `შეგიძლიათ „${venue}“-ში ${time}-ზე მაგიდა შეამოწმოთ? ${party} ადამიანი ვართ და ${seat} ადგილი გვინდა.`,
   (venue: string, party: number, time: string, seat: string) =>
-    `„${venue}“-ში ${seat} მაგიდა მინდა. ${party} კაცი ვიქნებით, დრო — ${time}.`,
+    `„${venue}“-ში ${seat} მაგიდა მინდა. ${party} კაცი ვიქნებით, დრო: ${time}.`,
 ];
 
 if (import.meta.main) {
@@ -114,7 +114,7 @@ if (import.meta.main) {
   }
 
   let failures = 0;
-  console.log(`\nRANDOMIZED BOOKING EXTRACTION — seed ${seed}\n`);
+  console.log(`\nRANDOMIZED BOOKING EXTRACTION, seed ${seed}\n`);
   for (let index = 0; index < count; index++) {
     const seat = candidates[Math.floor(random() * candidates.length)];
     const venue = venueById.get(seat.venue_id)!;

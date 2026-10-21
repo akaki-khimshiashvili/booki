@@ -5,7 +5,7 @@ import '../providers/venue_provider.dart';
 import '../providers/venue_filter_provider.dart';
 import '../providers/filter_options_provider.dart';
 import '../../../../core/utils/cuisine_visuals.dart';
-import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/utils/cuisine_labels.dart';
 import '../../../../core/widgets/filter_chips.dart';
 import '../widgets/venue_card.dart';
 import '../widgets/venue_card_skeleton.dart';
@@ -74,7 +74,9 @@ class CategoryVenuesScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: Text(category.title)),
+      appBar: AppBar(
+        title: Text(category.label(AppLocalizations.of(context)!)),
+      ),
       body: Column(
         children: [
           VenueSearchBar(
@@ -206,11 +208,12 @@ class _QuickFilterRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final topRated = filters.sortOption == VenueSortOption.ratingHighToLow;
 
-    return SizedBox(
-      height: 44,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+    // Sized by its chips rather than a fixed height: Georgian script
+    // stands taller than Latin, and a fixed-height row clipped it.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Row(
         children: [
           FilterOptionChip(
             label: l10n.quickFilterTopRated,
@@ -226,7 +229,7 @@ class _QuickFilterRow extends StatelessWidget {
           for (final cuisine in cuisines) ...[
             const SizedBox(width: 8),
             FilterOptionChip(
-              label: formatEnumLabel(cuisine),
+              label: cuisineLabel(AppLocalizations.of(context)!, cuisine),
               icon: cuisineVisualFor(cuisine).icon,
               iconColor: cuisineVisualFor(cuisine).tint,
               selected: filters.selectedCuisines.contains(cuisine),

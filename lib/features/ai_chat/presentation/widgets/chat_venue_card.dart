@@ -210,6 +210,7 @@ class ChatVenueCard extends ConsumerWidget {
                                               const SizedBox(width: 3),
                                               Text(
                                                 DistanceService.formatDistance(
+                                                  AppLocalizations.of(context)!,
                                                   distance,
                                                 ),
                                                 maxLines: 1,

@@ -9,7 +9,7 @@ import '../providers/venue_provider.dart';
 import '../providers/filter_options_provider.dart';
 import '../providers/randomizer_provider.dart';
 import '../../../settings/presentation/providers/profile_provider.dart';
-import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/utils/cuisine_labels.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/widgets/filter_chips.dart';
 import '../../../../core/widgets/liquid_glass.dart';
@@ -793,7 +793,7 @@ class _CuisineSection extends ConsumerWidget {
             children: cuisines.map((cuisine) {
               final selected = criteria.selectedCuisines.contains(cuisine);
               return FilterOptionChip(
-                label: formatEnumLabel(cuisine),
+                label: cuisineLabel(AppLocalizations.of(context)!, cuisine),
                 selected: selected,
                 onTap: () => controller.toggleCuisine(cuisine),
               );
@@ -1029,7 +1029,13 @@ class _VenueSummary extends StatelessWidget {
                 Text(
                   [
                     if (venue.cuisines.isNotEmpty)
-                      venue.cuisines.take(2).map(formatEnumLabel).join(' · '),
+                      venue.cuisines
+                          .take(2)
+                          .map(
+                            (c) =>
+                                cuisineLabel(AppLocalizations.of(context)!, c),
+                          )
+                          .join(' · '),
                     if (venue.districtName != null) venue.districtName!,
                   ].join(' • '),
                   maxLines: 1,
@@ -1073,7 +1079,7 @@ String _buildVenuePrompt({
         // "or", not a comma list: "serving Georgian, Asian" read as one
         // place serving both, so BookiAI hunted for that combination.
         final names = criteria.selectedCuisines
-            .map(formatEnumLabel)
+            .map((c) => cuisineLabel(l10n, c))
             .join(' ${l10n.randomizerPromptJoinOr} ');
         clauses.add(l10n.randomizerPromptCuisineSelected(names));
       }

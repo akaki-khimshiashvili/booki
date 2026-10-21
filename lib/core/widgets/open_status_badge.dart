@@ -1,6 +1,7 @@
 // New reusable widget: lib/core/widgets/open_status_badge.dart
 import 'package:flutter/material.dart';
 import '../utils/open_status.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class OpenStatusBadge extends StatelessWidget {
   final bool isOpen;
@@ -17,6 +18,7 @@ class OpenStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final info = getOpenStatusInfo(
+      AppLocalizations.of(context)!,
       isOpen: isOpen,
       nextOpenDay: nextOpenDay,
       nextOpenTime: nextOpenTime,

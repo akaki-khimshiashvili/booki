@@ -1,6 +1,7 @@
 // lib/main.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +29,10 @@ import 'core/widgets/load_error_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Portrait only: every screen is laid out for a phone held upright.
+  // The Android manifest and iOS Info.plist say the same, so the app
+  // never starts sideways either.
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   await dotenv.load(fileName: ".env");
   await SupabaseConfig.initialize(
     url: dotenv.env['SUPABASE_URL']!,
@@ -204,7 +209,9 @@ class HomeScreen extends ConsumerWidget {
         child: venuesAsync.when(
           data: (venues) {
             if (venues.isEmpty) {
-              return const Center(child: Text('No venues yet'));
+              return Center(
+                child: Text(AppLocalizations.of(context)!.noVenuesYet),
+              );
             }
             return ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),

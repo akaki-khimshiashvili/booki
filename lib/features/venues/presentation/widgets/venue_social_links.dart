@@ -30,6 +30,7 @@ List<VenueSocialLink> venueSocialLinks({
   String? facebookUrl,
   String? telegramUrl,
   String? websiteUrl,
+  required String websiteLabel,
 }) {
   return [
     if (whatsapp != null)
@@ -59,7 +60,7 @@ List<VenueSocialLink> venueSocialLinks({
     if (websiteUrl != null)
       VenueSocialLink(
         icon: FontAwesomeIcons.globe,
-        label: 'Website',
+        label: websiteLabel,
         uri: Uri.parse(websiteUrl),
       ),
   ];

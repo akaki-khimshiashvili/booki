@@ -9,6 +9,7 @@ import '../../../../core/services/haptics_service.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../auth/presentation/widgets/auth_prompt.dart';
 import '../../../../core/widgets/load_error_view.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 const _collapsedCharLimit = 150;
 
@@ -25,19 +26,17 @@ class ReviewSection extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete review?'),
-        content: const Text(
-          'This will permanently remove your review. This cannot be undone.',
-        ),
+        title: Text(AppLocalizations.of(context)!.deleteReviewTitle),
+        content: Text(AppLocalizations.of(context)!.deleteReviewMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(AppLocalizations.of(context)!.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
+            child: Text(AppLocalizations.of(context)!.delete),
           ),
         ],
       ),
@@ -56,7 +55,11 @@ class ReviewSection extends ConsumerWidget {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(success ? 'Review deleted' : 'Failed to delete review'),
+        content: Text(
+          success
+              ? AppLocalizations.of(context)!.reviewDeleted
+              : AppLocalizations.of(context)!.reviewDeleteFailed,
+        ),
       ),
     );
   }
@@ -73,7 +76,7 @@ class ReviewSection extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Reviews',
+              AppLocalizations.of(context)!.reviewsTitle,
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),
@@ -96,7 +99,9 @@ class ReviewSection extends ConsumerWidget {
                 },
                 icon: Icon(myReview != null ? Icons.edit_outlined : Icons.add),
                 label: Text(
-                  myReview != null ? 'Edit Your Review' : 'Write a Review',
+                  myReview != null
+                      ? AppLocalizations.of(context)!.editYourReview
+                      : AppLocalizations.of(context)!.writeReview,
                 ),
               ),
             ),
@@ -107,9 +112,11 @@ class ReviewSection extends ConsumerWidget {
         reviewsAsync.when(
           data: (reviews) {
             if (reviews.isEmpty) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Center(child: Text('No reviews yet — be the first!')),
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Center(
+                  child: Text(AppLocalizations.of(context)!.noReviewsBeFirst),
+                ),
               );
             }
             return Column(
@@ -216,7 +223,9 @@ class _ReviewCardState extends State<_ReviewCard> {
                     Row(
                       children: [
                         Text(
-                          widget.isMine ? 'You' : review.reviewerName,
+                          widget.isMine
+                              ? AppLocalizations.of(context)!.chatSpeakerYou
+                              : review.reviewerName,
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(fontWeight: FontWeight.w600),
                         ),
@@ -233,7 +242,10 @@ class _ReviewCardState extends State<_ReviewCard> {
                       ],
                     ),
                     Text(
-                      DateFormat('d MMM y').format(review.createdAt),
+                      DateFormat(
+                        'd MMM y',
+                        AppLocalizations.of(context)!.localeName,
+                      ).format(review.createdAt),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -258,9 +270,15 @@ class _ReviewCardState extends State<_ReviewCard> {
                       if (value == 'edit') widget.onEdit?.call();
                       if (value == 'delete') widget.onDelete?.call();
                     },
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(value: 'edit', child: Text('Edit')),
-                      PopupMenuItem(value: 'delete', child: Text('Delete')),
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Text(AppLocalizations.of(context)!.editAction),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(AppLocalizations.of(context)!.delete),
+                      ),
                     ],
                   ),
                 ),
@@ -285,7 +303,9 @@ class _ReviewCardState extends State<_ReviewCard> {
                     TextSpan(text: displayText),
                     if (isLong)
                       TextSpan(
-                        text: _expanded ? '  Show less' : '  Read more',
+                        text: _expanded
+                            ? '  ${AppLocalizations.of(context)!.showLess}'
+                            : '  ${AppLocalizations.of(context)!.readMore}',
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.primary,
                           fontWeight: FontWeight.w600,

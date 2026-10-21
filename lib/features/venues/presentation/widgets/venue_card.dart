@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../data/venue_detail_model.dart';
 import '../../data/venue_model.dart';
 import '../../../../core/utils/price_tiers.dart';
-import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/utils/cuisine_labels.dart';
 import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
@@ -217,7 +217,12 @@ class VenueCard extends StatelessWidget {
                               if (venue.cuisines.isNotEmpty)
                                 venue.cuisines
                                     .take(2)
-                                    .map(formatEnumLabel)
+                                    .map(
+                                      (c) => cuisineLabel(
+                                        AppLocalizations.of(context)!,
+                                        c,
+                                      ),
+                                    )
                                     .join(' · '),
                               if (venue.districtName != null)
                                 venue.districtName!,
@@ -247,15 +252,15 @@ class _ClosedBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const PhotoGlassBadge(
+    return PhotoGlassBadge(
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _StatusDot(color: Color(0xFFE85D5D)),
-          SizedBox(width: 6),
+          const _StatusDot(color: Color(0xFFE85D5D)),
+          const SizedBox(width: 6),
           Text(
-            'Closed',
-            style: TextStyle(
+            AppLocalizations.of(context)!.closedLabel,
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 11,
               fontWeight: FontWeight.w600,

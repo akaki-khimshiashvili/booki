@@ -124,7 +124,10 @@ class BookingReviewSheet extends ConsumerWidget {
               // formatBookingDateTime expects the latter, same as it gets
               // everywhere else it's called (straight off a Booking row).
               subtitle: pickedTime != null
-                  ? formatBookingDateTime(l10n, fromTbilisiWallClock(pickedTime!))
+                  ? formatBookingDateTime(
+                      l10n,
+                      fromTbilisiWallClock(pickedTime!),
+                    )
                   : l10n.nowLabel,
             ),
             const SizedBox(height: 20),
@@ -160,7 +163,7 @@ class BookingReviewSheet extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        '${item.lineTotal.toStringAsFixed(2)} GEL',
+                        l10n.priceGel(item.lineTotal.toStringAsFixed(2)),
                         style: theme.textTheme.bodyMedium,
                       ),
                     ],
@@ -172,7 +175,7 @@ class BookingReviewSheet extends ConsumerWidget {
               children: [
                 Text(l10n.orderTotalLabel, style: theme.textTheme.titleSmall),
                 Text(
-                  '${cart.totalPrice.toStringAsFixed(2)} GEL',
+                  l10n.priceGel(cart.totalPrice.toStringAsFixed(2)),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),

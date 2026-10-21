@@ -2,8 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-
-const _confirmPhrase = 'delete my account';
+import '../../../../l10n/generated/app_localizations.dart';
 
 Future<void> showDeleteAccountDialog(
   BuildContext context,
@@ -33,7 +32,8 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
   void initState() {
     super.initState();
     _controller.addListener(() {
-      final matches = _controller.text.trim().toLowerCase() == _confirmPhrase;
+      final phrase = AppLocalizations.of(context)!.deleteAccountConfirmPhrase;
+      final matches = _controller.text.trim().toLowerCase() == phrase;
       if (matches != _isValid) {
         setState(() => _isValid = matches);
       }
@@ -66,8 +66,8 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
     } else {
       setState(() => _isDeleting = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Something went wrong. Please try again.'),
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.genericErrorTryAgain),
         ),
       );
     }
@@ -75,26 +75,31 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final phrase = l10n.deleteAccountConfirmPhrase;
+    // The phrase is bolded wherever the sentence puts it, since
+    // English and Georgian place it differently.
+    final prompt = l10n.deleteAccountTypeToConfirm(phrase);
+    final at = prompt.indexOf(phrase);
     return AlertDialog(
-      title: const Text('Delete account'),
+      title: Text(l10n.deleteAccount),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'This will permanently delete your account, including your '
-            'profile and all reviews. This action cannot be undone.',
-          ),
+          Text(l10n.deleteAccountWarning),
           const SizedBox(height: 16),
           Text.rich(
             TextSpan(
-              text: 'Type ',
+              text: at < 0 ? prompt : prompt.substring(0, at),
               children: [
-                TextSpan(
-                  text: '"$_confirmPhrase"',
-                  style: const TextStyle(fontWeight: FontWeight.w500),
-                ),
-                const TextSpan(text: ' to confirm.'),
+                if (at >= 0) ...[
+                  TextSpan(
+                    text: phrase,
+                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                  TextSpan(text: prompt.substring(at + phrase.length)),
+                ],
               ],
             ),
           ),
@@ -112,7 +117,7 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
       actions: [
         TextButton(
           onPressed: _isDeleting ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
         TextButton(
           onPressed: (_isValid && !_isDeleting) ? _handleDelete : null,
@@ -123,7 +128,7 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
                   width: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Delete Account'),
+              : Text(l10n.deleteAccount),
         ),
       ],
     );

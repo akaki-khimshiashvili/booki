@@ -7,7 +7,7 @@ import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../core/widgets/venue_rating_badge.dart';
 import '../../../../core/utils/price_tiers.dart';
-import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/utils/cuisine_labels.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../ai_chat/presentation/book_with_ai.dart';
 import '../../../venues/data/venue_model.dart';
@@ -187,7 +187,7 @@ class FavoriteVenueCard extends StatelessWidget {
                                   if (venue.cuisines.isNotEmpty)
                                     venue.cuisines
                                         .take(2)
-                                        .map(formatEnumLabel)
+                                        .map((c) => cuisineLabel(l10n, c))
                                         .join(' · '),
                                   if (venue.districtName != null)
                                     venue.districtName!,
@@ -283,7 +283,10 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final info = getOpenStatusInfo(isOpen: isOpen);
+    final info = getOpenStatusInfo(
+      AppLocalizations.of(context)!,
+      isOpen: isOpen,
+    );
     final color = isOpen ? const Color(0xFF34D399) : const Color(0xFFE85D5D);
 
     return Container(

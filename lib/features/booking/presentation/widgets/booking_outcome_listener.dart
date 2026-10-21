@@ -72,6 +72,7 @@ class _BookingOutcomeListenerState
   void _handleResolved(BookingWithDetails b, String status) {
     if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
+    NotificationService.localizeChannels(l10n);
 
     if (status == 'confirmed') {
       NotificationService.show(
@@ -83,7 +84,10 @@ class _BookingOutcomeListenerState
     if (status != 'cancelled') return;
 
     final message = _declineMessage(l10n, b.booking);
-    NotificationService.show(title: l10n.bookingDeniedDialogTitle, body: message);
+    NotificationService.show(
+      title: l10n.bookingDeniedDialogTitle,
+      body: message,
+    );
     _showDeniedDialog(b, message);
   }
 

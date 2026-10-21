@@ -2,8 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
-import '../../../../core/error/failure.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../auth_failure_message.dart';
 
 class ResetPasswordScreen extends ConsumerStatefulWidget {
   final String email;
@@ -80,9 +80,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     ref.listen(passwordResetProvider, (previous, next) {
       next.whenOrNull(
         error: (error, _) {
-          final message = error is AppFailure
-              ? error.message
-              : 'Something went wrong';
+          final message = authFailureMessage(l10n, error);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(message), backgroundColor: Colors.red),
           );

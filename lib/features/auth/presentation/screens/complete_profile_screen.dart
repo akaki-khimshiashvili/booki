@@ -30,13 +30,11 @@ Future<bool> ensurePhoneOnFile(BuildContext context) {
     _pendingPhoneCheck = null;
     _phoneRoute = null;
   }
-  return _pendingPhoneCheck ??= _ensurePhoneOnFile(
-    navigator,
-    container,
-  ).whenComplete(() {
-    _pendingPhoneCheck = null;
-    _phoneRoute = null;
-  });
+  return _pendingPhoneCheck ??= _ensurePhoneOnFile(navigator, container)
+      .whenComplete(() {
+        _pendingPhoneCheck = null;
+        _phoneRoute = null;
+      });
 }
 
 Future<bool> _ensurePhoneOnFile(
@@ -45,10 +43,7 @@ Future<bool> _ensurePhoneOnFile(
 ) async {
   if (container.read(currentUserIdProvider) == null) return false;
 
-  final subscription = container.listen(
-    userProfileProvider.future,
-    (_, _) {},
-  );
+  final subscription = container.listen(userProfileProvider.future, (_, _) {});
   final UserProfile profile;
   try {
     profile = await subscription.read();
@@ -118,7 +113,8 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            controller.lastErrorMessage ?? l10n.completeProfileSaveFailed,
+            profileErrorMessage(l10n, controller.lastError) ??
+                l10n.completeProfileSaveFailed,
           ),
           backgroundColor: Colors.red,
         ),

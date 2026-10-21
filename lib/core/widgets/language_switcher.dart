@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/locale_provider.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class LanguageSwitcher extends ConsumerWidget {
   const LanguageSwitcher({super.key});
@@ -15,7 +16,7 @@ class LanguageSwitcher extends ConsumerWidget {
 
     return PopupMenuButton<Locale>(
       icon: const Icon(Icons.language),
-      tooltip: 'Change language',
+      tooltip: AppLocalizations.of(context)!.changeLanguageTooltip,
       onSelected: (locale) {
         ref.read(localeControllerProvider.notifier).setLocale(locale);
       },

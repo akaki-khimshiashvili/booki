@@ -1,5 +1,6 @@
 // lib/features/venues/presentation/widgets/gaming_hub_filter_sheet.dart
 import 'package:flutter/material.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/venue_filter_provider.dart';
 import '../../../../core/widgets/filter_chips.dart';
@@ -38,19 +39,22 @@ class GamingHubFilterSheet extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Filters',
+                    AppLocalizations.of(context)!.filtersTitle,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   TextButton(
                     onPressed: controller.reset,
-                    child: const Text('Reset'),
+                    child: Text(AppLocalizations.of(context)!.resetFilters),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
 
               Text(
-                'Hourly rate: \$${currentRange.start.toInt()} – \$${currentRange.end.toInt()}',
+                AppLocalizations.of(context)!.hourlyRateRange(
+                  '\$${currentRange.start.toInt()}',
+                  '\$${currentRange.end.toInt()}',
+                ),
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               RangeSlider(
@@ -66,21 +70,22 @@ class GamingHubFilterSheet extends ConsumerWidget {
               ),
 
               const SizedBox(height: 16),
-              Text('District', style: Theme.of(context).textTheme.titleSmall),
+              Text(
+                AppLocalizations.of(context)!.filterDistrict,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
                   FilterOptionChip(
-                    label: 'All',
+                    label: AppLocalizations.of(context)!.seatFilterAllOption,
                     selected: filters.selectedDistrictIds.isEmpty,
                     onTap: controller.clearDistricts,
                   ),
                   ...districts.map((d) {
-                    final selected = filters.selectedDistrictIds.contains(
-                      d.id,
-                    );
+                    final selected = filters.selectedDistrictIds.contains(d.id);
                     return FilterOptionChip(
                       label: d.name,
                       selected: selected,
@@ -93,7 +98,7 @@ class GamingHubFilterSheet extends ConsumerWidget {
               const SizedBox(height: 24),
               GlassButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Show results'),
+                child: Text(AppLocalizations.of(context)!.showResults),
               ),
               const SizedBox(height: 24),
             ],

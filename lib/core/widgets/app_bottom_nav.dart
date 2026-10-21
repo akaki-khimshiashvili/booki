@@ -2,6 +2,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import '../../l10n/generated/app_localizations.dart';
 import 'package:flutter/physics.dart';
 
 import '../services/haptics_service.dart';
@@ -10,7 +11,9 @@ import '../utils/apple_spring.dart';
 class _NavDestination {
   final IconData icon;
   final IconData? outlinedIcon;
-  final String label;
+
+  /// Screen-reader name of the tab, in the diner's language.
+  final String Function(AppLocalizations l10n) label;
 
   const _NavDestination({
     required this.icon,
@@ -33,6 +36,12 @@ const double _kMaxBarWidth = 480; // caps the pill's width on tablets/web
 /// still slides behind whichever item is selected, and a soft shadow lifts
 /// the whole bar off the page so it reads as a floating material rather
 /// than a flat strip.
+String _homeLabel(AppLocalizations l10n) => l10n.navHome;
+String _favoritesLabel(AppLocalizations l10n) => l10n.favoritesTitle;
+String _offersLabel(AppLocalizations l10n) => l10n.offersTitle;
+String _bookingsLabel(AppLocalizations l10n) => l10n.bookingsPageTitle;
+String _settingsLabel(AppLocalizations l10n) => l10n.settings;
+
 class AppBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -47,27 +56,27 @@ class AppBottomNav extends StatelessWidget {
     _NavDestination(
       icon: Icons.home_rounded,
       outlinedIcon: Icons.home_outlined,
-      label: 'Home',
+      label: _homeLabel,
     ),
     _NavDestination(
       icon: Icons.favorite_rounded,
       outlinedIcon: Icons.favorite_border,
-      label: 'Favorites',
+      label: _favoritesLabel,
     ),
     _NavDestination(
       icon: Icons.local_offer_rounded,
       outlinedIcon: Icons.local_offer_outlined,
-      label: 'Offers',
+      label: _offersLabel,
     ),
     _NavDestination(
       icon: Icons.event_seat_rounded,
       outlinedIcon: Icons.event_seat_outlined,
-      label: 'Bookings',
+      label: _bookingsLabel,
     ),
     _NavDestination(
       icon: Icons.settings_rounded,
       outlinedIcon: Icons.settings_outlined,
-      label: 'Settings',
+      label: _settingsLabel,
     ),
   ];
 
@@ -229,7 +238,8 @@ class _SlidingPillState extends State<_SlidingPill>
   }
 
   void _animateTo(double target) {
-    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     if (reduceMotion) {
       _controller.value = target;
       return;
@@ -372,7 +382,7 @@ class _NavItemState extends State<_NavItem> {
     return Semantics(
       button: true,
       selected: widget.selected,
-      label: widget.destination.label,
+      label: widget.destination.label(AppLocalizations.of(context)!),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         // Feedback starts on press, not on release (apple-design §1) — the
@@ -394,7 +404,8 @@ class _NavItemState extends State<_NavItem> {
             child: Icon(
               widget.selected
                   ? widget.destination.icon
-                  : (widget.destination.outlinedIcon ?? widget.destination.icon),
+                  : (widget.destination.outlinedIcon ??
+                        widget.destination.icon),
               color: color,
               size: 24,
             ),

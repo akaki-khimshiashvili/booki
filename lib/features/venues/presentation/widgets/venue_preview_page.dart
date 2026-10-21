@@ -8,7 +8,7 @@ import '../../data/venue_detail_model.dart';
 import '../screens/venue_detail_screen.dart';
 import 'fullscreen_gallery.dart';
 import 'venue_photo_sections.dart';
-import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/utils/cuisine_labels.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../../ai_chat/presentation/book_with_ai.dart';
@@ -133,8 +133,7 @@ class VenuePreviewPage extends ConsumerWidget {
                       const Center(child: CircularProgressIndicator()),
                   error: (err, _) => LoadErrorView(
                     error: err,
-                    onRetry: () =>
-                        ref.invalidate(venueDetailProvider(venueId)),
+                    onRetry: () => ref.invalidate(venueDetailProvider(venueId)),
                   ),
                 ),
                 Positioned(
@@ -246,7 +245,9 @@ class _PreviewContent extends StatelessWidget {
                       .take(4)
                       .map(
                         (c) => Chip(
-                          label: Text(formatEnumLabel(c)),
+                          label: Text(
+                            cuisineLabel(AppLocalizations.of(context)!, c),
+                          ),
                           visualDensity: VisualDensity.compact,
                           materialTapTargetSize:
                               MaterialTapTargetSize.shrinkWrap,

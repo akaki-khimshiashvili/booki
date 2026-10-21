@@ -106,25 +106,15 @@ class Offer {
 
   bool get isNew => DateTime.now().difference(createdAt).inDays <= 3;
 
-  /// 12h display time ("6:30 PM") for [startTime], or null when there's no
-  /// specific time boundary — the offer detail popup shows just the date
-  /// in that case instead of a misleading "12:00 AM".
-  String? get displayStartTime => _formatTime(startTime);
+  /// [startTime] as "HH:MM:SS", or null when there's no specific time
+  /// boundary. The offer detail popup shows just the date in that case
+  /// instead of a misleading midnight, and formats the rest per language.
+  String? get displayStartTime => _timeBoundary(startTime);
 
-  String? get displayEndTime => _formatTime(endTime);
+  String? get displayEndTime => _timeBoundary(endTime);
 }
 
-String? _formatTime(String? rawTime) {
+String? _timeBoundary(String? rawTime) {
   if (rawTime == null || rawTime == '00:00:00') return null;
-  final parts = rawTime.split(':');
-  if (parts.length < 2) return null;
-
-  var hour = int.tryParse(parts[0]) ?? 0;
-  final minute = parts[1];
-  final period = hour >= 12 ? 'PM' : 'AM';
-
-  hour = hour % 12;
-  if (hour == 0) hour = 12;
-
-  return '$hour:$minute $period';
+  return rawTime.split(':').length < 2 ? null : rawTime;
 }

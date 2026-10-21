@@ -119,13 +119,13 @@ abstract class AppLocalizations {
   /// No description provided for @loginSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Reserve tables at the city\'s best restaurants — BookiAI takes care of the details.'**
+  /// **'Reserve tables at the city\'s best restaurants. BookiAI takes care of the details.'**
   String get loginSubtitle;
 
   /// No description provided for @signUpSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Just an email and a password — that\'s all it takes.'**
+  /// **'Just an email and a password. That\'s all it takes.'**
   String get signUpSubtitle;
 
   /// No description provided for @orContinueWith.
@@ -215,7 +215,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeTryNewSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'A little outside your usual picks — worth a shot.'**
+  /// **'A little outside your usual picks, but worth a shot.'**
   String get homeTryNewSubtitle;
 
   /// No description provided for @homePickInterestsPrompt.
@@ -593,7 +593,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiGreeting.
   ///
   /// In en, this message translates to:
-  /// **'Hi! I\'m Booki\'s assistant. Tell me what you\'re in the mood for — cuisine, budget, party size, neighborhood — and I\'ll find the best spots, then help you book a table right here in chat.'**
+  /// **'Hi! I\'m Booki\'s assistant. Tell me what you\'re in the mood for (cuisine, budget, party size, neighborhood), and I\'ll find the best spots, then help you book a table right here in chat.'**
   String get aiGreeting;
 
   /// No description provided for @aiInputHint.
@@ -707,7 +707,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiHomeDescription.
   ///
   /// In en, this message translates to:
-  /// **'Tell Booki AI what you\'re craving, your budget, or who you\'re with — we\'ll find the perfect spot for you.'**
+  /// **'Tell Booki AI what you\'re craving, your budget, or who you\'re with, and we\'ll find the perfect spot for you.'**
   String get aiHomeDescription;
 
   /// No description provided for @aiTryAsking.
@@ -839,7 +839,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatHelpIntro.
   ///
   /// In en, this message translates to:
-  /// **'Just tell me what you\'re looking for — cuisine, budget, how many people, or the neighborhood you\'re in.'**
+  /// **'Just tell me what you\'re looking for: cuisine, budget, how many people, or the neighborhood you\'re in.'**
   String get chatHelpIntro;
 
   /// No description provided for @chatHelpExamplesLabel.
@@ -1097,7 +1097,7 @@ abstract class AppLocalizations {
   /// No description provided for @seatMaybeStillBookableHint.
   ///
   /// In en, this message translates to:
-  /// **'This seat may still have open times today — tap to check'**
+  /// **'This seat may still have open times today. Tap to check'**
   String get seatMaybeStillBookableHint;
 
   /// No description provided for @partySizeLabel.
@@ -1133,7 +1133,7 @@ abstract class AppLocalizations {
   /// No description provided for @bookingWindowCaption.
   ///
   /// In en, this message translates to:
-  /// **'Today only — bookable until {time}'**
+  /// **'Today only, bookable until {time}'**
   String bookingWindowCaption(String time);
 
   /// No description provided for @bookingClosedTodayTitle.
@@ -1151,7 +1151,7 @@ abstract class AppLocalizations {
   /// No description provided for @bookingClosedTooCloseSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'{venueTitle} closes at {closeTime} today — bookings close 1 hour before closing.'**
+  /// **'{venueTitle} closes at {closeTime} today. Bookings close 1 hour before closing.'**
   String bookingClosedTooCloseSubtitle(String venueTitle, String closeTime);
 
   /// No description provided for @requestThisSeatButton.
@@ -1205,7 +1205,7 @@ abstract class AppLocalizations {
   /// No description provided for @cartEmptyMessage.
   ///
   /// In en, this message translates to:
-  /// **'Nothing added yet — tap + on a dish in the menu to add it here.'**
+  /// **'Nothing added yet. Tap + on a dish in the menu to add it here.'**
   String get cartEmptyMessage;
 
   /// No description provided for @orderTotalLabel.
@@ -1259,7 +1259,7 @@ abstract class AppLocalizations {
   /// No description provided for @reviewNoFoodAddedMessage.
   ///
   /// In en, this message translates to:
-  /// **'No food added — just the table'**
+  /// **'No food added, just the table'**
   String get reviewNoFoodAddedMessage;
 
   /// No description provided for @reviewBackButton.
@@ -1337,7 +1337,7 @@ abstract class AppLocalizations {
   /// No description provided for @bookingDeclinedMessage.
   ///
   /// In en, this message translates to:
-  /// **'Declined — the venue couldn\'t accommodate this request.'**
+  /// **'Declined: the venue couldn\'t accommodate this request.'**
   String get bookingDeclinedMessage;
 
   /// No description provided for @bookingDeniedDialogTitle.
@@ -1385,7 +1385,7 @@ abstract class AppLocalizations {
   /// No description provided for @seatPendingNotice.
   ///
   /// In en, this message translates to:
-  /// **'Someone else already requested this seat for around this time — you can still pick a different time.'**
+  /// **'Someone else already requested this seat for around this time, but you can still pick a different time.'**
   String get seatPendingNotice;
 
   /// No description provided for @seatReservedSlotLabel.
@@ -1397,7 +1397,7 @@ abstract class AppLocalizations {
   /// No description provided for @seatSlotUnavailableMessage.
   ///
   /// In en, this message translates to:
-  /// **'That time isn\'t available for this seat — pick another.'**
+  /// **'That time isn\'t available for this seat. Please pick another.'**
   String get seatSlotUnavailableMessage;
 
   /// No description provided for @noAvailableTimesTodayMessage.
@@ -1415,7 +1415,7 @@ abstract class AppLocalizations {
   /// No description provided for @bookingPendingMessage.
   ///
   /// In en, this message translates to:
-  /// **'Request sent — waiting for the venue to respond...'**
+  /// **'Request sent. Waiting for the venue to respond...'**
   String get bookingPendingMessage;
 
   /// No description provided for @yourBookingTitle.
@@ -1493,13 +1493,13 @@ abstract class AppLocalizations {
   /// No description provided for @cancelBookingRequestMessage.
   ///
   /// In en, this message translates to:
-  /// **'The venue hasn\'t responded yet — you can cancel your request.'**
+  /// **'The venue hasn\'t responded yet, so you can still cancel your request.'**
   String get cancelBookingRequestMessage;
 
   /// No description provided for @removeBookingMessage.
   ///
   /// In en, this message translates to:
-  /// **'This just clears it from your list — it\'s already over.'**
+  /// **'This just clears it from your list, since it\'s already over.'**
   String get removeBookingMessage;
 
   /// No description provided for @keepItButton.
@@ -1601,13 +1601,13 @@ abstract class AppLocalizations {
   /// No description provided for @feedbackSubmitFailedMessage.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t submit your feedback — please try again'**
+  /// **'Couldn\'t submit your feedback. Please try again'**
   String get feedbackSubmitFailedMessage;
 
   /// No description provided for @cancelBookingFailedMessage.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t cancel your booking — please try again'**
+  /// **'Couldn\'t cancel your booking. Please try again'**
   String get cancelBookingFailedMessage;
 
   /// No description provided for @randomizerHomeTitle.
@@ -1649,7 +1649,7 @@ abstract class AppLocalizations {
   /// No description provided for @randomizerSheetSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'BookiAI picks — tell it what you\'re in the mood for'**
+  /// **'BookiAI picks: tell it what you\'re in the mood for'**
   String get randomizerSheetSubtitle;
 
   /// No description provided for @randomizerHelpVenue.
@@ -1799,7 +1799,7 @@ abstract class AppLocalizations {
   /// No description provided for @randomizerPromptFoodAtVenue.
   ///
   /// In en, this message translates to:
-  /// **'I\'m heading to {venueTitle} — surprise me with something good to eat there!'**
+  /// **'I\'m heading to {venueTitle}. Surprise me with something good to eat there!'**
   String randomizerPromptFoodAtVenue(String venueTitle);
 
   /// No description provided for @onboardingWelcomeTitle.
@@ -1835,7 +1835,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingSearchSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Cuisine, budget, mood, or who you\'re with — describe what you\'re craving and Booki AI finds the spots that fit.'**
+  /// **'Cuisine, budget, mood, or who you\'re with: describe what you\'re craving and Booki AI finds the spots that fit.'**
   String get onboardingSearchSubtitle;
 
   /// No description provided for @onboardingCatalogTitle.
@@ -1847,7 +1847,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingCatalogSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Explore the full venue catalog and pick your own table — or just tell Booki AI you\'d like to reserve a seat, and it\'ll book it for you right there in the chat. No calls, no waiting.'**
+  /// **'Explore the full venue catalog and pick your own table, or just tell Booki AI you\'d like to reserve a seat, and it\'ll book it for you right there in the chat. No calls, no waiting.'**
   String get onboardingCatalogSubtitle;
 
   /// No description provided for @onboardingGetStartedTitle.
@@ -1973,7 +1973,7 @@ abstract class AppLocalizations {
   /// No description provided for @offersLocationUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t access your location — check your location permissions and try again'**
+  /// **'Couldn\'t access your location. Check your location permissions and try again'**
   String get offersLocationUnavailable;
 
   /// No description provided for @offersSeeDetails.
@@ -2057,7 +2057,7 @@ abstract class AppLocalizations {
   /// No description provided for @arrivalPromptBody.
   ///
   /// In en, this message translates to:
-  /// **'Let {venue} know you\'re on your way — or free the table if your plans changed.'**
+  /// **'Let {venue} know you\'re on your way, or free the table if your plans changed.'**
   String arrivalPromptBody(String venue);
 
   /// No description provided for @arrivalComingButton.
@@ -2213,7 +2213,7 @@ abstract class AppLocalizations {
   /// No description provided for @bookFormIntro.
   ///
   /// In en, this message translates to:
-  /// **'Tell Booki AI what you need and it will find the best free table for you. Fill in the required parts — anything optional you can leave blank.'**
+  /// **'Tell Booki AI what you need and it will find the best free table for you. Fill in the required parts. You can leave anything optional blank.'**
   String get bookFormIntro;
 
   /// No description provided for @bookFormRequired.
@@ -2357,7 +2357,7 @@ abstract class AppLocalizations {
   /// No description provided for @bookFormSeatingNoFit.
   ///
   /// In en, this message translates to:
-  /// **'No single table here seats {count} — Booki AI will find the closest fit.'**
+  /// **'No single table here seats {count}, so Booki AI will find the closest fit.'**
   String bookFormSeatingNoFit(int count);
 
   /// No description provided for @bookingStatusPendingTitle.
@@ -2477,7 +2477,7 @@ abstract class AppLocalizations {
   /// No description provided for @seatMapFormText.
   ///
   /// In en, this message translates to:
-  /// **'Tell Booki AI how many of you are coming and when — it will find the right table. You can view the live seats from there too.'**
+  /// **'Tell Booki AI how many of you are coming and when, and it will find the right table. You can view the live seats from there too.'**
   String get seatMapFormText;
 
   /// No description provided for @copyConversationTooltip.
@@ -2587,6 +2587,720 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again'**
   String get loadErrorRetry;
+
+  /// No description provided for @navHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get navHome;
+
+  /// No description provided for @categoryRestaurantsCafesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restaurants & Cafes'**
+  String get categoryRestaurantsCafesTitle;
+
+  /// No description provided for @categoryRestaurantsCafesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Georgian cuisine, coffee, brunch & more'**
+  String get categoryRestaurantsCafesSubtitle;
+
+  /// No description provided for @cuisineAsian.
+  ///
+  /// In en, this message translates to:
+  /// **'Asian'**
+  String get cuisineAsian;
+
+  /// No description provided for @cuisineBakeryDesserts.
+  ///
+  /// In en, this message translates to:
+  /// **'Bakery & desserts'**
+  String get cuisineBakeryDesserts;
+
+  /// No description provided for @cuisineBbq.
+  ///
+  /// In en, this message translates to:
+  /// **'BBQ'**
+  String get cuisineBbq;
+
+  /// No description provided for @cuisineBurgers.
+  ///
+  /// In en, this message translates to:
+  /// **'Burgers'**
+  String get cuisineBurgers;
+
+  /// No description provided for @cuisineFastFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast food'**
+  String get cuisineFastFood;
+
+  /// No description provided for @cuisineFusion.
+  ///
+  /// In en, this message translates to:
+  /// **'Fusion'**
+  String get cuisineFusion;
+
+  /// No description provided for @cuisineGeorgian.
+  ///
+  /// In en, this message translates to:
+  /// **'Georgian'**
+  String get cuisineGeorgian;
+
+  /// No description provided for @cuisineItalian.
+  ///
+  /// In en, this message translates to:
+  /// **'Italian'**
+  String get cuisineItalian;
+
+  /// No description provided for @cuisineMediterranean.
+  ///
+  /// In en, this message translates to:
+  /// **'Mediterranean'**
+  String get cuisineMediterranean;
+
+  /// No description provided for @cuisinePizza.
+  ///
+  /// In en, this message translates to:
+  /// **'Pizza'**
+  String get cuisinePizza;
+
+  /// No description provided for @cuisineSeafood.
+  ///
+  /// In en, this message translates to:
+  /// **'Seafood'**
+  String get cuisineSeafood;
+
+  /// No description provided for @cuisineSushi.
+  ///
+  /// In en, this message translates to:
+  /// **'Sushi'**
+  String get cuisineSushi;
+
+  /// No description provided for @cuisineVegan.
+  ///
+  /// In en, this message translates to:
+  /// **'Vegan'**
+  String get cuisineVegan;
+
+  /// No description provided for @cuisinesLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load cuisines'**
+  String get cuisinesLoadFailed;
+
+  /// No description provided for @openNowLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Open now'**
+  String get openNowLabel;
+
+  /// No description provided for @closedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get closedLabel;
+
+  /// No description provided for @opensTodayAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens today at {time}'**
+  String opensTodayAt(String time);
+
+  /// No description provided for @opensTomorrowAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens tomorrow at {time}'**
+  String opensTomorrowAt(String time);
+
+  /// No description provided for @opensOnDayAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens {day} at {time}'**
+  String opensOnDayAt(String day, String time);
+
+  /// No description provided for @weekdayOnSunday.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunday'**
+  String get weekdayOnSunday;
+
+  /// No description provided for @weekdayOnMonday.
+  ///
+  /// In en, this message translates to:
+  /// **'Monday'**
+  String get weekdayOnMonday;
+
+  /// No description provided for @weekdayOnTuesday.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuesday'**
+  String get weekdayOnTuesday;
+
+  /// No description provided for @weekdayOnWednesday.
+  ///
+  /// In en, this message translates to:
+  /// **'Wednesday'**
+  String get weekdayOnWednesday;
+
+  /// No description provided for @weekdayOnThursday.
+  ///
+  /// In en, this message translates to:
+  /// **'Thursday'**
+  String get weekdayOnThursday;
+
+  /// No description provided for @weekdayOnFriday.
+  ///
+  /// In en, this message translates to:
+  /// **'Friday'**
+  String get weekdayOnFriday;
+
+  /// No description provided for @weekdayOnSaturday.
+  ///
+  /// In en, this message translates to:
+  /// **'Saturday'**
+  String get weekdayOnSaturday;
+
+  /// No description provided for @ratingNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get ratingNew;
+
+  /// No description provided for @ratingWithReviewCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{rating} ({count, plural, =1{1 review} other{{count} reviews}})'**
+  String ratingWithReviewCount(String rating, int count);
+
+  /// No description provided for @changeLanguageTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Change language'**
+  String get changeLanguageTooltip;
+
+  /// No description provided for @fieldNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get fieldNotSet;
+
+  /// No description provided for @fieldTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'{field} must be {max} characters or fewer'**
+  String fieldTooLong(String field, int max);
+
+  /// No description provided for @fieldUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to update {field}'**
+  String fieldUpdateFailed(String field);
+
+  /// No description provided for @accountSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get accountSectionTitle;
+
+  /// No description provided for @addFirstNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your first name'**
+  String get addFirstNameHint;
+
+  /// No description provided for @addLastNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your last name'**
+  String get addLastNameHint;
+
+  /// No description provided for @usernameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get usernameLabel;
+
+  /// No description provided for @chooseUsernameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a username'**
+  String get chooseUsernameHint;
+
+  /// No description provided for @usernameRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 3 to 32 letters, numbers or _'**
+  String get usernameRules;
+
+  /// No description provided for @usernameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'That username is already taken'**
+  String get usernameTaken;
+
+  /// No description provided for @addPhoneNumberHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your phone number'**
+  String get addPhoneNumberHint;
+
+  /// No description provided for @addYourNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your name'**
+  String get addYourNameHint;
+
+  /// No description provided for @showMyNameAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Show my name as'**
+  String get showMyNameAs;
+
+  /// No description provided for @fullNameOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Full name'**
+  String get fullNameOption;
+
+  /// No description provided for @addUsernameFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a username first'**
+  String get addUsernameFirst;
+
+  /// No description provided for @nameDisplayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Venues see this when you book, and it appears on your reviews.'**
+  String get nameDisplayHint;
+
+  /// No description provided for @deleteAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get deleteAccount;
+
+  /// No description provided for @deleteAccountWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This will permanently delete your account, including your profile and all reviews. This action cannot be undone.'**
+  String get deleteAccountWarning;
+
+  /// No description provided for @deleteAccountConfirmPhrase.
+  ///
+  /// In en, this message translates to:
+  /// **'delete my account'**
+  String get deleteAccountConfirmPhrase;
+
+  /// No description provided for @deleteAccountTypeToConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Type \"{phrase}\" to confirm.'**
+  String deleteAccountTypeToConfirm(String phrase);
+
+  /// No description provided for @genericErrorTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Please try again.'**
+  String get genericErrorTryAgain;
+
+  /// No description provided for @authErrorOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection. Please check your connection and try again.'**
+  String get authErrorOffline;
+
+  /// No description provided for @authErrorInvalidCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect email or password.'**
+  String get authErrorInvalidCredentials;
+
+  /// No description provided for @authErrorEmailNotConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Please confirm your email first. Check your inbox.'**
+  String get authErrorEmailNotConfirmed;
+
+  /// No description provided for @authErrorWeakPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'This password is too weak. Choose a stronger one.'**
+  String get authErrorWeakPassword;
+
+  /// No description provided for @authErrorRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Please wait a moment and try again.'**
+  String get authErrorRateLimited;
+
+  /// No description provided for @authErrorCodeExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This code is invalid or has expired. Request a new one.'**
+  String get authErrorCodeExpired;
+
+  /// No description provided for @authErrorSamePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Your new password must be different from the old one.'**
+  String get authErrorSamePassword;
+
+  /// No description provided for @authErrorGoogleCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Google sign-in was canceled.'**
+  String get authErrorGoogleCancelled;
+
+  /// No description provided for @reviewsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews'**
+  String get reviewsTitle;
+
+  /// No description provided for @writeReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a review'**
+  String get writeReview;
+
+  /// No description provided for @editYourReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit your review'**
+  String get editYourReview;
+
+  /// No description provided for @noReviewsBeFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'No reviews yet. Be the first!'**
+  String get noReviewsBeFirst;
+
+  /// No description provided for @noReviewsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No reviews yet'**
+  String get noReviewsYet;
+
+  /// No description provided for @editAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get editAction;
+
+  /// No description provided for @readMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Read more'**
+  String get readMore;
+
+  /// No description provided for @showLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get showLess;
+
+  /// No description provided for @deleteReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete review?'**
+  String get deleteReviewTitle;
+
+  /// No description provided for @deleteReviewMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This will permanently remove your review. This cannot be undone.'**
+  String get deleteReviewMessage;
+
+  /// No description provided for @reviewDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Review deleted'**
+  String get reviewDeleted;
+
+  /// No description provided for @reviewDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to delete review'**
+  String get reviewDeleteFailed;
+
+  /// No description provided for @reviewRatingRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a star rating to continue'**
+  String get reviewRatingRequired;
+
+  /// No description provided for @reviewUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Review updated'**
+  String get reviewUpdated;
+
+  /// No description provided for @reviewThanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Thanks for your review!'**
+  String get reviewThanks;
+
+  /// No description provided for @reviewSubmitFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to submit review'**
+  String get reviewSubmitFailed;
+
+  /// No description provided for @reviewCommentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What did you like most?'**
+  String get reviewCommentHint;
+
+  /// No description provided for @postAnonymously.
+  ///
+  /// In en, this message translates to:
+  /// **'Post anonymously'**
+  String get postAnonymously;
+
+  /// No description provided for @postAnonymouslyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name won\'t be shown with this review'**
+  String get postAnonymouslyHint;
+
+  /// No description provided for @updateReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Update review'**
+  String get updateReview;
+
+  /// No description provided for @submitReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit review'**
+  String get submitReview;
+
+  /// No description provided for @tabOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get tabOverview;
+
+  /// No description provided for @tabMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Menu'**
+  String get tabMenu;
+
+  /// No description provided for @socialsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Socials'**
+  String get socialsTitle;
+
+  /// No description provided for @noMenuYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No menu yet'**
+  String get noMenuYet;
+
+  /// No description provided for @menuLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load menu'**
+  String get menuLoadFailed;
+
+  /// No description provided for @highlightsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlights'**
+  String get highlightsTitle;
+
+  /// No description provided for @mediaExterior.
+  ///
+  /// In en, this message translates to:
+  /// **'Exterior'**
+  String get mediaExterior;
+
+  /// No description provided for @mediaInterior.
+  ///
+  /// In en, this message translates to:
+  /// **'Interior'**
+  String get mediaInterior;
+
+  /// No description provided for @locationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get locationTitle;
+
+  /// No description provided for @dishCategoryOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get dishCategoryOther;
+
+  /// No description provided for @prepMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'~{minutes} min'**
+  String prepMinutes(int minutes);
+
+  /// No description provided for @websiteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Website'**
+  String get websiteLabel;
+
+  /// No description provided for @mapCreditsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Map data credits'**
+  String get mapCreditsLabel;
+
+  /// No description provided for @viewDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'View details'**
+  String get viewDetails;
+
+  /// No description provided for @findingPlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding places…'**
+  String get findingPlaces;
+
+  /// No description provided for @placesNearYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Places near you'**
+  String get placesNearYou;
+
+  /// No description provided for @placesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 place} other{{count} places}}'**
+  String placesCount(int count);
+
+  /// No description provided for @openFullMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Open full map'**
+  String get openFullMap;
+
+  /// No description provided for @myLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'My location'**
+  String get myLocation;
+
+  /// No description provided for @filtersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get filtersTitle;
+
+  /// No description provided for @resetFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get resetFilters;
+
+  /// No description provided for @sortByLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by'**
+  String get sortByLabel;
+
+  /// No description provided for @sortRecommended.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended'**
+  String get sortRecommended;
+
+  /// No description provided for @sortHighestRated.
+  ///
+  /// In en, this message translates to:
+  /// **'Highest rated'**
+  String get sortHighestRated;
+
+  /// No description provided for @sortPriceLowToHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'Price: low to high'**
+  String get sortPriceLowToHigh;
+
+  /// No description provided for @sortPriceHighToLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Price: high to low'**
+  String get sortPriceHighToLow;
+
+  /// No description provided for @pricePerPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Price per person'**
+  String get pricePerPerson;
+
+  /// No description provided for @cuisineAndDistrict.
+  ///
+  /// In en, this message translates to:
+  /// **'Cuisine & district'**
+  String get cuisineAndDistrict;
+
+  /// No description provided for @filterCuisine.
+  ///
+  /// In en, this message translates to:
+  /// **'Cuisine'**
+  String get filterCuisine;
+
+  /// No description provided for @filterDistrict.
+  ///
+  /// In en, this message translates to:
+  /// **'District'**
+  String get filterDistrict;
+
+  /// No description provided for @showResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Show results'**
+  String get showResults;
+
+  /// No description provided for @hourlyRateRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Hourly rate: {min} to {max}'**
+  String hourlyRateRange(String min, String max);
+
+  /// No description provided for @noVenuesYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No venues yet'**
+  String get noVenuesYet;
+
+  /// No description provided for @notifRemindersChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking reminders'**
+  String get notifRemindersChannelName;
+
+  /// No description provided for @notifRemindersChannelDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'An hour before a booking, asks if you are still coming'**
+  String get notifRemindersChannelDescription;
+
+  /// No description provided for @notifUpdatesChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking updates'**
+  String get notifUpdatesChannelName;
+
+  /// No description provided for @notifUpdatesChannelDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'When a booking request is confirmed or declined'**
+  String get notifUpdatesChannelDescription;
 }
 
 class _AppLocalizationsDelegate

@@ -5,7 +5,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/services/haptics_service.dart';
-import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/utils/cuisine_labels.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../data/venue_detail_model.dart';
@@ -58,7 +59,7 @@ class VenueHighlights extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Highlights',
+                AppLocalizations.of(context)!.highlightsTitle,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w500,
                 ),
@@ -239,7 +240,12 @@ class _HighlightTile extends StatelessWidget {
               Positioned(
                 left: 10,
                 bottom: 10,
-                child: _GlassLabel(text: formatEnumLabel(item.category)),
+                child: _GlassLabel(
+                  text: mediaCategoryLabel(
+                    AppLocalizations.of(context)!,
+                    item.category,
+                  ),
+                ),
               ),
           ],
         ),

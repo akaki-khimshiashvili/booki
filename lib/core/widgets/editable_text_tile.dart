@@ -1,10 +1,14 @@
 // lib/core/widgets/editable_text_tile.dart
 import 'package:flutter/material.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class EditableTextTile extends StatefulWidget {
   final String label;
   final String? value;
-  final String placeholder;
+
+  /// Shown while there's no value; "Not set" in the diner's language
+  /// when left out.
+  final String? placeholder;
   final Future<bool> Function(String newValue) onSave;
   final int? maxLength;
 
@@ -24,7 +28,7 @@ class EditableTextTile extends StatefulWidget {
     required this.label,
     required this.value,
     required this.onSave,
-    this.placeholder = 'Not set',
+    this.placeholder,
     this.maxLength,
     this.validator,
     this.failureMessage,
@@ -78,7 +82,9 @@ class _EditableTextTileState extends State<EditableTextTile> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${widget.label} must be ${widget.maxLength} characters or fewer',
+            AppLocalizations.of(
+              context,
+            )!.fieldTooLong(widget.label, widget.maxLength!),
           ),
         ),
       );
@@ -104,7 +110,8 @@ class _EditableTextTileState extends State<EditableTextTile> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            widget.failureMessage?.call() ?? 'Failed to update ${widget.label}',
+            widget.failureMessage?.call() ??
+                AppLocalizations.of(context)!.fieldUpdateFailed(widget.label),
           ),
         ),
       );
@@ -131,7 +138,8 @@ class _EditableTextTileState extends State<EditableTextTile> {
                 Expanded(
                   child: Text(
                     (widget.value == null || widget.value!.isEmpty)
-                        ? widget.placeholder
+                        ? widget.placeholder ??
+                              AppLocalizations.of(context)!.fieldNotSet
                         : '${widget.prefixText ?? ''}${widget.value!}',
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       color: (widget.value == null || widget.value!.isEmpty)

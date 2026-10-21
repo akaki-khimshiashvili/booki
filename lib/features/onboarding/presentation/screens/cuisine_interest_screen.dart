@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/cuisine_visuals.dart';
-import '../../../../core/utils/text_formatting.dart';
+import '../../../../core/utils/cuisine_labels.dart';
 import '../../../../core/widgets/press_feedback.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../settings/presentation/providers/profile_provider.dart';
@@ -210,7 +210,7 @@ class _CuisineInterestScreenState extends ConsumerState<CuisineInterestScreen>
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (_, _) => Center(
                   child: Text(
-                    'Could not load cuisines',
+                    AppLocalizations.of(context)!.cuisinesLoadFailed,
                     style: theme.textTheme.bodyMedium,
                   ),
                 ),
@@ -423,7 +423,7 @@ class _CuisineTileState extends State<_CuisineTile> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  formatEnumLabel(widget.cuisine),
+                  cuisineLabel(AppLocalizations.of(context)!, widget.cuisine),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

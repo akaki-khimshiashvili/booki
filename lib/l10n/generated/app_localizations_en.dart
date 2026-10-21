@@ -19,11 +19,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get loginSubtitle =>
-      'Reserve tables at the city\'s best restaurants — BookiAI takes care of the details.';
+      'Reserve tables at the city\'s best restaurants. BookiAI takes care of the details.';
 
   @override
   String get signUpSubtitle =>
-      'Just an email and a password — that\'s all it takes.';
+      'Just an email and a password. That\'s all it takes.';
 
   @override
   String get orContinueWith => 'or continue with';
@@ -72,7 +72,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeTryNewSubtitle =>
-      'A little outside your usual picks — worth a shot.';
+      'A little outside your usual picks, but worth a shot.';
 
   @override
   String get homePickInterestsPrompt => 'Tell us what you like';
@@ -275,7 +275,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiGreeting =>
-      'Hi! I\'m Booki\'s assistant. Tell me what you\'re in the mood for — cuisine, budget, party size, neighborhood — and I\'ll find the best spots, then help you book a table right here in chat.';
+      'Hi! I\'m Booki\'s assistant. Tell me what you\'re in the mood for (cuisine, budget, party size, neighborhood), and I\'ll find the best spots, then help you book a table right here in chat.';
 
   @override
   String get aiInputHint => 'Message Booki AI';
@@ -342,7 +342,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiHomeDescription =>
-      'Tell Booki AI what you\'re craving, your budget, or who you\'re with — we\'ll find the perfect spot for you.';
+      'Tell Booki AI what you\'re craving, your budget, or who you\'re with, and we\'ll find the perfect spot for you.';
 
   @override
   String get aiTryAsking => 'Try asking';
@@ -413,7 +413,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatHelpIntro =>
-      'Just tell me what you\'re looking for — cuisine, budget, how many people, or the neighborhood you\'re in.';
+      'Just tell me what you\'re looking for: cuisine, budget, how many people, or the neighborhood you\'re in.';
 
   @override
   String get chatHelpExamplesLabel => 'Try tapping one to get started';
@@ -560,7 +560,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get seatMaybeStillBookableHint =>
-      'This seat may still have open times today — tap to check';
+      'This seat may still have open times today. Tap to check';
 
   @override
   String get partySizeLabel => 'Party size';
@@ -581,7 +581,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String bookingWindowCaption(String time) {
-    return 'Today only — bookable until $time';
+    return 'Today only, bookable until $time';
   }
 
   @override
@@ -594,7 +594,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String bookingClosedTooCloseSubtitle(String venueTitle, String closeTime) {
-    return '$venueTitle closes at $closeTime today — bookings close 1 hour before closing.';
+    return '$venueTitle closes at $closeTime today. Bookings close 1 hour before closing.';
   }
 
   @override
@@ -627,7 +627,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cartEmptyMessage =>
-      'Nothing added yet — tap + on a dish in the menu to add it here.';
+      'Nothing added yet. Tap + on a dish in the menu to add it here.';
 
   @override
   String get orderTotalLabel => 'Total';
@@ -660,7 +660,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewFoodOrderLabel => 'Food order';
 
   @override
-  String get reviewNoFoodAddedMessage => 'No food added — just the table';
+  String get reviewNoFoodAddedMessage => 'No food added, just the table';
 
   @override
   String get reviewBackButton => 'Back';
@@ -713,7 +713,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bookingDeclinedMessage =>
-      'Declined — the venue couldn\'t accommodate this request.';
+      'Declined: the venue couldn\'t accommodate this request.';
 
   @override
   String get bookingDeniedDialogTitle => 'Booking request denied';
@@ -743,14 +743,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get seatPendingNotice =>
-      'Someone else already requested this seat for around this time — you can still pick a different time.';
+      'Someone else already requested this seat for around this time, but you can still pick a different time.';
 
   @override
   String get seatReservedSlotLabel => 'Reserved';
 
   @override
   String get seatSlotUnavailableMessage =>
-      'That time isn\'t available for this seat — pick another.';
+      'That time isn\'t available for this seat. Please pick another.';
 
   @override
   String get noAvailableTimesTodayMessage =>
@@ -763,7 +763,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bookingPendingMessage =>
-      'Request sent — waiting for the venue to respond...';
+      'Request sent. Waiting for the venue to respond...';
 
   @override
   String get yourBookingTitle => 'You booked this seat';
@@ -805,11 +805,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cancelBookingRequestMessage =>
-      'The venue hasn\'t responded yet — you can cancel your request.';
+      'The venue hasn\'t responded yet, so you can still cancel your request.';
 
   @override
   String get removeBookingMessage =>
-      'This just clears it from your list — it\'s already over.';
+      'This just clears it from your list, since it\'s already over.';
 
   @override
   String get keepItButton => 'Keep it';
@@ -866,11 +866,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedbackSubmitFailedMessage =>
-      'Couldn\'t submit your feedback — please try again';
+      'Couldn\'t submit your feedback. Please try again';
 
   @override
   String get cancelBookingFailedMessage =>
-      'Couldn\'t cancel your booking — please try again';
+      'Couldn\'t cancel your booking. Please try again';
 
   @override
   String get randomizerHomeTitle => 'Feeling lucky?';
@@ -892,7 +892,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get randomizerSheetSubtitle =>
-      'BookiAI picks — tell it what you\'re in the mood for';
+      'BookiAI picks: tell it what you\'re in the mood for';
 
   @override
   String get randomizerHelpVenue =>
@@ -978,7 +978,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String randomizerPromptFoodAtVenue(String venueTitle) {
-    return 'I\'m heading to $venueTitle — surprise me with something good to eat there!';
+    return 'I\'m heading to $venueTitle. Surprise me with something good to eat there!';
   }
 
   @override
@@ -999,14 +999,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingSearchSubtitle =>
-      'Cuisine, budget, mood, or who you\'re with — describe what you\'re craving and Booki AI finds the spots that fit.';
+      'Cuisine, budget, mood, or who you\'re with: describe what you\'re craving and Booki AI finds the spots that fit.';
 
   @override
   String get onboardingCatalogTitle => 'Browse & book in taps';
 
   @override
   String get onboardingCatalogSubtitle =>
-      'Explore the full venue catalog and pick your own table — or just tell Booki AI you\'d like to reserve a seat, and it\'ll book it for you right there in the chat. No calls, no waiting.';
+      'Explore the full venue catalog and pick your own table, or just tell Booki AI you\'d like to reserve a seat, and it\'ll book it for you right there in the chat. No calls, no waiting.';
 
   @override
   String get onboardingGetStartedTitle => 'Ready when you are';
@@ -1079,7 +1079,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get offersLocationUnavailable =>
-      'Couldn\'t access your location — check your location permissions and try again';
+      'Couldn\'t access your location. Check your location permissions and try again';
 
   @override
   String get offersSeeDetails => 'See details';
@@ -1128,7 +1128,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String arrivalPromptBody(String venue) {
-    return 'Let $venue know you\'re on your way — or free the table if your plans changed.';
+    return 'Let $venue know you\'re on your way, or free the table if your plans changed.';
   }
 
   @override
@@ -1223,7 +1223,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bookFormIntro =>
-      'Tell Booki AI what you need and it will find the best free table for you. Fill in the required parts — anything optional you can leave blank.';
+      'Tell Booki AI what you need and it will find the best free table for you. Fill in the required parts. You can leave anything optional blank.';
 
   @override
   String get bookFormRequired => 'Required';
@@ -1314,7 +1314,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String bookFormSeatingNoFit(int count) {
-    return 'No single table here seats $count — Booki AI will find the closest fit.';
+    return 'No single table here seats $count, so Booki AI will find the closest fit.';
   }
 
   @override
@@ -1387,7 +1387,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get seatMapFormText =>
-      'Tell Booki AI how many of you are coming and when — it will find the right table. You can view the live seats from there too.';
+      'Tell Booki AI how many of you are coming and when, and it will find the right table. You can view the live seats from there too.';
 
   @override
   String get copyConversationTooltip => 'Copy conversation';
@@ -1452,4 +1452,406 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get loadErrorRetry => 'Try again';
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get categoryRestaurantsCafesTitle => 'Restaurants & Cafes';
+
+  @override
+  String get categoryRestaurantsCafesSubtitle =>
+      'Georgian cuisine, coffee, brunch & more';
+
+  @override
+  String get cuisineAsian => 'Asian';
+
+  @override
+  String get cuisineBakeryDesserts => 'Bakery & desserts';
+
+  @override
+  String get cuisineBbq => 'BBQ';
+
+  @override
+  String get cuisineBurgers => 'Burgers';
+
+  @override
+  String get cuisineFastFood => 'Fast food';
+
+  @override
+  String get cuisineFusion => 'Fusion';
+
+  @override
+  String get cuisineGeorgian => 'Georgian';
+
+  @override
+  String get cuisineItalian => 'Italian';
+
+  @override
+  String get cuisineMediterranean => 'Mediterranean';
+
+  @override
+  String get cuisinePizza => 'Pizza';
+
+  @override
+  String get cuisineSeafood => 'Seafood';
+
+  @override
+  String get cuisineSushi => 'Sushi';
+
+  @override
+  String get cuisineVegan => 'Vegan';
+
+  @override
+  String get cuisinesLoadFailed => 'Could not load cuisines';
+
+  @override
+  String get openNowLabel => 'Open now';
+
+  @override
+  String get closedLabel => 'Closed';
+
+  @override
+  String opensTodayAt(String time) {
+    return 'Opens today at $time';
+  }
+
+  @override
+  String opensTomorrowAt(String time) {
+    return 'Opens tomorrow at $time';
+  }
+
+  @override
+  String opensOnDayAt(String day, String time) {
+    return 'Opens $day at $time';
+  }
+
+  @override
+  String get weekdayOnSunday => 'Sunday';
+
+  @override
+  String get weekdayOnMonday => 'Monday';
+
+  @override
+  String get weekdayOnTuesday => 'Tuesday';
+
+  @override
+  String get weekdayOnWednesday => 'Wednesday';
+
+  @override
+  String get weekdayOnThursday => 'Thursday';
+
+  @override
+  String get weekdayOnFriday => 'Friday';
+
+  @override
+  String get weekdayOnSaturday => 'Saturday';
+
+  @override
+  String get ratingNew => 'New';
+
+  @override
+  String ratingWithReviewCount(String rating, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reviews',
+      one: '1 review',
+    );
+    return '$rating ($_temp0)';
+  }
+
+  @override
+  String get changeLanguageTooltip => 'Change language';
+
+  @override
+  String get fieldNotSet => 'Not set';
+
+  @override
+  String fieldTooLong(String field, int max) {
+    return '$field must be $max characters or fewer';
+  }
+
+  @override
+  String fieldUpdateFailed(String field) {
+    return 'Failed to update $field';
+  }
+
+  @override
+  String get accountSectionTitle => 'Account';
+
+  @override
+  String get addFirstNameHint => 'Add your first name';
+
+  @override
+  String get addLastNameHint => 'Add your last name';
+
+  @override
+  String get usernameLabel => 'Username';
+
+  @override
+  String get chooseUsernameHint => 'Choose a username';
+
+  @override
+  String get usernameRules => 'Use 3 to 32 letters, numbers or _';
+
+  @override
+  String get usernameTaken => 'That username is already taken';
+
+  @override
+  String get addPhoneNumberHint => 'Add your phone number';
+
+  @override
+  String get addYourNameHint => 'Add your name';
+
+  @override
+  String get showMyNameAs => 'Show my name as';
+
+  @override
+  String get fullNameOption => 'Full name';
+
+  @override
+  String get addUsernameFirst => 'Add a username first';
+
+  @override
+  String get nameDisplayHint =>
+      'Venues see this when you book, and it appears on your reviews.';
+
+  @override
+  String get deleteAccount => 'Delete account';
+
+  @override
+  String get deleteAccountWarning =>
+      'This will permanently delete your account, including your profile and all reviews. This action cannot be undone.';
+
+  @override
+  String get deleteAccountConfirmPhrase => 'delete my account';
+
+  @override
+  String deleteAccountTypeToConfirm(String phrase) {
+    return 'Type \"$phrase\" to confirm.';
+  }
+
+  @override
+  String get genericErrorTryAgain => 'Something went wrong. Please try again.';
+
+  @override
+  String get authErrorOffline =>
+      'No internet connection. Please check your connection and try again.';
+
+  @override
+  String get authErrorInvalidCredentials => 'Incorrect email or password.';
+
+  @override
+  String get authErrorEmailNotConfirmed =>
+      'Please confirm your email first. Check your inbox.';
+
+  @override
+  String get authErrorWeakPassword =>
+      'This password is too weak. Choose a stronger one.';
+
+  @override
+  String get authErrorRateLimited =>
+      'Too many attempts. Please wait a moment and try again.';
+
+  @override
+  String get authErrorCodeExpired =>
+      'This code is invalid or has expired. Request a new one.';
+
+  @override
+  String get authErrorSamePassword =>
+      'Your new password must be different from the old one.';
+
+  @override
+  String get authErrorGoogleCancelled => 'Google sign-in was canceled.';
+
+  @override
+  String get reviewsTitle => 'Reviews';
+
+  @override
+  String get writeReview => 'Write a review';
+
+  @override
+  String get editYourReview => 'Edit your review';
+
+  @override
+  String get noReviewsBeFirst => 'No reviews yet. Be the first!';
+
+  @override
+  String get noReviewsYet => 'No reviews yet';
+
+  @override
+  String get editAction => 'Edit';
+
+  @override
+  String get readMore => 'Read more';
+
+  @override
+  String get showLess => 'Show less';
+
+  @override
+  String get deleteReviewTitle => 'Delete review?';
+
+  @override
+  String get deleteReviewMessage =>
+      'This will permanently remove your review. This cannot be undone.';
+
+  @override
+  String get reviewDeleted => 'Review deleted';
+
+  @override
+  String get reviewDeleteFailed => 'Failed to delete review';
+
+  @override
+  String get reviewRatingRequired => 'Select a star rating to continue';
+
+  @override
+  String get reviewUpdated => 'Review updated';
+
+  @override
+  String get reviewThanks => 'Thanks for your review!';
+
+  @override
+  String get reviewSubmitFailed => 'Failed to submit review';
+
+  @override
+  String get reviewCommentHint => 'What did you like most?';
+
+  @override
+  String get postAnonymously => 'Post anonymously';
+
+  @override
+  String get postAnonymouslyHint =>
+      'Your name won\'t be shown with this review';
+
+  @override
+  String get updateReview => 'Update review';
+
+  @override
+  String get submitReview => 'Submit review';
+
+  @override
+  String get tabOverview => 'Overview';
+
+  @override
+  String get tabMenu => 'Menu';
+
+  @override
+  String get socialsTitle => 'Socials';
+
+  @override
+  String get noMenuYet => 'No menu yet';
+
+  @override
+  String get menuLoadFailed => 'Failed to load menu';
+
+  @override
+  String get highlightsTitle => 'Highlights';
+
+  @override
+  String get mediaExterior => 'Exterior';
+
+  @override
+  String get mediaInterior => 'Interior';
+
+  @override
+  String get locationTitle => 'Location';
+
+  @override
+  String get dishCategoryOther => 'Other';
+
+  @override
+  String prepMinutes(int minutes) {
+    return '~$minutes min';
+  }
+
+  @override
+  String get websiteLabel => 'Website';
+
+  @override
+  String get mapCreditsLabel => 'Map data credits';
+
+  @override
+  String get viewDetails => 'View details';
+
+  @override
+  String get findingPlaces => 'Finding places…';
+
+  @override
+  String get placesNearYou => 'Places near you';
+
+  @override
+  String placesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count places',
+      one: '1 place',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get openFullMap => 'Open full map';
+
+  @override
+  String get myLocation => 'My location';
+
+  @override
+  String get filtersTitle => 'Filters';
+
+  @override
+  String get resetFilters => 'Reset';
+
+  @override
+  String get sortByLabel => 'Sort by';
+
+  @override
+  String get sortRecommended => 'Recommended';
+
+  @override
+  String get sortHighestRated => 'Highest rated';
+
+  @override
+  String get sortPriceLowToHigh => 'Price: low to high';
+
+  @override
+  String get sortPriceHighToLow => 'Price: high to low';
+
+  @override
+  String get pricePerPerson => 'Price per person';
+
+  @override
+  String get cuisineAndDistrict => 'Cuisine & district';
+
+  @override
+  String get filterCuisine => 'Cuisine';
+
+  @override
+  String get filterDistrict => 'District';
+
+  @override
+  String get showResults => 'Show results';
+
+  @override
+  String hourlyRateRange(String min, String max) {
+    return 'Hourly rate: $min to $max';
+  }
+
+  @override
+  String get noVenuesYet => 'No venues yet';
+
+  @override
+  String get notifRemindersChannelName => 'Booking reminders';
+
+  @override
+  String get notifRemindersChannelDescription =>
+      'An hour before a booking, asks if you are still coming';
+
+  @override
+  String get notifUpdatesChannelName => 'Booking updates';
+
+  @override
+  String get notifUpdatesChannelDescription =>
+      'When a booking request is confirmed or declined';
 }

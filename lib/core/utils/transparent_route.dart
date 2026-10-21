@@ -9,7 +9,7 @@ Route<T> transparentRoute<T>(WidgetBuilder builder) {
     reverseTransitionDuration: const Duration(milliseconds: 150),
     pageBuilder: (context, animation, secondaryAnimation) => builder(context),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      return child; // no animation at all — avoids the flash entirely
+      return child; // no animation at all, which avoids the flash entirely
     },
   );
 }

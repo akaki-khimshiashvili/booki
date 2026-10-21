@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+import '../../l10n/generated/app_localizations.dart';
 
 /// Thin wrapper around flutter_local_notifications -- shows a genuine OS
 /// notification (appears in the system tray / lock screen, not just an
@@ -44,21 +45,54 @@ class NotificationService {
   /// highlight that booking, which then clears it back to null.
   static final bookingToOpen = ValueNotifier<String?>(null);
 
-  static const AndroidNotificationChannel _reminderChannel =
-      AndroidNotificationChannel(
+  // English until [localizeChannels] runs with the app's language.
+  static AndroidNotificationChannel _reminderChannel =
+      const AndroidNotificationChannel(
         'booking_reminders',
         'Booking reminders',
         description: 'An hour before a booking, asks if you are still coming',
         importance: Importance.high,
       );
 
-  static const AndroidNotificationChannel _bookingChannel =
-      AndroidNotificationChannel(
+  static AndroidNotificationChannel _bookingChannel =
+      const AndroidNotificationChannel(
         'booking_outcomes',
         'Booking updates',
         description: 'When a booking request is confirmed or declined',
         importance: Importance.high,
       );
+
+  /// Names the two Android channels (listed in the system's notification
+  /// settings for this app) in the app's language. Same ids, so Android
+  /// renames the existing channels in place. The names are swapped
+  /// synchronously, so a notification shown right after already uses them.
+  static Future<void> localizeChannels(AppLocalizations l10n) async {
+    if (_reminderChannel.name == l10n.notifRemindersChannelName) return;
+    _reminderChannel = AndroidNotificationChannel(
+      _reminderChannel.id,
+      l10n.notifRemindersChannelName,
+      description: l10n.notifRemindersChannelDescription,
+      importance: Importance.high,
+    );
+    _bookingChannel = AndroidNotificationChannel(
+      _bookingChannel.id,
+      l10n.notifUpdatesChannelName,
+      description: l10n.notifUpdatesChannelDescription,
+      importance: Importance.high,
+    );
+    if (!_initialized) return;
+    await _ready.future;
+    try {
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      await android?.createNotificationChannel(_bookingChannel);
+      await android?.createNotificationChannel(_reminderChannel);
+    } catch (e) {
+      if (kDebugMode) debugPrint('localizeChannels failed: $e');
+    }
+  }
 
   /// Sets up the plugin and asks for OS-level notification permission.
   /// Safe to call once at app start (see main.dart) -- a second call is a

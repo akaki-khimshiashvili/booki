@@ -124,7 +124,7 @@ function compileVenueDocument(venue: {
   if (venue.dishes.length > 0) {
     lines.push("\nSignature dishes:");
     for (const d of venue.dishes) {
-      const priceStr = d.price != null ? ` — ${d.price} GEL` : "";
+      const priceStr = d.price != null ? `, ${d.price} GEL` : "";
       const prepStr =
         d.avg_prep_minutes != null ? ` (about ${d.avg_prep_minutes} min)` : "";
       lines.push(

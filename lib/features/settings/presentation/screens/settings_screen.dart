@@ -56,7 +56,7 @@ class SettingsScreen extends ConsumerWidget {
           // instantly-familiar iOS "inset grouped" settings list
           // (apple-design §16 — build on what people already know).
           _SettingsSection(
-            title: 'Account',
+            title: l10n.accountSectionTitle,
             // A guest has no account details to show — the same spot
             // offers to create one or log in instead.
             child: !signedIn
@@ -68,36 +68,37 @@ class SettingsScreen extends ConsumerWidget {
                     data: (profile) => _SettingsRows([
                       _AccountHeader(profile: profile),
                       EditableTextTile(
-                        label: 'First name',
+                        label: l10n.firstName,
                         value: profile.firstName,
-                        placeholder: 'Add your first name',
+                        placeholder: l10n.addFirstNameHint,
                         maxLength: 50,
                         onSave: (newValue) => ref
                             .read(profileUpdateProvider.notifier)
                             .updateFirstName(newValue),
                       ),
                       EditableTextTile(
-                        label: 'Last name',
+                        label: l10n.lastName,
                         value: profile.lastName,
-                        placeholder: 'Add your last name',
+                        placeholder: l10n.addLastNameHint,
                         maxLength: 50,
                         onSave: (newValue) => ref
                             .read(profileUpdateProvider.notifier)
                             .updateLastName(newValue),
                       ),
                       EditableTextTile(
-                        label: 'Username',
+                        label: l10n.usernameLabel,
                         value: profile.username,
-                        placeholder: 'Choose a username',
+                        placeholder: l10n.chooseUsernameHint,
                         prefixText: '@',
                         maxLength: 32,
                         validator: (value) =>
                             value.isEmpty || usernamePattern.hasMatch(value)
                             ? null
-                            : 'Use 3–32 letters, numbers or _',
-                        failureMessage: () => ref
-                            .read(profileUpdateProvider.notifier)
-                            .lastErrorMessage,
+                            : l10n.usernameRules,
+                        failureMessage: () => profileErrorMessage(
+                          l10n,
+                          ref.read(profileUpdateProvider.notifier).lastError,
+                        ),
                         onSave: (newValue) => ref
                             .read(profileUpdateProvider.notifier)
                             .updateUsername(newValue),
@@ -106,14 +107,15 @@ class SettingsScreen extends ConsumerWidget {
                       // can actually reach the diner, same as they already can
                       // for a manual walk-in booking.
                       EditableTextTile(
-                        label: 'Phone number',
+                        label: l10n.phoneNumber,
                         value: profile.phone,
-                        placeholder: 'Add your phone number',
+                        placeholder: l10n.addPhoneNumberHint,
                         keyboardType: TextInputType.phone,
                         maxLength: 30,
-                        failureMessage: () => ref
-                            .read(profileUpdateProvider.notifier)
-                            .lastErrorMessage,
+                        failureMessage: () => profileErrorMessage(
+                          l10n,
+                          ref.read(profileUpdateProvider.notifier).lastError,
+                        ),
                         onSave: (newValue) => ref
                             .read(profileUpdateProvider.notifier)
                             .updatePhone(newValue),
@@ -277,9 +279,9 @@ class SettingsScreen extends ConsumerWidget {
                       Icons.delete_outline,
                       color: Colors.red,
                     ),
-                    title: const Text(
-                      'Delete Account',
-                      style: TextStyle(color: Colors.red),
+                    title: Text(
+                      l10n.deleteAccount,
+                      style: const TextStyle(color: Colors.red),
                     ),
                     onTap: () {
                       HapticsService.tap();
@@ -423,7 +425,9 @@ class _AccountHeader extends StatelessWidget {
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 180),
                   child: Text(
-                    hasName ? name : 'Add your name',
+                    hasName
+                        ? name
+                        : AppLocalizations.of(context)!.addYourNameHint,
                     key: ValueKey(name),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -465,6 +469,7 @@ class _NameDisplayPicker extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final hasUsername = profile.username != null;
+    final l10n = AppLocalizations.of(context)!;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
@@ -472,7 +477,7 @@ class _NameDisplayPicker extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Show my name as',
+            l10n.showMyNameAs,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -480,8 +485,8 @@ class _NameDisplayPicker extends ConsumerWidget {
           const SizedBox(height: 8),
           PillTabBar(
             labels: [
-              'Full name',
-              hasUsername ? '@${profile.username}' : 'Username',
+              l10n.fullNameOption,
+              hasUsername ? '@${profile.username}' : l10n.usernameLabel,
             ],
             activeIndex: profile.nameDisplay == NameDisplay.username ? 1 : 0,
             onChanged: (i) {
@@ -490,9 +495,9 @@ class _NameDisplayPicker extends ConsumerWidget {
                   : NameDisplay.fullName;
               if (choice == profile.nameDisplay) return;
               if (choice == NameDisplay.username && !hasUsername) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Add a username first')),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(l10n.addUsernameFirst)));
                 return;
               }
               HapticsService.tap();
@@ -503,7 +508,7 @@ class _NameDisplayPicker extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Venues see this when you book, and it appears on your reviews.',
+            l10n.nameDisplayHint,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

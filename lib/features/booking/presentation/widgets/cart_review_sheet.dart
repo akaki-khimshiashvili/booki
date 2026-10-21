@@ -14,7 +14,10 @@ import '../../../../l10n/generated/app_localizations.dart';
 /// venue_photo_sections.dart's _CartButton) and the booking sheet's "Add
 /// food to your booking?" section (see seat_detail_sheet.dart) — same
 /// cart either way, since both just read/write cartProvider(venueId).
-Future<void> showCartReviewSheet(BuildContext context, {required String venueId}) {
+Future<void> showCartReviewSheet(
+  BuildContext context, {
+  required String venueId,
+}) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -88,7 +91,7 @@ class CartReviewSheet extends ConsumerWidget {
                 children: [
                   Text(l10n.orderTotalLabel, style: theme.textTheme.titleSmall),
                   Text(
-                    '${cart.totalPrice.toStringAsFixed(2)} GEL',
+                    l10n.priceGel(cart.totalPrice.toStringAsFixed(2)),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),

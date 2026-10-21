@@ -6,6 +6,7 @@ import '../providers/venue_review_provider.dart';
 import 'star_rating_input.dart';
 import '../../../../core/services/haptics_service.dart';
 import '../../../../core/widgets/press_feedback.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 const _maxCommentLength = 500;
 
@@ -75,7 +76,9 @@ class _ReviewComposerSheetState extends ConsumerState<ReviewComposerSheet> {
   Future<void> _submit() async {
     if (_rating == 0) {
       HapticsService.tap();
-      setState(() => _ratingError = 'Select a star rating to continue');
+      setState(
+        () => _ratingError = AppLocalizations.of(context)!.reviewRatingRequired,
+      );
       return;
     }
 
@@ -97,15 +100,17 @@ class _ReviewComposerSheetState extends ConsumerState<ReviewComposerSheet> {
         SnackBar(
           content: Text(
             widget.existingReview != null
-                ? 'Review updated'
-                : 'Thanks for your review!',
+                ? AppLocalizations.of(context)!.reviewUpdated
+                : AppLocalizations.of(context)!.reviewThanks,
           ),
         ),
       );
     } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Failed to submit review')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.reviewSubmitFailed),
+        ),
+      );
     }
   }
 
@@ -116,6 +121,7 @@ class _ReviewComposerSheetState extends ConsumerState<ReviewComposerSheet> {
     final submissionState = ref.watch(reviewSubmissionProvider);
     final isSubmitting = submissionState.isLoading;
     final isEditing = widget.existingReview != null;
+    final l10n = AppLocalizations.of(context)!;
 
     // SafeArea covers the bottom system inset — Android's classic 3-button
     // nav bar in particular, which otherwise sits right on top of the
@@ -154,7 +160,7 @@ class _ReviewComposerSheetState extends ConsumerState<ReviewComposerSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    isEditing ? 'Edit your review' : 'Write a review',
+                    isEditing ? l10n.editYourReview : l10n.writeReview,
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -201,7 +207,7 @@ class _ReviewComposerSheetState extends ConsumerState<ReviewComposerSheet> {
               minLines: 3,
               style: TextStyle(color: colorScheme.onSurface),
               decoration: InputDecoration(
-                hintText: 'What did you like most?',
+                hintText: l10n.reviewCommentHint,
                 filled: true,
                 fillColor: colorScheme.surfaceContainerHigh,
                 border: OutlineInputBorder(
@@ -221,10 +227,8 @@ class _ReviewComposerSheetState extends ConsumerState<ReviewComposerSheet> {
                   horizontal: 16,
                   vertical: 4,
                 ),
-                title: const Text('Post anonymously'),
-                subtitle: const Text(
-                  'Your name won\'t be shown with this review',
-                ),
+                title: Text(l10n.postAnonymously),
+                subtitle: Text(l10n.postAnonymouslyHint),
                 value: _isAnonymous,
                 onChanged: (value) {
                   HapticsService.tap();
@@ -253,7 +257,7 @@ class _ReviewComposerSheetState extends ConsumerState<ReviewComposerSheet> {
                             color: Colors.white,
                           ),
                         )
-                      : Text(isEditing ? 'Update Review' : 'Submit Review'),
+                      : Text(isEditing ? l10n.updateReview : l10n.submitReview),
                 ),
               ),
             ),

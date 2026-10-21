@@ -163,13 +163,17 @@ class _DishDetailCardState extends ConsumerState<DishDetailCard> {
                               if (dish.price != null)
                                 _FactPill(
                                   icon: Icons.sell_outlined,
-                                  label: '${dish.price} GEL',
+                                  label: AppLocalizations.of(
+                                    context,
+                                  )!.priceGel('${dish.price}'),
                                   emphasized: true,
                                 ),
                               if (dish.avgPrepMinutes != null)
                                 _FactPill(
                                   icon: Icons.schedule_outlined,
-                                  label: '~${dish.avgPrepMinutes} min',
+                                  label: AppLocalizations.of(
+                                    context,
+                                  )!.prepMinutes(dish.avgPrepMinutes!),
                                 ),
                             ],
                           ),

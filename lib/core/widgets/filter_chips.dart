@@ -56,7 +56,10 @@ class PillTabBar extends StatelessWidget {
                         behavior: HitTestBehavior.opaque,
                         onTap: () => onChanged(i),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 10,
+                          ),
                           child: Center(
                             child: AnimatedDefaultTextStyle(
                               duration: const Duration(milliseconds: 150),
@@ -88,7 +91,16 @@ class PillTabBar extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 6),
                                   ],
-                                  Text(labels[i]),
+                                  // Each segment is a fixed share of the
+                                  // bar, so a long label (Georgian runs
+                                  // much wider than English) shrinks to
+                                  // fit its segment instead of spilling out.
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(labels[i], maxLines: 1),
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),

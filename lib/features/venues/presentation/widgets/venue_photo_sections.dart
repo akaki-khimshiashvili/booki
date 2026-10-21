@@ -89,7 +89,7 @@ class _FullMenuSectionState extends State<FullMenuSection> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Menu',
+                      AppLocalizations.of(context)!.tabMenu,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w500,
                       ),
@@ -210,7 +210,8 @@ class _MenuCategoryGroup extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
             child: Text(
-              group.categoryName ?? 'Other',
+              group.categoryName ??
+                  AppLocalizations.of(context)!.dishCategoryOther,
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: theme.colorScheme.primary,
@@ -325,7 +326,7 @@ class _MenuRow extends StatelessWidget {
                   children: [
                     if (dish.price != null)
                       Text(
-                        '${dish.price} GEL',
+                        AppLocalizations.of(context)!.priceGel('${dish.price}'),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -342,7 +343,9 @@ class _MenuRow extends StatelessWidget {
                           ),
                           const SizedBox(width: 3),
                           Text(
-                            '~${dish.avgPrepMinutes} min',
+                            AppLocalizations.of(
+                              context,
+                            )!.prepMinutes(dish.avgPrepMinutes!),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),

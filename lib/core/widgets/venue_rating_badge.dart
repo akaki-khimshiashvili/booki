@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'liquid_glass.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 const _kStarColor = Color(0xFFFFC107);
 
@@ -35,7 +36,9 @@ class VenueRatingBadge extends StatelessWidget {
           const Icon(Icons.star_rounded, size: 14, color: _kStarColor),
           const SizedBox(width: 3),
           Text(
-            hasRatings ? ratingAvg.toStringAsFixed(1) : 'New',
+            hasRatings
+                ? ratingAvg.toStringAsFixed(1)
+                : AppLocalizations.of(context)!.ratingNew,
             style: const TextStyle(
               color: Colors.white,
               fontSize: 12,
@@ -87,7 +90,7 @@ class VenueRatingInline extends StatelessWidget {
           child: Text(
             hasRatings
                 ? '${ratingAvg.toStringAsFixed(1)} ($ratingCount)'
-                : 'New',
+                : AppLocalizations.of(context)!.ratingNew,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(

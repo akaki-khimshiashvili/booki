@@ -25,8 +25,12 @@ import '../../../../core/widgets/shimmer_box.dart';
 import '../../../../core/widgets/venue_rating_badge.dart';
 
 class CategoryDefinition {
+  /// Stable id for this category's filter state; never shown.
   final String title;
-  final String subtitle;
+
+  /// What the diner reads, in their language.
+  final String Function(AppLocalizations l10n) label;
+  final String Function(AppLocalizations l10n) subtitle;
   final IconData icon;
   final List<String> categoryKeys;
   final Color accentColor;
@@ -34,6 +38,7 @@ class CategoryDefinition {
 
   const CategoryDefinition({
     required this.title,
+    required this.label,
     required this.subtitle,
     required this.icon,
     required this.categoryKeys,
@@ -42,10 +47,16 @@ class CategoryDefinition {
   });
 }
 
+String _restaurantsCafesLabel(AppLocalizations l10n) =>
+    l10n.categoryRestaurantsCafesTitle;
+String _restaurantsCafesSubtitle(AppLocalizations l10n) =>
+    l10n.categoryRestaurantsCafesSubtitle;
+
 const categories = <CategoryDefinition>[
   CategoryDefinition(
-    title: 'Restaurants & Cafes',
-    subtitle: 'Georgian cuisine, coffee, brunch & more',
+    title: 'restaurants_cafes',
+    label: _restaurantsCafesLabel,
+    subtitle: _restaurantsCafesSubtitle,
     icon: Icons.restaurant_outlined,
     categoryKeys: ['restaurant', 'cafe'],
     accentColor: Color(0xFF34D399),
@@ -1060,8 +1071,8 @@ class _CategoryTile extends StatelessWidget {
     return _SquareActionTile(
       icon: category.icon,
       accent: category.accentColor,
-      title: category.title,
-      caption: category.subtitle,
+      title: category.label(AppLocalizations.of(context)!),
+      caption: category.subtitle(AppLocalizations.of(context)!),
       onTap: onTap,
     );
   }

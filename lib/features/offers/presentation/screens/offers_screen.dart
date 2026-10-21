@@ -40,9 +40,9 @@ class OffersScreen extends ConsumerWidget {
     if (!context.mounted) return;
     if (position == null) {
       final l10n = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.offersLocationUnavailable)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.offersLocationUnavailable)));
       return;
     }
     controller.toggleQuickFilter(filter);
@@ -79,9 +79,7 @@ class OffersScreen extends ConsumerWidget {
                       children: [
                         Padding(
                           padding: const EdgeInsets.only(top: 80),
-                          child: Center(
-                            child: Text(l10n.offersEmptyResults),
-                          ),
+                          child: Center(child: Text(l10n.offersEmptyResults)),
                         ),
                       ],
                     );
@@ -146,11 +144,12 @@ class _QuickFilterRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 44,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+    // Sized by its chips rather than a fixed height: Georgian script
+    // stands taller than Latin, and a fixed-height row clipped it.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Row(
         children: [
           FilterOptionChip(
             label: l10n.offersFilterNearMe,

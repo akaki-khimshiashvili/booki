@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,7 +89,7 @@ class MapAttribution extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Map data credits',
+      label: AppLocalizations.of(context)!.mapCreditsLabel,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => ScaffoldMessenger.of(context)
@@ -948,12 +949,12 @@ class _PinPopup extends StatelessWidget {
                             fontSize: 13.5,
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text('View details'),
-                            SizedBox(width: 4),
-                            Icon(Icons.arrow_forward_rounded, size: 16),
+                            Text(AppLocalizations.of(context)!.viewDetails),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.arrow_forward_rounded, size: 16),
                           ],
                         ),
                       ),
@@ -1011,7 +1012,7 @@ class _RatingLine extends StatelessWidget {
     final muted = theme.colorScheme.onSurfaceVariant;
     if (pin.ratingCount == 0) {
       return Text(
-        'No reviews yet',
+        AppLocalizations.of(context)!.noReviewsYet,
         style: theme.textTheme.bodySmall?.copyWith(color: muted),
       );
     }
@@ -1122,7 +1123,7 @@ class _LoadingPill extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              'Finding places…',
+              AppLocalizations.of(context)!.findingPlaces,
               style: Theme.of(
                 context,
               ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),

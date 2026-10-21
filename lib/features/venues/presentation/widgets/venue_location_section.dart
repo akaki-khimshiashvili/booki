@@ -1,5 +1,6 @@
 // lib/features/venues/presentation/widgets/venue_location_section.dart
 import 'package:flutter/material.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -38,7 +39,7 @@ class VenueLocationSection extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Location',
+              AppLocalizations.of(context)!.locationTitle,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w500,
               ),
@@ -61,7 +62,10 @@ class VenueLocationSection extends ConsumerWidget {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      DistanceService.formatDistance(distance),
+                      DistanceService.formatDistance(
+                        AppLocalizations.of(context)!,
+                        distance,
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.primary,
                         fontWeight: FontWeight.w600,
@@ -170,7 +174,7 @@ class VenueLocationSection extends ConsumerWidget {
                 venueTitle: venueTitle,
               ),
               icon: const Icon(Icons.directions_outlined),
-              label: const Text('Get Directions'),
+              label: Text(AppLocalizations.of(context)!.directionsDialogTitle),
             ),
           ),
         ),

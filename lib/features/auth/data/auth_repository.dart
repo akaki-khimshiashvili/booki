@@ -31,6 +31,9 @@ abstract final class AuthFailureCodes {
 
   /// Sign-up with an email that already has a password account.
   static const accountExists = 'account_exists';
+
+  /// The request never reached the server (no network).
+  static const offline = 'offline';
 }
 
 class AuthRepository {
@@ -70,6 +73,7 @@ class AuthRepository {
     if (e is AuthRetryableFetchException) {
       return const AppFailure(
         'No internet connection. Please check your connection and try again.',
+        code: AuthFailureCodes.offline,
       );
     }
     return AppFailure(e.message, code: e.code);
@@ -180,25 +184,26 @@ class AuthRepository {
   }
 
   Future<void> _initializeGoogle() {
-    return _googleInit ??= () async {
-      final serverClientId = dotenv.env['GOOGLE_WEB_CLIENT_ID']?.trim();
-      if (serverClientId == null || serverClientId.isEmpty) {
-        throw const AppFailure(
-          'Google sign-in is not configured (GOOGLE_WEB_CLIENT_ID is missing from .env).',
-          code: AuthFailureCodes.googleNotConfigured,
-        );
-      }
-      // iOS reads its own client ID (GIDClientID) from Info.plist — see
-      // ios/Flutter/GoogleSignIn.xcconfig.example.
-      await GoogleSignIn.instance.initialize(
-        serverClientId: serverClientId,
-        nonce: sha256.convert(utf8.encode(_rawNonce)).toString(),
-      );
-    }().catchError((Object e, StackTrace st) {
-      // A failed setup can be retried on the next tap.
-      _googleInit = null;
-      Error.throwWithStackTrace(e, st);
-    });
+    return _googleInit ??=
+        () async {
+          final serverClientId = dotenv.env['GOOGLE_WEB_CLIENT_ID']?.trim();
+          if (serverClientId == null || serverClientId.isEmpty) {
+            throw const AppFailure(
+              'Google sign-in is not configured (GOOGLE_WEB_CLIENT_ID is missing from .env).',
+              code: AuthFailureCodes.googleNotConfigured,
+            );
+          }
+          // iOS reads its own client ID (GIDClientID) from Info.plist — see
+          // ios/Flutter/GoogleSignIn.xcconfig.example.
+          await GoogleSignIn.instance.initialize(
+            serverClientId: serverClientId,
+            nonce: sha256.convert(utf8.encode(_rawNonce)).toString(),
+          );
+        }().catchError((Object e, StackTrace st) {
+          // A failed setup can be retried on the next tap.
+          _googleInit = null;
+          Error.throwWithStackTrace(e, st);
+        });
   }
 
   /// Native Google sign-in: the system account picker (Credential Manager

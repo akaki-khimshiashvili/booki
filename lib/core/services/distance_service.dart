@@ -1,5 +1,6 @@
 // lib/core/services/distance_service.dart
 import 'package:geolocator/geolocator.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class DistanceService {
   /// Returns distance in meters between two coordinates, or null if
@@ -14,11 +15,11 @@ class DistanceService {
     return Geolocator.distanceBetween(userLat, userLng, destLat, destLng);
   }
 
-  static String formatDistance(double meters) {
+  static String formatDistance(AppLocalizations l10n, double meters) {
     if (meters < 1000) {
-      return '${meters.round()} m away';
+      return l10n.offersDistanceMeters(meters.round());
     }
     final km = meters / 1000;
-    return '${km.toStringAsFixed(1)} km away';
+    return l10n.offersDistanceKm(km.toStringAsFixed(1));
   }
 }

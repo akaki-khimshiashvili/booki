@@ -5,6 +5,7 @@ import '../../../../core/cache/disk_cache.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/utils/phone_number.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 /// Which of the diner's names others see when they book or review.
 enum NameDisplay {
@@ -111,19 +112,31 @@ final profileUpdateProvider =
       return ProfileUpdateController(ref);
     });
 
+/// A specific reason a profile update was turned down.
+enum ProfileUpdateError { usernameTaken, invalidPhone }
+
+/// Why a profile field didn't save, in the diner's language, or null to
+/// fall back to the field's generic "failed to update" message.
+String? profileErrorMessage(AppLocalizations l10n, ProfileUpdateError? error) =>
+    switch (error) {
+      ProfileUpdateError.usernameTaken => l10n.usernameTaken,
+      ProfileUpdateError.invalidPhone => l10n.phoneInvalid,
+      null => null,
+    };
+
 class ProfileUpdateController extends StateNotifier<AsyncValue<void>> {
   ProfileUpdateController(this._ref) : super(const AsyncData(null));
 
   final Ref _ref;
 
-  /// Why the last update failed, in words fit to show the diner — null
-  /// when there's nothing more specific than "it didn't save".
-  String? lastErrorMessage;
+  /// Why the last update failed, null when there's nothing more specific
+  /// than "it didn't save". The settings screen words it for the diner.
+  ProfileUpdateError? lastError;
 
   /// Writes [fields] to the signed-in diner's profile row and refreshes it.
   Future<bool> _update(Map<String, dynamic> fields) async {
     state = const AsyncLoading();
-    lastErrorMessage = null;
+    lastError = null;
     try {
       final client = SupabaseConfig.client;
       final userId = client.auth.currentUser?.id;
@@ -138,7 +151,7 @@ class ProfileUpdateController extends StateNotifier<AsyncValue<void>> {
     } on PostgrestException catch (e, st) {
       // 23505: the case-insensitive unique index on username.
       if (e.code == '23505') {
-        lastErrorMessage = 'That username is already taken';
+        lastError = ProfileUpdateError.usernameTaken;
       }
       state = AsyncError(e, st);
       return false;
@@ -176,7 +189,7 @@ class ProfileUpdateController extends StateNotifier<AsyncValue<void>> {
   Future<bool> updatePhone(String phone) async {
     final normalized = normalizePhoneNumber(phone);
     if (normalized == null) {
-      lastErrorMessage = 'Enter a valid mobile number';
+      lastError = ProfileUpdateError.invalidPhone;
       return false;
     }
     return _update({'phone': normalized});
@@ -191,7 +204,7 @@ class ProfileUpdateController extends StateNotifier<AsyncValue<void>> {
   }) async {
     final normalized = normalizePhoneNumber(phone);
     if (normalized == null) {
-      lastErrorMessage = 'Enter a valid mobile number';
+      lastError = ProfileUpdateError.invalidPhone;
       return false;
     }
     return _update({

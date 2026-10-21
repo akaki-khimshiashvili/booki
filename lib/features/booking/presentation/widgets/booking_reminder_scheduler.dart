@@ -62,6 +62,7 @@ class _BookingReminderSchedulerState
     if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
     final now = DateTime.now();
+    await NotificationService.localizeChannels(l10n);
 
     final wanted = {
       for (final b in bookings)

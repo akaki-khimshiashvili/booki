@@ -1,5 +1,6 @@
 // lib/features/venues/presentation/widgets/venue_map_card.dart
 import 'package:flutter/material.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/services/haptics_service.dart';
@@ -35,13 +36,13 @@ class VenueMapCard extends ConsumerWidget {
           children: [
             Expanded(
               child: Text(
-                'Places near you',
+                AppLocalizations.of(context)!.placesNearYou,
                 style: theme.textTheme.titleMedium,
               ),
             ),
             if (count != null && count > 0)
               Text(
-                count == 1 ? '1 place' : '$count places',
+                AppLocalizations.of(context)!.placesCount(count),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -68,7 +69,7 @@ class VenueMapCard extends ConsumerWidget {
                 right: 10,
                 child: _MapChromeButton(
                   icon: Icons.open_in_full_rounded,
-                  tooltip: 'Open full map',
+                  tooltip: AppLocalizations.of(context)!.openFullMap,
                   onPressed: () => _openFullMap(context),
                 ),
               ),
@@ -123,7 +124,7 @@ class _VenueMapScreenState extends ConsumerState<VenueMapScreen> {
                         vertical: 10,
                       ),
                       child: Text(
-                        count == 1 ? '1 place' : '$count places',
+                        AppLocalizations.of(context)!.placesCount(count),
                         style: theme.textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.w600,
                           fontFeatures: const [FontFeature.tabularFigures()],
@@ -134,7 +135,7 @@ class _VenueMapScreenState extends ConsumerState<VenueMapScreen> {
                 const Spacer(),
                 _MapChromeButton(
                   icon: Icons.near_me_rounded,
-                  tooltip: 'My location',
+                  tooltip: AppLocalizations.of(context)!.myLocation,
                   onPressed: () {
                     HapticsService.tap();
                     _mapKey.currentState?.recenter();

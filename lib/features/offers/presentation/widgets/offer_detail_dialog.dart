@@ -10,8 +10,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../ai_chat/presentation/book_with_ai.dart';
 import '../../../venues/presentation/screens/venue_detail_screen.dart';
 import '../../data/offer_model.dart';
-
-final _dateFormat = DateFormat('d MMM y');
+import '../../../../core/utils/open_status.dart';
 
 /// The offer card's tap destination — a centered popup "window", not a
 /// bottom sheet, so it reads as its own focused moment rather than an
@@ -403,13 +402,17 @@ class _DetailsSection extends StatelessWidget {
           _InfoRow(
             icon: Icons.play_circle_outline_rounded,
             label: l10n.offersStartsLabel,
-            value: _formatDateTime(offer.startDate, offer.displayStartTime),
+            value: _formatDateTime(
+              l10n,
+              offer.startDate,
+              offer.displayStartTime,
+            ),
           ),
           const SizedBox(height: 10),
           _InfoRow(
             icon: Icons.stop_circle_outlined,
             label: l10n.offersEndsLabel,
-            value: _formatDateTime(offer.endDate, offer.displayEndTime),
+            value: _formatDateTime(l10n, offer.endDate, offer.displayEndTime),
           ),
         ],
       ),
@@ -417,9 +420,11 @@ class _DetailsSection extends StatelessWidget {
   }
 }
 
-String _formatDateTime(DateTime date, String? time) {
-  final dateLabel = _dateFormat.format(date);
-  return time != null ? '$dateLabel · $time' : dateLabel;
+String _formatDateTime(AppLocalizations l10n, DateTime date, String? time) {
+  final dateLabel = DateFormat('d MMM y', l10n.localeName).format(date);
+  return time != null
+      ? '$dateLabel · ${formatClockTime(l10n, time)}'
+      : dateLabel;
 }
 
 /// The venue-page button reads as what the place actually is — "Cafe",

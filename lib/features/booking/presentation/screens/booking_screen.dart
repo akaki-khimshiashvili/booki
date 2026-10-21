@@ -459,7 +459,7 @@ class _SeatTiles extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        seat.name ?? '—',
+                        seat.name ?? l10n.seatDefaultName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
