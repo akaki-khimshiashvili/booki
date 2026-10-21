@@ -72,7 +72,7 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get homeTryNewSubtitle =>
-      'ცოტათი განსხვავებული თქვენი ჩვეული გემოვნებისგან, თუმცა ნამდვილად ღირს მოსინჯვა.';
+      'ცოტათი განსხვავებული თქვენი ჩვეული გემოვნებისგან, თუმცა ნამდვილად ღირს დაგემოვნება.';
 
   @override
   String get homePickInterestsPrompt => 'გვითხარით, რა მოგწონთ';
@@ -183,7 +183,7 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get authPromptAiTitle =>
-      'Booki AI-სთან ასისტენტობისთვის გაიარეთ ავტორიზაცია';
+      'Booki AI-ს მოხმარებისთვის გაიარეთ ავტორიზაცია';
 
   @override
   String get authPromptAiBody =>
@@ -237,7 +237,7 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get homeGuestBody =>
-      'გაიარეთ ავტორიზაცია, რომ დაჯავშნოთ მაგიდა, შეინახოთ ფავორიტები და ისარგებლოთ Booki AI ასისტენტით.';
+      'გაიარეთ ავტორიზაცია, რომ დაჯავშნოთ მაგიდა, შეინახოთ ფავორიტები და ისარგებლოთ Booki AI-თი.';
 
   @override
   String get passwordRequired => 'მიუთითეთ პაროლი';
@@ -291,7 +291,7 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get aiChatLauncherPrompt =>
-      'გჭირდებათ დახმარება? ჰკითხეთ Booki AI-ს ნებისმიერ დროს.';
+      'გჭირდებათ დახმარება? Booki AI მზად არის თქვენს მოსამსახურებლად';
 
   @override
   String get deleteChat => 'მიმოწერის წაშლა';
@@ -348,11 +348,11 @@ class AppLocalizationsKa extends AppLocalizations {
       'გვითხარით, რა გსურთ, რა ბიუჯეტი გაქვთ ან ვისთან ერთად ხართ, და Booki AI იპოვის იდეალურ ადგილს.';
 
   @override
-  String get aiTryAsking => 'სცადეთ კითხვა';
+  String get aiTryAsking => 'სცადეთ ჰკითხოთ';
 
   @override
   String get aiSamplePrompt1 =>
-      'მიპოვე საუკეთესო ბურგერი ახლომახლოს, 3 კაცზე ვართ';
+      'მიპოვე საუკეთესო ბურგერი ჩემთან ახლოს, 3 კაცი ვართ';
 
   @override
   String get forgotPassword => 'დაგავიწყდათ პაროლი?';
@@ -423,7 +423,8 @@ class AppLocalizationsKa extends AppLocalizations {
   String get chatHelpExamplesLabel => 'შეეხეთ რომელიმეს დასაწყებად';
 
   @override
-  String get chatHelpExample1 => 'საუკეთესო ბურგერი ახლომახლოს 3 ადამიანისთვის';
+  String get chatHelpExample1 =>
+      'საუკეთესო ბურგერი ჩემთან ახლოს 3 ადამიანისთვის';
 
   @override
   String get chatHelpExample2 => 'საუკეთესო სუში ვაკეში';
