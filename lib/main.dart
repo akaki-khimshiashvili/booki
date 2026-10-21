@@ -26,6 +26,7 @@ import 'features/onboarding/presentation/screens/cuisine_interest_screen.dart';
 import 'features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'features/settings/presentation/providers/profile_provider.dart';
 import 'core/widgets/load_error_view.dart';
+import 'core/widgets/responsive_scale.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -76,6 +77,10 @@ class BookiApp extends ConsumerWidget {
         }
         return const Locale('en');
       },
+      // Wraps every route, dialog and sheet (they all live in the
+      // Navigator this builder receives).
+      builder: (context, child) =>
+          ResponsiveScale(child: child ?? const SizedBox.shrink()),
       home: const OnboardingGate(),
     );
   }

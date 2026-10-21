@@ -5,7 +5,11 @@ import 'package:booki/l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Widget _ka(Widget child) => MaterialApp(
+// Expected text comes from the translations themselves, so rewording a
+// Georgian string doesn't break the test, only a missing translation does.
+final _ka = lookupAppLocalizations(const Locale('ka'));
+
+Widget _inKa(Widget child) => MaterialApp(
   locale: const Locale('ka'),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
@@ -18,7 +22,7 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      _ka(
+      _inKa(
         ChatBookingFormSheet(
           venueTitle: 'Baho',
           seats: Future.value([
@@ -37,19 +41,19 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('მაგიდის დაჯავშნა'), findsOneWidget);
-    expect(find.text('სავალდებულო'), findsNWidgets(2));
-    expect(find.text('არასავალდებულო'), findsNWidgets(2));
-    expect(find.text('ახლა'), findsOneWidget);
-    expect(find.text('გარეთ'), findsOneWidget);
-    expect(find.text('მაგიდის მოძებნა'), findsOneWidget);
-    expect(find.text('ადგილების ნახვა ახლა'), findsOneWidget);
+    expect(find.text(_ka.bookFormTitle), findsOneWidget);
+    expect(find.text(_ka.bookFormRequired), findsNWidgets(2));
+    expect(find.text(_ka.bookFormOptional), findsNWidgets(2));
+    expect(find.text(_ka.bookFormNow), findsOneWidget);
+    expect(find.text(chatSeatLabel(_ka, 'outdoor')), findsOneWidget);
+    expect(find.text(_ka.bookFormSubmit), findsOneWidget);
+    expect(find.text(_ka.bookFormLiveSeats), findsOneWidget);
     expect(find.text('Find my table'), findsNothing);
   });
 
   testWidgets('rating prompt is fully Georgian', (tester) async {
     await tester.pumpWidget(
-      _ka(
+      _inKa(
         Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
@@ -64,9 +68,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('როგორ მუშაობს Booki AI?'), findsOneWidget);
-    expect(find.text('ცუდად'), findsOneWidget);
-    expect(find.text('ნორმალურად'), findsOneWidget);
-    expect(find.text('შესანიშნავად'), findsOneWidget);
+    expect(find.text(_ka.aiRatingQuestion), findsOneWidget);
+    expect(find.text(_ka.aiRatingBad), findsOneWidget);
+    expect(find.text(_ka.aiRatingFine), findsOneWidget);
+    expect(find.text(_ka.aiRatingGreat), findsOneWidget);
   });
 }

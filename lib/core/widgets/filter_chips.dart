@@ -63,13 +63,14 @@ class PillTabBar extends StatelessWidget {
                           child: Center(
                             child: AnimatedDefaultTextStyle(
                               duration: const Duration(milliseconds: 150),
-                              style: TextStyle(
-                                color: active
-                                    ? colorScheme.onPrimary
-                                    : colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                              ),
+                              style: Theme.of(context).textTheme.labelLarge!
+                                  .copyWith(
+                                    color: active
+                                        ? colorScheme.onPrimary
+                                        : colorScheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [

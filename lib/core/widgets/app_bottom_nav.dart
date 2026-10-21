@@ -382,7 +382,10 @@ class _NavItemState extends State<_NavItem> {
     return Semantics(
       button: true,
       selected: widget.selected,
-      label: widget.destination.label(AppLocalizations.of(context)!),
+      label: widget.destination.label(
+        AppLocalizations.of(context) ??
+            lookupAppLocalizations(const Locale('en')),
+      ),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         // Feedback starts on press, not on release (apple-design §1) — the

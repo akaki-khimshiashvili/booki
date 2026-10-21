@@ -17,6 +17,10 @@ import 'package:booki/features/venues/presentation/providers/filter_options_prov
 import 'package:booki/features/venues/presentation/widgets/randomizer_dialog.dart';
 import 'package:booki/features/settings/presentation/providers/profile_provider.dart';
 
+// Expected text comes from the translations themselves, so rewording a
+// Georgian string doesn't break the test, only a missing translation does.
+final _ka = lookupAppLocalizations(const Locale('ka'));
+
 Venue _venue(String id, String title, {String category = 'restaurant'}) {
   return Venue(
     id: id,
@@ -211,29 +215,28 @@ void main() {
   group('Prompts in Georgian', () {
     testWidgets('venue: default + Vake', (tester) async {
       await _open(tester, _harness(locale: const Locale('ka')));
-      expect(find.text('რანდომაიზერი'), findsOneWidget);
+      expect(find.text(_ka.randomizerSheetTitle), findsOneWidget);
       await _tapText(tester, 'Vake');
-      await _tapText(tester, 'გამაკვირვე');
+      await _tapText(tester, _ka.randomizerRandomizeButton);
       print('  [ka venue] -> "$_result"');
+      // Default scope is "something different", plus the picked district.
       expect(
         _result,
-        'გამაკვირვე კარგი რესტორნით რაც სრულიად განსხვავებულია ჩემი ჩვეული '
-        'არჩევანისგან Vake-ში. და მითხარი რა შემიძლია იქ ვჭამო!',
+        '${_ka.randomizerPromptVenueBase} ${_ka.randomizerPromptCuisineOther} '
+        '${_ka.randomizerPromptDistricts('Vake')}. '
+        '${_ka.randomizerPromptVenueFoodSuffix}',
       );
     });
 
     testWidgets('food at a venue', (tester) async {
       await _open(tester, _harness(locale: const Locale('ka')));
-      await _tapText(tester, 'საკვები');
+      await _tapText(tester, _ka.randomizerModeFood);
       await tester.enterText(find.byType(TextField), 'fungo');
       await tester.pumpAndSettle();
       await _tapText(tester, 'Fungo Pizzeria');
-      await _tapText(tester, 'გამაკვირვე');
+      await _tapText(tester, _ka.randomizerRandomizeButton);
       print('  [ka food] -> "$_result"');
-      expect(
-        _result,
-        'მივდივარ Fungo Pizzeria-ში — გამაკვირვე რამე კარგი საჭმლით იქ!',
-      );
+      expect(_result, _ka.randomizerPromptFoodAtVenue('Fungo Pizzeria'));
     });
   });
 
@@ -354,16 +357,19 @@ void main() {
             );
             await _tapText(
               tester,
-              ka ? 'სამზარეულოს არჩევა' : 'Choose cuisines',
+              ka ? _ka.randomizerCuisineSelect : 'Choose cuisines',
             );
             // On short cards the header/tabs scroll with the content, so
             // bring each control into view before tapping it.
             await _tapFinder(tester, find.byIcon(Icons.question_mark_rounded));
             expect(
-              find.text(ka ? 'სამზარეულოს არჩევა' : 'Choose cuisines'),
+              find.text(ka ? _ka.randomizerCuisineSelect : 'Choose cuisines'),
               findsNothing,
             );
-            await _tapFinder(tester, find.text(ka ? 'საკვები' : 'Food').first);
+            await _tapFinder(
+              tester,
+              find.text(ka ? _ka.randomizerModeFood : 'Food').first,
+            );
             await tester.enterText(find.byType(TextField), 'fungo');
             await tester.pumpAndSettle();
             await _tapText(tester, 'Fungo Pizzeria');

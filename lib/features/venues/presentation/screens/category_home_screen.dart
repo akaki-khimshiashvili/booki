@@ -641,9 +641,11 @@ class _ActionCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
+                  // Two lines: Georgian runs much longer than English and
+                  // was cut off mid-word at one.
                   Text(
                     subtitle,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
@@ -1018,7 +1020,9 @@ class _SquareActionTile extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     caption,
-                    maxLines: 2,
+                    maxLines: MediaQuery.textScalerOf(context).scale(1) > 1.05
+                        ? 2
+                        : 3,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,

@@ -398,7 +398,7 @@ void seatAvailabilityTests() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'No single table here seats 3 — Booki AI will find the closest fit.',
+        lookupAppLocalizations(const Locale('en')).bookFormSeatingNoFit(3),
       ),
       findsOneWidget,
     );

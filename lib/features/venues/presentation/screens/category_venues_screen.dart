@@ -75,7 +75,12 @@ class CategoryVenuesScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(category.label(AppLocalizations.of(context)!)),
+        // Shrinks to fit rather than cutting off: the Georgian title is
+        // long for a small phone's top bar.
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(category.label(AppLocalizations.of(context)!)),
+        ),
       ),
       body: Column(
         children: [

@@ -6,6 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+// Expected text comes from the translations themselves, so rewording a
+// Georgian string doesn't break the test, only a missing translation does.
+final _ka = lookupAppLocalizations(const Locale('ka'));
+
 Booking _booking(String status) => Booking(
   id: 'b1',
   seatId: 's1',
@@ -58,12 +62,9 @@ void main() {
 
   testWidgets('pending (Georgian): same, fully translated', (tester) async {
     await _pump(tester, 'pending', const Locale('ka'));
-    expect(find.text('მოთხოვნა გაგზავნილია'), findsOneWidget);
-    expect(
-      find.text('ველოდებით, როდის დაადასტურებს Baho თქვენს მაგიდას.'),
-      findsOneWidget,
-    );
-    expect(find.text('მოთხოვნის გაუქმება'), findsOneWidget);
+    expect(find.text(_ka.bookingStatusPendingTitle), findsOneWidget);
+    expect(find.text(_ka.bookingStatusPendingSubtitle('Baho')), findsOneWidget);
+    expect(find.text(_ka.cancelRequestButton), findsOneWidget);
     expect(find.text('Request sent'), findsNothing);
   });
 

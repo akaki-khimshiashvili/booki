@@ -223,7 +223,10 @@ void main() {
 
   group('isBookingSlotAvailable', () {
     test('no existing bookings -> always available', () {
-      expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 12, 0), const []), isTrue);
+      expect(
+        isBookingSlotAvailable(DateTime(2026, 9, 11, 12, 0), const []),
+        isTrue,
+      );
     });
 
     group('1pm + 5pm (too tight for anything in between)', () {
@@ -237,18 +240,30 @@ void main() {
       ];
 
       test('3:30pm itself is refused (would leave under 2h before 5pm)', () {
-        expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 15, 30), existing), isFalse);
+        expect(
+          isBookingSlotAvailable(DateTime(2026, 9, 11, 15, 30), existing),
+          isFalse,
+        );
       });
 
-      test('3pm (the naive "2h before 5pm" bound) is refused too (before 1pm is even estimated free)', () {
-        expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 15, 0), existing), isFalse);
-      });
+      test(
+        '3pm (the naive "2h before 5pm" bound) is refused too (before 1pm is even estimated free)',
+        () {
+          expect(
+            isBookingSlotAvailable(DateTime(2026, 9, 11, 15, 0), existing),
+            isFalse,
+          );
+        },
+      );
 
       test('nothing in the whole 1pm-5pm span works', () {
         for (var hour = 13; hour < 17; hour++) {
           for (final minute in [0, 15, 30, 45]) {
             expect(
-              isBookingSlotAvailable(DateTime(2026, 9, 11, hour, minute), existing),
+              isBookingSlotAvailable(
+                DateTime(2026, 9, 11, hour, minute),
+                existing,
+              ),
               isFalse,
               reason: '$hour:$minute should be refused',
             );
@@ -266,44 +281,92 @@ void main() {
       ];
 
       test('3:30pm, the earliest bound -> available', () {
-        expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 15, 30), existing), isTrue);
+        expect(
+          isBookingSlotAvailable(DateTime(2026, 9, 11, 15, 30), existing),
+          isTrue,
+        );
       });
 
-      test('one minute before 3:30pm -> refused (1pm not estimated free yet)', () {
-        expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 15, 29), existing), isFalse);
-      });
+      test(
+        'one minute before 3:30pm -> refused (1pm not estimated free yet)',
+        () {
+          expect(
+            isBookingSlotAvailable(DateTime(2026, 9, 11, 15, 29), existing),
+            isFalse,
+          );
+        },
+      );
 
-      test('6pm, the latest bound -> available (leaves exactly the 2h minimum before 8pm)', () {
-        expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 18, 0), existing), isTrue);
-      });
+      test(
+        '6pm, the latest bound -> available (leaves exactly the 2h minimum before 8pm)',
+        () {
+          expect(
+            isBookingSlotAvailable(DateTime(2026, 9, 11, 18, 0), existing),
+            isTrue,
+          );
+        },
+      );
 
       test('one minute after 6pm -> refused (under 2h left before 8pm)', () {
-        expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 18, 1), existing), isFalse);
+        expect(
+          isBookingSlotAvailable(DateTime(2026, 9, 11, 18, 1), existing),
+          isFalse,
+        );
       });
 
-      test('7:30pm -> clearly refused, nowhere near enough time before 8pm', () {
-        expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 19, 30), existing), isFalse);
-      });
+      test(
+        '7:30pm -> clearly refused, nowhere near enough time before 8pm',
+        () {
+          expect(
+            isBookingSlotAvailable(DateTime(2026, 9, 11, 19, 30), existing),
+            isFalse,
+          );
+        },
+      );
 
       test('an hour into the window (4:30pm) -> available', () {
-        expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 16, 30), existing), isTrue);
+        expect(
+          isBookingSlotAvailable(DateTime(2026, 9, 11, 16, 30), existing),
+          isTrue,
+        );
       });
     });
 
     test('starting inside an existing booking -> refused', () {
-      final existing = [(DateTime(2026, 9, 11, 13, 0), DateTime(2026, 9, 11, 15, 30))];
-      expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 14, 0), existing), isFalse);
+      final existing = [
+        (DateTime(2026, 9, 11, 13, 0), DateTime(2026, 9, 11, 15, 30)),
+      ];
+      expect(
+        isBookingSlotAvailable(DateTime(2026, 9, 11, 14, 0), existing),
+        isFalse,
+      );
     });
 
-    test('well after the only existing booking, nothing else around -> available', () {
-      final existing = [(DateTime(2026, 9, 11, 13, 0), DateTime(2026, 9, 11, 15, 30))];
-      expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 21, 0), existing), isTrue);
-    });
+    test(
+      'well after the only existing booking, nothing else around -> available',
+      () {
+        final existing = [
+          (DateTime(2026, 9, 11, 13, 0), DateTime(2026, 9, 11, 15, 30)),
+        ];
+        expect(
+          isBookingSlotAvailable(DateTime(2026, 9, 11, 21, 0), existing),
+          isTrue,
+        );
+      },
+    );
 
-    test('well before the only existing booking, nothing else around -> available', () {
-      final existing = [(DateTime(2026, 9, 11, 13, 0), DateTime(2026, 9, 11, 15, 30))];
-      expect(isBookingSlotAvailable(DateTime(2026, 9, 11, 9, 0), existing), isTrue);
-    });
+    test(
+      'well before the only existing booking, nothing else around -> available',
+      () {
+        final existing = [
+          (DateTime(2026, 9, 11, 13, 0), DateTime(2026, 9, 11, 15, 30)),
+        ];
+        expect(
+          isBookingSlotAvailable(DateTime(2026, 9, 11, 9, 0), existing),
+          isTrue,
+        );
+      },
+    );
   });
 
   group('bookingEndTime', () {
@@ -312,23 +375,32 @@ void main() {
       expect(end, DateTime(2026, 9, 11, 15, 30));
     });
 
-    test('nothing follows soon enough to matter -> still the plain estimate', () {
-      final existing = [(DateTime(2026, 9, 11, 22, 0), DateTime(2026, 9, 12, 0, 30))];
-      final end = bookingEndTime(DateTime(2026, 9, 11, 13, 0), existing);
-      expect(end, DateTime(2026, 9, 11, 15, 30));
-    });
+    test(
+      'nothing follows soon enough to matter -> still the plain estimate',
+      () {
+        final existing = [
+          (DateTime(2026, 9, 11, 22, 0), DateTime(2026, 9, 12, 0, 30)),
+        ];
+        final end = bookingEndTime(DateTime(2026, 9, 11, 13, 0), existing);
+        expect(end, DateTime(2026, 9, 11, 15, 30));
+      },
+    );
 
     test('a following booking inside the estimate window shortens it', () {
       // Starting 5:45pm before an 8pm booking: the plain estimate would
       // run to 8:15pm, past the 8pm booking, so it's capped at 8pm --
       // still >= the 2h minimum (5:45pm-8pm is 2h15m).
-      final existing = [(DateTime(2026, 9, 11, 20, 0), DateTime(2026, 9, 11, 22, 30))];
+      final existing = [
+        (DateTime(2026, 9, 11, 20, 0), DateTime(2026, 9, 11, 22, 30)),
+      ];
       final end = bookingEndTime(DateTime(2026, 9, 11, 17, 45), existing);
       expect(end, DateTime(2026, 9, 11, 20, 0));
     });
 
     test('a following booking outside the estimate window has no effect', () {
-      final existing = [(DateTime(2026, 9, 11, 20, 0), DateTime(2026, 9, 11, 22, 30))];
+      final existing = [
+        (DateTime(2026, 9, 11, 20, 0), DateTime(2026, 9, 11, 22, 30)),
+      ];
       final end = bookingEndTime(DateTime(2026, 9, 11, 13, 0), existing);
       expect(end, DateTime(2026, 9, 11, 15, 30));
     });

@@ -14,11 +14,14 @@ import '../../../../l10n/generated/app_localizations.dart';
 /// venue_photo_sections.dart's _CartButton) and the booking sheet's "Add
 /// food to your booking?" section (see seat_detail_sheet.dart) — same
 /// cart either way, since both just read/write cartProvider(venueId).
-Future<void> showCartReviewSheet(
+///
+/// Completes with true when the diner tapped "Done" (rather than swiping
+/// the sheet away), so a caller can finish its own step too.
+Future<bool?> showCartReviewSheet(
   BuildContext context, {
   required String venueId,
 }) {
-  return showModalBottomSheet(
+  return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
@@ -101,7 +104,7 @@ class CartReviewSheet extends ConsumerWidget {
             ],
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => Navigator.of(context).pop(true),
               style: FilledButton.styleFrom(
                 minimumSize: const Size(double.infinity, 48),
               ),

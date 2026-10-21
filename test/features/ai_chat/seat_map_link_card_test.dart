@@ -5,6 +5,10 @@ import 'package:booki/l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+// Expected text comes from the translations themselves, so rewording a
+// Georgian string doesn't break the test, only a missing translation does.
+final _ka = lookupAppLocalizations(const Locale('ka'));
+
 Future<void> _pump(
   WidgetTester tester,
   SeatMapLink link, {
@@ -72,12 +76,7 @@ void main() {
       onBook: (_, _) {},
       locale: const Locale('ka'),
     );
-    expect(find.text('მაგიდის დაჯავშნა'), findsOneWidget);
-    expect(
-      find.text(
-        'უთხარით Booki AI-ს რამდენი მოხვალთ და როდის — ის შესაფერის მაგიდას მოგიძებნით. იქიდან ადგილების ნახვაც შეგიძლიათ.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text(_ka.bookFormTitle), findsOneWidget);
+    expect(find.text(_ka.seatMapFormText), findsOneWidget);
   });
 }

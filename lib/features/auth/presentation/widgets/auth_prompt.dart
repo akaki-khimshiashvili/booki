@@ -352,7 +352,7 @@ class _AuthButtons extends StatelessWidget {
             shape: shape,
             textStyle: textStyle,
           ),
-          child: Text(l10n.authPromptCreateAccount),
+          child: _OneLineLabel(l10n.authPromptCreateAccount),
         ),
       ),
     );
@@ -370,7 +370,7 @@ class _AuthButtons extends StatelessWidget {
             foregroundColor: colorScheme.primary,
             elevation: 0,
           ),
-          child: Text(l10n.logIn),
+          child: _OneLineLabel(l10n.logIn),
         ),
       ),
     );
@@ -385,5 +385,22 @@ class _AuthButtons extends StatelessWidget {
       );
     }
     return Column(children: [signUp, const SizedBox(height: 10), logIn]);
+  }
+}
+
+/// A button label kept on one centered line. Side by side, each button
+/// gets half the width, and "ანგარიშის შექმნა" would otherwise wrap onto
+/// two left-aligned lines; this shrinks it just enough to fit instead.
+class _OneLineLabel extends StatelessWidget {
+  final String text;
+
+  const _OneLineLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(text, maxLines: 1, textAlign: TextAlign.center),
+    );
   }
 }

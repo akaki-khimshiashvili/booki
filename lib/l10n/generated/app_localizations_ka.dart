@@ -457,7 +457,7 @@ class AppLocalizationsKa extends AppLocalizations {
   }
 
   @override
-  String get venueSearchHint => 'მოძებნეთ რესტორანი ან კერძი...';
+  String get venueSearchHint => 'რესტორანი ან კერძი...';
 
   @override
   String get venueEmptyResults => 'მითითებული ფილტრით ობიექტები ვერ მოიძებნა';
@@ -521,7 +521,7 @@ class AppLocalizationsKa extends AppLocalizations {
   String get outdoorLabel => 'ღია სივრცე / ტერასა';
 
   @override
-  String get seatTypeIndoor => 'დარბაზი';
+  String get seatTypeIndoor => 'შიდა სივრცე';
 
   @override
   String get seatTypeWindow => 'ფანჯარასთან';
@@ -981,7 +981,7 @@ class AppLocalizationsKa extends AppLocalizations {
   String get randomizerPromptJoinOr => 'ან';
 
   @override
-  String get randomizerPromptVenueFoodSuffix => 'ასევე მირჩიე, რა დავიკვეთო!';
+  String get randomizerPromptVenueFoodSuffix => 'ასევე მირჩიე, რა შევუკვეთო!';
 
   @override
   String randomizerPromptFoodAtVenue(String venueTitle) {

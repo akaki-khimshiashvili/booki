@@ -40,12 +40,18 @@ class FullMenuSection extends StatefulWidget {
   final bool showSearch;
   final String? initialSearchQuery;
 
+  /// Called after the diner taps "Done" on the order opened from the bag
+  /// button. The booking flow's menu closes itself here; the venue page's
+  /// own Menu tab leaves it null and simply stays put.
+  final VoidCallback? onOrderDone;
+
   const FullMenuSection({
     super.key,
     required this.venueId,
     required this.dishesAsync,
     this.showSearch = false,
     this.initialSearchQuery,
+    this.onOrderDone,
   });
 
   @override
@@ -95,7 +101,10 @@ class _FullMenuSectionState extends State<FullMenuSection> {
                       ),
                     ),
                   ),
-                  _CartButton(venueId: widget.venueId),
+                  _CartButton(
+                    venueId: widget.venueId,
+                    onOrderDone: widget.onOrderDone,
+                  ),
                 ],
               ),
             ),
@@ -421,8 +430,9 @@ class _AddToCartButton extends ConsumerWidget {
 /// stays visible while scrolling the rest of the menu.
 class _CartButton extends ConsumerWidget {
   final String venueId;
+  final VoidCallback? onOrderDone;
 
-  const _CartButton({required this.venueId});
+  const _CartButton({required this.venueId, this.onOrderDone});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -436,9 +446,10 @@ class _CartButton extends ConsumerWidget {
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
-          onTap: () {
+          onTap: () async {
             HapticsService.tap();
-            showCartReviewSheet(context, venueId: venueId);
+            final done = await showCartReviewSheet(context, venueId: venueId);
+            if (done == true) onOrderDone?.call();
           },
           child: Padding(
             padding: const EdgeInsets.all(8),

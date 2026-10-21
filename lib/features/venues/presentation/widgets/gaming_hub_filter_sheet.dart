@@ -29,80 +29,81 @@ class GamingHubFilterSheet extends ConsumerWidget {
       maxChildSize: 0.9,
       expand: false,
       builder: (context, scrollController) {
-        return Padding(
+        return ListView(
+          controller: scrollController,
+          // Side padding lives inside the list, not around it: a list
+          // clips whatever it paints past its own edges, which cut the
+          // "Show results" button's glow off square at the sides.
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: ListView(
-            controller: scrollController,
-            children: [
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    AppLocalizations.of(context)!.filtersTitle,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  TextButton(
-                    onPressed: controller.reset,
-                    child: Text(AppLocalizations.of(context)!.resetFilters),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              Text(
-                AppLocalizations.of(context)!.hourlyRateRange(
-                  '\$${currentRange.start.toInt()}',
-                  '\$${currentRange.end.toInt()}',
+          children: [
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  AppLocalizations.of(context)!.filtersTitle,
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              RangeSlider(
-                min: 0,
-                max: 50,
-                divisions: 10,
-                values: currentRange,
-                labels: RangeLabels(
-                  '\$${currentRange.start.toInt()}',
-                  '\$${currentRange.end.toInt()}',
+                TextButton(
+                  onPressed: controller.reset,
+                  child: Text(AppLocalizations.of(context)!.resetFilters),
                 ),
-                onChanged: (range) => controller.setHourlyRateRange(range),
-              ),
+              ],
+            ),
+            const SizedBox(height: 16),
 
-              const SizedBox(height: 16),
-              Text(
-                AppLocalizations.of(context)!.filterDistrict,
-                style: Theme.of(context).textTheme.titleSmall,
+            Text(
+              AppLocalizations.of(context)!.hourlyRateRange(
+                '\$${currentRange.start.toInt()}',
+                '\$${currentRange.end.toInt()}',
               ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  FilterOptionChip(
-                    label: AppLocalizations.of(context)!.seatFilterAllOption,
-                    selected: filters.selectedDistrictIds.isEmpty,
-                    onTap: controller.clearDistricts,
-                  ),
-                  ...districts.map((d) {
-                    final selected = filters.selectedDistrictIds.contains(d.id);
-                    return FilterOptionChip(
-                      label: d.name,
-                      selected: selected,
-                      onTap: () => controller.toggleDistrict(d.id),
-                    );
-                  }),
-                ],
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            RangeSlider(
+              min: 0,
+              max: 50,
+              divisions: 10,
+              values: currentRange,
+              labels: RangeLabels(
+                '\$${currentRange.start.toInt()}',
+                '\$${currentRange.end.toInt()}',
               ),
+              onChanged: (range) => controller.setHourlyRateRange(range),
+            ),
 
-              const SizedBox(height: 24),
-              GlassButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(AppLocalizations.of(context)!.showResults),
-              ),
-              const SizedBox(height: 24),
-            ],
-          ),
+            const SizedBox(height: 16),
+            Text(
+              AppLocalizations.of(context)!.filterDistrict,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilterOptionChip(
+                  label: AppLocalizations.of(context)!.seatFilterAllOption,
+                  selected: filters.selectedDistrictIds.isEmpty,
+                  onTap: controller.clearDistricts,
+                ),
+                ...districts.map((d) {
+                  final selected = filters.selectedDistrictIds.contains(d.id);
+                  return FilterOptionChip(
+                    label: d.name,
+                    selected: selected,
+                    onTap: () => controller.toggleDistrict(d.id),
+                  );
+                }),
+              ],
+            ),
+
+            const SizedBox(height: 24),
+            GlassButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(AppLocalizations.of(context)!.showResults),
+            ),
+            const SizedBox(height: 24),
+          ],
         );
       },
     );

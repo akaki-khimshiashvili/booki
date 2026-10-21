@@ -52,6 +52,13 @@ class FoodOrderSheet extends ConsumerWidget {
     final dishesAsync = ref.watch(venueDishesProvider(venueId));
     final cart = ref.watch(cartProvider(venueId));
 
+    // "Done" on the order, from either the bottom bar or the menu's bag
+    // button, means done choosing food: close the menu too and land back
+    // on the booking.
+    void finish() {
+      if (context.mounted) Navigator.of(context).pop();
+    }
+
     return DraggableScrollableSheet(
       initialChildSize: 0.85,
       minChildSize: 0.5,
@@ -88,6 +95,7 @@ class FoodOrderSheet extends ConsumerWidget {
                   venueId: venueId,
                   dishesAsync: dishesAsync,
                   showSearch: true,
+                  onOrderDone: finish,
                 ),
               ),
             ),
@@ -98,9 +106,13 @@ class FoodOrderSheet extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                   child: PressFeedback(
                     child: FilledButton(
-                      onPressed: () {
+                      onPressed: () async {
                         HapticsService.tap();
-                        showCartReviewSheet(context, venueId: venueId);
+                        final done = await showCartReviewSheet(
+                          context,
+                          venueId: venueId,
+                        );
+                        if (done == true) finish();
                       },
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(double.infinity, 48),

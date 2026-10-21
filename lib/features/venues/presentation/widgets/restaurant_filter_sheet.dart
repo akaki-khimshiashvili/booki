@@ -35,115 +35,113 @@ class RestaurantFilterSheet extends ConsumerWidget {
       maxChildSize: 0.95,
       expand: false,
       builder: (context, scrollController) {
-        return Padding(
+        return ListView(
+          controller: scrollController,
+          // Side padding lives inside the list, not around it: a list
+          // clips whatever it paints past its own edges, which cut the
+          // "Show results" button's glow off square at the sides.
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: ListView(
-            controller: scrollController,
-            children: [
-              const SizedBox(height: 12),
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
+          children: [
+            const SizedBox(height: 12),
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(999),
                 ),
               ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(l10n.filtersTitle, style: theme.textTheme.titleLarge),
-                  PressFeedback(
-                    child: TextButton(
-                      onPressed: controller.reset,
-                      child: Text(l10n.resetFilters),
-                    ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(l10n.filtersTitle, style: theme.textTheme.titleLarge),
+                PressFeedback(
+                  child: TextButton(
+                    onPressed: controller.reset,
+                    child: Text(l10n.resetFilters),
                   ),
-                ],
-              ),
-              const SizedBox(height: 24),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
 
-              _SectionLabel(l10n.sortByLabel),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  FilterOptionChip(
-                    label: l10n.sortRecommended,
-                    icon: Icons.thumb_up_alt_rounded,
-                    selected: filters.sortOption == VenueSortOption.recommended,
-                    onTap: () =>
-                        controller.setSortOption(VenueSortOption.recommended),
-                  ),
-                  FilterOptionChip(
-                    label: l10n.sortHighestRated,
-                    icon: Icons.star_rounded,
-                    iconColor: Colors.amber,
-                    selected:
-                        filters.sortOption == VenueSortOption.ratingHighToLow,
-                    onTap: () => controller.setSortOption(
-                      VenueSortOption.ratingHighToLow,
-                    ),
-                  ),
-                  FilterOptionChip(
-                    label: l10n.sortPriceLowToHigh,
-                    icon: Icons.trending_up_rounded,
-                    selected:
-                        filters.sortOption == VenueSortOption.priceLowToHigh,
-                    onTap: () => controller.setSortOption(
-                      VenueSortOption.priceLowToHigh,
-                    ),
-                  ),
-                  FilterOptionChip(
-                    label: l10n.sortPriceHighToLow,
-                    icon: Icons.trending_down_rounded,
-                    selected:
-                        filters.sortOption == VenueSortOption.priceHighToLow,
-                    onTap: () => controller.setSortOption(
-                      VenueSortOption.priceHighToLow,
-                    ),
-                  ),
-                ],
-              ),
+            _SectionLabel(l10n.sortByLabel),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilterOptionChip(
+                  label: l10n.sortRecommended,
+                  icon: Icons.thumb_up_alt_rounded,
+                  selected: filters.sortOption == VenueSortOption.recommended,
+                  onTap: () =>
+                      controller.setSortOption(VenueSortOption.recommended),
+                ),
+                FilterOptionChip(
+                  label: l10n.sortHighestRated,
+                  icon: Icons.star_rounded,
+                  iconColor: Colors.amber,
+                  selected:
+                      filters.sortOption == VenueSortOption.ratingHighToLow,
+                  onTap: () =>
+                      controller.setSortOption(VenueSortOption.ratingHighToLow),
+                ),
+                FilterOptionChip(
+                  label: l10n.sortPriceLowToHigh,
+                  icon: Icons.trending_up_rounded,
+                  selected:
+                      filters.sortOption == VenueSortOption.priceLowToHigh,
+                  onTap: () =>
+                      controller.setSortOption(VenueSortOption.priceLowToHigh),
+                ),
+                FilterOptionChip(
+                  label: l10n.sortPriceHighToLow,
+                  icon: Icons.trending_down_rounded,
+                  selected:
+                      filters.sortOption == VenueSortOption.priceHighToLow,
+                  onTap: () =>
+                      controller.setSortOption(VenueSortOption.priceHighToLow),
+                ),
+              ],
+            ),
 
-              const SizedBox(height: 28),
-              _SectionLabel(l10n.pricePerPerson),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: priceTierRanges.keys.map((tier) {
-                  final selected = filters.selectedPriceTiers.contains(tier);
-                  return FilterOptionChip(
-                    label: l10n.priceGel(priceTierRangeText(tier)!),
-                    icon: Icons.payments_outlined,
-                    selected: selected,
-                    onTap: () => controller.togglePriceTier(tier),
-                  );
-                }).toList(),
-              ),
+            const SizedBox(height: 28),
+            _SectionLabel(l10n.pricePerPerson),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: priceTierRanges.keys.map((tier) {
+                final selected = filters.selectedPriceTiers.contains(tier);
+                return FilterOptionChip(
+                  label: l10n.priceGel(priceTierRangeText(tier)!),
+                  icon: Icons.payments_outlined,
+                  selected: selected,
+                  onTap: () => controller.togglePriceTier(tier),
+                );
+              }).toList(),
+            ),
 
-              const SizedBox(height: 28),
-              _SectionLabel(l10n.cuisineAndDistrict),
-              const SizedBox(height: 10),
-              _CuisineDistrictPicker(
-                categoryKey: categoryKey,
-                availableCuisines: availableCuisines,
-                districts: districts,
-              ),
+            const SizedBox(height: 28),
+            _SectionLabel(l10n.cuisineAndDistrict),
+            const SizedBox(height: 10),
+            _CuisineDistrictPicker(
+              categoryKey: categoryKey,
+              availableCuisines: availableCuisines,
+              districts: districts,
+            ),
 
-              const SizedBox(height: 28),
-              GlassButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(l10n.showResults),
-              ),
-              const SizedBox(height: 24),
-            ],
-          ),
+            const SizedBox(height: 28),
+            GlassButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l10n.showResults),
+            ),
+            const SizedBox(height: 24),
+          ],
         );
       },
     );
