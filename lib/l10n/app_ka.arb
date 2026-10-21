@@ -165,7 +165,7 @@
       "error": {"type": "String"}
     }
   },
-  "venueSearchHint": "მოძებნეთ რესტორანი ან კერძი...",
+  "venueSearchHint": "რესტორანი ან კერძი...",
   "venueEmptyResults": "მითითებული ფილტრით ობიექტები ვერ მოიძებნა",
   "venueLoadError": "ობიექტების ჩატვირთვა ვერ მოხერხდა: {error}",
   "@venueLoadError": {
@@ -456,7 +456,7 @@
     }
   },
   "randomizerPromptJoinOr": "ან",
-  "randomizerPromptVenueFoodSuffix": "ასევე მირჩიე, რა დავიკვეთო!",
+  "randomizerPromptVenueFoodSuffix": "ასევე მირჩიე, რა შევუკვეთო!",
   "randomizerPromptFoodAtVenue": "მივდივარ აქ: {venueTitle}. მირჩიე რამე გემრიელი!",
   "@randomizerPromptFoodAtVenue": {
     "placeholders": {
