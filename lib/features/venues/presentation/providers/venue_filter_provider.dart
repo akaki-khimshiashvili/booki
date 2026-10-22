@@ -1,5 +1,6 @@
 // lib/features/venues/presentation/providers/venue_filter_provider.dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/utils/price_tiers.dart';
 import '../../data/venue_detail_model.dart';
 import '../../data/venue_model.dart';
 import 'filter_options_provider.dart';
@@ -13,24 +14,20 @@ enum VenueSortOption {
   priceHighToLow,
 }
 
-// Ordinal used to sort by price tier — nulls (no tier set) always sort
+// Sorts by cost per customer — venues with no cost at all always sort
 // last, in either direction, rather than clumping at the front on a
 // low-to-high sort.
-const _priceTierOrder = {'budget': 1, 'moderate': 2, 'upscale': 3, 'luxury': 4};
-
-int _comparePriceTier(String? a, String? b, {required bool ascending}) {
-  final orderA = _priceTierOrder[a];
-  final orderB = _priceTierOrder[b];
-  if (orderA == null && orderB == null) return 0;
-  if (orderA == null) return 1;
-  if (orderB == null) return -1;
-  return ascending ? orderA.compareTo(orderB) : orderB.compareTo(orderA);
+int _compareCost(double? a, double? b, {required bool ascending}) {
+  if (a == null && b == null) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  return ascending ? a.compareTo(b) : b.compareTo(a);
 }
 
 class VenueFilters {
   final String searchQuery;
   final Set<String> selectedCuisines;
-  final Set<String> selectedPriceTiers;
+  final CostBracket? costBracket;
   final Set<String> selectedDistrictIds;
   final RangeValues? hourlyRateRange;
   final VenueSortOption sortOption;
@@ -38,7 +35,7 @@ class VenueFilters {
   const VenueFilters({
     this.searchQuery = '',
     this.selectedCuisines = const {},
-    this.selectedPriceTiers = const {},
+    this.costBracket,
     this.selectedDistrictIds = const {},
     this.hourlyRateRange,
     this.sortOption = VenueSortOption.recommended,
@@ -47,7 +44,8 @@ class VenueFilters {
   VenueFilters copyWith({
     String? searchQuery,
     Set<String>? selectedCuisines,
-    Set<String>? selectedPriceTiers,
+    CostBracket? costBracket,
+    bool clearCostBracket = false,
     Set<String>? selectedDistrictIds,
     RangeValues? hourlyRateRange,
     bool clearHourlyRate = false,
@@ -56,7 +54,7 @@ class VenueFilters {
     return VenueFilters(
       searchQuery: searchQuery ?? this.searchQuery,
       selectedCuisines: selectedCuisines ?? this.selectedCuisines,
-      selectedPriceTiers: selectedPriceTiers ?? this.selectedPriceTiers,
+      costBracket: clearCostBracket ? null : (costBracket ?? this.costBracket),
       selectedDistrictIds: selectedDistrictIds ?? this.selectedDistrictIds,
       hourlyRateRange: clearHourlyRate
           ? null
@@ -68,7 +66,7 @@ class VenueFilters {
   bool get isActive =>
       searchQuery.isNotEmpty ||
       selectedCuisines.isNotEmpty ||
-      selectedPriceTiers.isNotEmpty ||
+      costBracket != null ||
       selectedDistrictIds.isNotEmpty ||
       hourlyRateRange != null ||
       sortOption != VenueSortOption.recommended;
@@ -76,7 +74,7 @@ class VenueFilters {
   int get activeCount =>
       (searchQuery.isNotEmpty ? 1 : 0) +
       (selectedCuisines.isNotEmpty ? 1 : 0) +
-      (selectedPriceTiers.isNotEmpty ? 1 : 0) +
+      (costBracket != null ? 1 : 0) +
       (selectedDistrictIds.isNotEmpty ? 1 : 0) +
       (hourlyRateRange != null ? 1 : 0) +
       (sortOption != VenueSortOption.recommended ? 1 : 0);
@@ -104,10 +102,11 @@ class VenueFilterController extends StateNotifier<VenueFilters> {
     state = state.copyWith(selectedCuisines: updated);
   }
 
-  void togglePriceTier(String tier) {
-    final updated = Set<String>.from(state.selectedPriceTiers);
-    updated.contains(tier) ? updated.remove(tier) : updated.add(tier);
-    state = state.copyWith(selectedPriceTiers: updated);
+  /// Picks [bracket], or clears it when it's the one already picked.
+  void toggleCostBracket(CostBracket bracket) {
+    state = state.costBracket == bracket
+        ? state.copyWith(clearCostBracket: true)
+        : state.copyWith(costBracket: bracket);
   }
 
   void toggleDistrict(String districtId) {
@@ -207,7 +206,8 @@ final filteredVenuesProvider = Provider.family
       // blocking the venue list on it — search still works on venue
       // titles immediately and just gains food-name matching once this
       // resolves (see venueDishIndexProvider's doc comment).
-      final dishIndex = ref.watch(venueDishIndexProvider).valueOrNull ?? const {};
+      final dishIndex =
+          ref.watch(venueDishIndexProvider).valueOrNull ?? const {};
 
       return venuesAsync.whenData((allVenues) {
         final scoped = allVenues
@@ -239,14 +239,11 @@ final filteredVenuesProvider = Provider.family
               .toList();
         }
 
-        if (filters.selectedPriceTiers.isNotEmpty) {
-          items = items
-              .where(
-                (item) =>
-                    item.venue.priceTier != null &&
-                    filters.selectedPriceTiers.contains(item.venue.priceTier),
-              )
-              .toList();
+        if (filters.costBracket case final bracket?) {
+          items = items.where((item) {
+            final cost = item.venue.costPerCustomer;
+            return cost != null && bracket.contains(cost);
+          }).toList();
         }
 
         if (filters.selectedDistrictIds.isNotEmpty) {
@@ -280,15 +277,15 @@ final filteredVenuesProvider = Provider.family
             case VenueSortOption.ratingHighToLow:
               return b.ratingAvg.compareTo(a.ratingAvg);
             case VenueSortOption.priceLowToHigh:
-              return _comparePriceTier(
-                a.priceTier,
-                b.priceTier,
+              return _compareCost(
+                a.costPerCustomer,
+                b.costPerCustomer,
                 ascending: true,
               );
             case VenueSortOption.priceHighToLow:
-              return _comparePriceTier(
-                a.priceTier,
-                b.priceTier,
+              return _compareCost(
+                a.costPerCustomer,
+                b.costPerCustomer,
                 ascending: false,
               );
             case VenueSortOption.recommended:

@@ -1822,6 +1822,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pricePerPerson => 'Price per person';
 
   @override
+  String priceUnderGel(int amount) {
+    return 'Under $amount GEL';
+  }
+
+  @override
   String get cuisineAndDistrict => 'Cuisine & district';
 
   @override

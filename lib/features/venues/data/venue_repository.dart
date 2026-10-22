@@ -25,8 +25,22 @@ class VenueRepository {
   // saved on the device as-is (see cachedQuery), and is parsed by the same
   // function whether it came from the server or from the saved copy. ---
 
-  Future<Object?> _venuesRaw(String lang) =>
-      _guard(() => _client.rpc('get_venues', params: {'lang': lang}));
+  /// get_venues doesn't return the venues' cost per customer, so it's read
+  /// from the venues table alongside and merged into each row — saved and
+  /// parsed together, so the cached copy has it too.
+  Future<Object?> _venuesRaw(String lang) => _guard(() async {
+    final (venues, costs) = await (
+      _client.rpc('get_venues', params: {'lang': lang}),
+      _client
+          .from('venues')
+          .select('id, avg_cost_per_customer_min, avg_cost_per_customer_max'),
+    ).wait;
+    final costById = {for (final row in costs) row['id']: row};
+    return [
+      for (final row in venues as List)
+        {...row as Map<String, dynamic>, ...?costById[row['id']]},
+    ];
+  });
 
   static List<Venue> _parseVenues(Object? data) => (data as List)
       .map((row) => Venue.fromJson(row as Map<String, dynamic>))

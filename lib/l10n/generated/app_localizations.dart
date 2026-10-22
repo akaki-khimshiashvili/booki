@@ -3242,6 +3242,12 @@ abstract class AppLocalizations {
   /// **'Price per person'**
   String get pricePerPerson;
 
+  /// Price filter option: venues whose cost per person is at most this many GEL.
+  ///
+  /// In en, this message translates to:
+  /// **'Under {amount} GEL'**
+  String priceUnderGel(int amount);
+
   /// No description provided for @cuisineAndDistrict.
   ///
   /// In en, this message translates to:

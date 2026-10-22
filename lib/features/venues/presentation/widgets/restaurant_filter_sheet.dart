@@ -115,15 +115,17 @@ class RestaurantFilterSheet extends ConsumerWidget {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: priceTierRanges.keys.map((tier) {
-                final selected = filters.selectedPriceTiers.contains(tier);
-                return FilterOptionChip(
-                  label: l10n.priceGel(priceTierRangeText(tier)!),
-                  icon: Icons.payments_outlined,
-                  selected: selected,
-                  onTap: () => controller.togglePriceTier(tier),
-                );
-              }).toList(),
+              children: [
+                for (final bracket in CostBracket.values)
+                  FilterOptionChip(
+                    label: bracket == CostBracket.over75
+                        ? l10n.priceGel('${bracket.limit}+')
+                        : l10n.priceUnderGel(bracket.limit),
+                    icon: Icons.payments_outlined,
+                    selected: filters.costBracket == bracket,
+                    onTap: () => controller.toggleCostBracket(bracket),
+                  ),
+              ],
             ),
 
             const SizedBox(height: 28),

@@ -1821,6 +1821,11 @@ class AppLocalizationsKa extends AppLocalizations {
   String get pricePerPerson => 'ფასი ერთ ადამიანზე';
 
   @override
+  String priceUnderGel(int amount) {
+    return '$amount ₾-მდე';
+  }
+
+  @override
   String get cuisineAndDistrict => 'სამზარეულო და უბანი';
 
   @override

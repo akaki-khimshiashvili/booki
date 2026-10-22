@@ -776,6 +776,7 @@
   "sortPriceLowToHigh": "ფასი: ზრდადობით",
   "sortPriceHighToLow": "ფასი: კლებადობით",
   "pricePerPerson": "ფასი ერთ ადამიანზე",
+  "priceUnderGel": "{amount} ₾-მდე",
   "cuisineAndDistrict": "სამზარეულო და უბანი",
   "filterCuisine": "სამზარეულო",
   "filterDistrict": "უბანი",

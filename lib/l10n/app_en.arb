@@ -783,6 +783,15 @@
   "sortPriceLowToHigh": "Price: low to high",
   "sortPriceHighToLow": "Price: high to low",
   "pricePerPerson": "Price per person",
+  "priceUnderGel": "Under {amount} GEL",
+  "@priceUnderGel": {
+    "description": "Price filter option: venues whose cost per person is at most this many GEL.",
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
   "cuisineAndDistrict": "Cuisine & district",
   "filterCuisine": "Cuisine",
   "filterDistrict": "District",

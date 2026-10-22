@@ -135,12 +135,11 @@ class VenueCard extends StatelessWidget {
                     ),
 
                   // Price tier badge, top-right (only if set)
-                  if (venue.priceTier != null &&
-                      priceTierRangeText(venue.priceTier!) != null)
+                  if (venue.costRange case final cost?)
                     Positioned(
                       top: 12,
                       right: 12,
-                      child: _PriceBadge(tier: venue.priceTier!),
+                      child: _PriceBadge(min: cost.min, max: cost.max),
                     ),
 
                   // Closed status, top-left — small glass chip matching the
@@ -383,12 +382,13 @@ class _StatusDot extends StatelessWidget {
   }
 }
 
-// Price tier as the approximate spend per guest ("25–50 GEL") rather
-// than an abstract "$$$" — a concrete number a diner can budget against.
+// The venue's average spend per guest ("25–50 GEL") rather than an
+// abstract "$$$" — a concrete number a diner can budget against.
 class _PriceBadge extends StatelessWidget {
-  final String tier;
+  final double min;
+  final double max;
 
-  const _PriceBadge({required this.tier});
+  const _PriceBadge({required this.min, required this.max});
 
   @override
   Widget build(BuildContext context) {
@@ -402,7 +402,7 @@ class _PriceBadge extends StatelessWidget {
           const Icon(Icons.person_rounded, size: 13, color: Colors.white),
           const SizedBox(width: 4),
           Text(
-            l10n.priceGel(priceTierRangeText(tier)!),
+            l10n.priceGel(costRangeText(min, max)),
             style: const TextStyle(
               color: Colors.white,
               fontSize: 12,
