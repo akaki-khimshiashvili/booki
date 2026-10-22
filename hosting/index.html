@@ -19,42 +19,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#E6EEE8" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#101613" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#1D1D20">
   <title>Booki</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22%23059669%22/%3E%3Ctext x=%2232%22 y=%2246%22 font-family=%22Georgia,serif%22 font-size=%2240%22 font-weight=%22700%22 fill=%22white%22 text-anchor=%22middle%22%3EB%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22%2334D399%22/%3E%3Ctext x=%2232%22 y=%2246%22 font-family=%22Georgia,serif%22 font-size=%2240%22 font-weight=%22700%22 fill=%22%231D1D20%22 text-anchor=%22middle%22%3EB%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,700,50,0;1,9..144,600,100,1&family=Lato:wght@400;700;900&family=Noto+Sans+Georgian:wght@400;700&family=Noto+Serif+Georgian:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@700&family=Lato:wght@400;700;900&family=Noto+Sans+Georgian:wght@400;700&display=swap" rel="stylesheet">
   <style>
+    /* The app's dark theme (lib/core/theme/app_theme.dart): same base,
+       surfaces, outline and accent, and the same type — Fraunces Bold for
+       headings, Lato for text. The app sets no Georgian face, so phones
+       fall back to their system sans; Noto Sans Georgian is Android's. */
     :root {
-      --room: #E6EEE8;        /* sage dining-room wall */
-      --table: #D3DFD6;       /* tabletop the card stands on */
-      --stock: #FFFDF7;       /* card stock */
-      --ink: #14231C;
-      --muted: #55655C;
-      --rule: #CBD6CE;
-      --green: #059669;       /* Booki accent (app_theme.dart) */
-      --on-green: #FFFFFF;
-      --brass: #A67C2E;
-      --error: #B42318;
+      color-scheme: dark;
+      --room: #1D1D20;        /* _darkBase */
+      --table: #26262A;       /* _darkSurfaceContainer */
+      --stock: #2C2C31;       /* _darkSurfaceContainerHigh */
+      --line: #3A3A40;        /* _darkOutline */
+      --ink: #E2E4E1;         /* onSurface */
+      --muted: #BFC9C2;       /* onSurfaceVariant */
+      --rule: #3A3A40;
+      --green: #34D399;       /* _accentDark */
+      --on-green: #003824;
+      --error: #FFB4AB;
 
-      --display: Fraunces, "Noto Serif Georgian", Georgia, serif;
+      --display: Fraunces, "Noto Sans Georgian", Georgia, serif;
       --body: Lato, "Noto Sans Georgian", system-ui, sans-serif;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --room: #101613;
-        --table: #18211C;
-        --stock: #F4F1E8;
-        --ink: #E9F1EC;
-        --muted: #9FB0A6;
-        --rule: #2A352F;
-        --green: #34D399;
-        --on-green: #062B1D;
-        --brass: #C79A45;
-        --error: #F97066;
-      }
     }
 
     * { box-sizing: border-box; }
@@ -132,7 +123,7 @@
       width: 230px;
       height: 18px;
       transform: translateX(-50%);
-      background: radial-gradient(closest-side, rgba(20, 35, 28, 0.28), transparent);
+      background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), transparent);
       z-index: 1;
       animation: shadow-in 900ms cubic-bezier(.2,.9,.25,1.15) 150ms both;
     }
@@ -143,11 +134,11 @@
       width: min(268px, 100% - 40px);
       padding: 22px 22px 24px;
       background: var(--stock);
-      color: #1B2A22;            /* card stock stays light in dark mode */
+      color: var(--ink);
       border-radius: 6px;
       box-shadow:
-        0 1px 0 rgba(255,255,255,.6) inset,
-        0 18px 30px -18px rgba(20, 35, 28, .45);
+        0 1px 0 rgba(255,255,255,.05) inset,
+        0 18px 30px -18px rgba(0, 0, 0, .7);
       transform-origin: 50% 100%;
       animation: stand-up 900ms cubic-bezier(.2,.9,.25,1.15) 150ms both;
     }
@@ -157,15 +148,15 @@
       position: absolute;
       left: 10px; right: 10px; top: -9px;
       height: 10px;
-      background: color-mix(in srgb, var(--stock) 82%, #8DA394);
+      background: color-mix(in srgb, var(--stock) 70%, #000);
       border-radius: 4px 4px 0 0;
       clip-path: polygon(3% 100%, 0 0, 100% 0, 97% 100%);
     }
     /* Inset double rule, like a printed menu card. */
     .card-frame {
       container-type: inline-size;
-      border: 1px solid #D9D3C2;
-      outline: 1px solid #D9D3C2;
+      border: 1px solid var(--line);
+      outline: 1px solid var(--line);
       outline-offset: 3px;
       border-radius: 3px;
       padding: 18px 12px 16px;
@@ -174,13 +165,12 @@
       font: 900 10px/1 var(--body);
       letter-spacing: .32em;
       text-transform: uppercase;
-      color: #6B7A71;
+      color: var(--muted);
       margin: 0 0 14px;
     }
     .card-word {
-      font: italic 600 clamp(26px, 19cqi, 46px)/1.05 var(--display);
+      font: 700 clamp(26px, 18cqi, 44px)/1.05 var(--display);
       white-space: nowrap;
-      font-variation-settings: "SOFT" 100, "WONK" 1;
       letter-spacing: -0.02em;
       margin: 0;
     }
@@ -194,7 +184,7 @@
       gap: 8px;
       margin: 14px auto 10px;
       width: 120px;
-      color: #B8B19C;
+      color: #55555D;
     }
     .card-rule::before, .card-rule::after {
       content: "";
@@ -205,7 +195,7 @@
     .card-rule span { width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
     .card-sub {
       font: 400 15px/1.3 var(--body);
-      color: #4B5A52;
+      color: var(--muted);
       margin: 0;
     }
 
@@ -221,7 +211,7 @@
       place-items: center;
       background: var(--green);
       color: var(--on-green);
-      box-shadow: 0 0 0 4px var(--room), 0 6px 14px -6px rgba(0,0,0,.4);
+      box-shadow: 0 0 0 4px var(--room), 0 6px 14px -6px rgba(0,0,0,.6);
       animation: stamp 520ms cubic-bezier(.3,1.6,.5,1) 950ms both;
     }
     .stamp svg { width: 26px; height: 26px; }
@@ -234,9 +224,9 @@
     /* Dead link: the card has tipped over and there's no stamp. */
     .is-error .card {
       animation-name: tip-over;
-      filter: saturate(.4);
+      filter: saturate(.5);
     }
-    .is-error .card-word { color: #7A6E66; text-decoration: line-through 2px; text-decoration-color: var(--error); }
+    .is-error .card-word { color: #8A8A92; text-decoration: line-through 2px; text-decoration-color: var(--error); }
     .is-error .stamp { display: none; }
     .is-plain .scene { display: none; }
     .is-error .scene { margin-bottom: 56px; }
@@ -265,8 +255,7 @@
     .copy { animation: rise 600ms ease-out 700ms both; }
     h1 {
       font: 700 clamp(30px, 8vw, 38px)/1.1 var(--display);
-      font-variation-settings: "SOFT" 50;
-      letter-spacing: -0.025em;
+      letter-spacing: -0.02em;
       margin: 0 0 10px;
       text-wrap: balance;
     }
@@ -294,12 +283,12 @@
       margin-top: 28px;
       padding: 16px 22px;
       border-radius: 999px;
-      background: var(--ink);
-      color: var(--room);
+      background: var(--green);
+      color: var(--on-green);
       font: 700 17px var(--body);
       text-decoration: none;
       transition: transform 160ms ease, box-shadow 160ms ease;
-      box-shadow: 0 10px 24px -14px rgba(20, 35, 28, .6);
+      box-shadow: 0 10px 24px -14px rgba(52, 211, 153, .45);
     }
     .button:hover { transform: translateY(-1px); }
     .button:active { transform: translateY(1px); }
