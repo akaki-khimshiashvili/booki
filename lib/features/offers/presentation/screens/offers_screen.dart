@@ -146,43 +146,51 @@ class _QuickFilterRow extends StatelessWidget {
   Widget build(BuildContext context) {
     // Sized by its chips rather than a fixed height: Georgian script
     // stands taller than Latin, and a fixed-height row clipped it.
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Row(
-        children: [
-          FilterOptionChip(
-            label: l10n.offersFilterNearMe,
-            icon: Icons.near_me_rounded,
-            selected: activeFilter == OfferQuickFilter.nearMe,
-            onTap: () => onTap(OfferQuickFilter.nearMe),
-          ),
-          const SizedBox(width: 8),
-          FilterOptionChip(
-            label: l10n.offersFilterEndingSoon,
-            icon: Icons.schedule_rounded,
-            iconColor: const Color(0xFFE85D5D),
-            selected: activeFilter == OfferQuickFilter.endingSoon,
-            onTap: () => onTap(OfferQuickFilter.endingSoon),
-          ),
-          const SizedBox(width: 8),
-          FilterOptionChip(
-            label: l10n.offersFilterNew,
-            icon: Icons.auto_awesome_rounded,
-            iconColor: const Color(0xFF34D399),
-            selected: activeFilter == OfferQuickFilter.newest,
-            onTap: () => onTap(OfferQuickFilter.newest),
-          ),
-          const SizedBox(width: 8),
-          FilterOptionChip(
-            label: l10n.offersFilterTopRated,
-            icon: Icons.star_rounded,
-            iconColor: Colors.amber,
-            selected: activeFilter == OfferQuickFilter.topRated,
-            onTap: () => onTap(OfferQuickFilter.topRated),
-          ),
-        ],
+    // The active chip moves to the front (see QuickFilterChipRow).
+    QuickFilterChipItem item(
+      OfferQuickFilter filter,
+      String label,
+      IconData icon, [
+      Color? iconColor,
+    ]) => QuickFilterChipItem(
+      id: filter,
+      selected: activeFilter == filter,
+      chip: FilterOptionChip(
+        label: label,
+        icon: icon,
+        iconColor: iconColor,
+        selected: activeFilter == filter,
+        onTap: () => onTap(filter),
       ),
+    );
+
+    return QuickFilterChipRow(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      items: [
+        item(
+          OfferQuickFilter.nearMe,
+          l10n.offersFilterNearMe,
+          Icons.near_me_rounded,
+        ),
+        item(
+          OfferQuickFilter.endingSoon,
+          l10n.offersFilterEndingSoon,
+          Icons.schedule_rounded,
+          const Color(0xFFE85D5D),
+        ),
+        item(
+          OfferQuickFilter.newest,
+          l10n.offersFilterNew,
+          Icons.auto_awesome_rounded,
+          const Color(0xFF34D399),
+        ),
+        item(
+          OfferQuickFilter.topRated,
+          l10n.offersFilterTopRated,
+          Icons.star_rounded,
+          Colors.amber,
+        ),
+      ],
     );
   }
 }

@@ -327,3 +327,193 @@ class RemovableFilterChip extends StatelessWidget {
     );
   }
 }
+
+/// One chip in a [QuickFilterChipRow]: [id] identifies it across rebuilds
+/// (so its slide can be tracked as it moves), [selected] decides whether
+/// it rides at the front.
+class QuickFilterChipItem {
+  final Object id;
+  final bool selected;
+  final Widget chip;
+
+  const QuickFilterChipItem({
+    required this.id,
+    required this.selected,
+    required this.chip,
+  });
+}
+
+/// A horizontally scrolling row of quick-filter chips where whatever is
+/// selected moves to the front — the latest pick first — so an active
+/// filter is never hidden somewhere off to the right. Unselected chips
+/// keep their given order, and a chip that's turned off slides back to
+/// its own place. Each move animates from where the chip was (a FLIP
+/// slide), and picking a chip scrolls the row back to the start, where
+/// that chip now sits. Reduced motion jumps straight to the new order.
+class QuickFilterChipRow extends StatefulWidget {
+  final List<QuickFilterChipItem> items;
+  final EdgeInsetsGeometry padding;
+  final double spacing;
+
+  const QuickFilterChipRow({
+    super.key,
+    required this.items,
+    this.padding = EdgeInsets.zero,
+    this.spacing = 8,
+  });
+
+  @override
+  State<QuickFilterChipRow> createState() => _QuickFilterChipRowState();
+}
+
+class _QuickFilterChipRowState extends State<QuickFilterChipRow> {
+  final _scroll = ScrollController();
+  final _rowKey = GlobalKey();
+
+  /// Selected ids, most recent pick first.
+  late List<Object> _picked = [
+    for (final item in widget.items)
+      if (item.selected) item.id,
+  ];
+
+  @override
+  void didUpdateWidget(QuickFilterChipRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final selected = {
+      for (final item in widget.items)
+        if (item.selected) item.id,
+    };
+    final newlyPicked = [
+      for (final item in widget.items)
+        if (item.selected && !_picked.contains(item.id)) item.id,
+    ];
+    _picked = [...newlyPicked, ..._picked.where(selected.contains)];
+    if (newlyPicked.isNotEmpty && _scroll.hasClients) {
+      final reduceMotion = MediaQuery.of(context).disableAnimations;
+      reduceMotion
+          ? _scroll.jumpTo(0)
+          : _scroll.animateTo(
+              0,
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+            );
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final byId = {for (final item in widget.items) item.id: item};
+    final ordered = [
+      for (final id in _picked) ?byId[id],
+      for (final item in widget.items)
+        if (!item.selected) item,
+    ];
+
+    return SingleChildScrollView(
+      controller: _scroll,
+      scrollDirection: Axis.horizontal,
+      padding: widget.padding,
+      child: Row(
+        key: _rowKey,
+        children: [
+          for (final (index, item) in ordered.indexed)
+            _SlidingChip(
+              key: ValueKey(item.id),
+              rowKey: _rowKey,
+              leadingGap: index == 0 ? 0 : widget.spacing,
+              child: item.chip,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Slides its chip from where it last sat in the row to where it sits
+/// now. Kept alive across reorders by its key, so it remembers its old
+/// spot; after each layout it measures the new one and animates the
+/// difference away.
+class _SlidingChip extends StatefulWidget {
+  final GlobalKey rowKey;
+  final double leadingGap;
+  final Widget child;
+
+  const _SlidingChip({
+    super.key,
+    required this.rowKey,
+    required this.leadingGap,
+    required this.child,
+  });
+
+  @override
+  State<_SlidingChip> createState() => _SlidingChipState();
+}
+
+class _SlidingChipState extends State<_SlidingChip>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _slide = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+  );
+  double? _lastLeft;
+  double _from = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _lastLeft = _left());
+  }
+
+  @override
+  void didUpdateWidget(_SlidingChip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final left = _left();
+      final previous = _lastLeft;
+      _lastLeft = left;
+      if (left == null || previous == null || previous == left) return;
+      if (MediaQuery.of(context).disableAnimations) return;
+      // Start from wherever the chip is drawn right now (it may still be
+      // mid-slide from a previous move), measured against its new spot.
+      setState(() => _from = previous - left + _offset);
+      _slide.forward(from: 0);
+    });
+  }
+
+  double get _offset =>
+      _from * (1 - Curves.easeOutCubic.transform(_slide.value));
+
+  double? _left() {
+    final box = context.findRenderObject() as RenderBox?;
+    final row = widget.rowKey.currentContext?.findRenderObject();
+    if (box == null || !box.attached || row == null) return null;
+    // The chip itself, past its gap (the first chip has none).
+    return box.localToGlobal(Offset.zero, ancestor: row).dx + widget.leadingGap;
+  }
+
+  @override
+  void dispose() {
+    _slide.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(left: widget.leadingGap),
+      child: AnimatedBuilder(
+        animation: _slide,
+        builder: (context, child) =>
+            Transform.translate(offset: Offset(_offset, 0), child: child),
+        child: widget.child,
+      ),
+    );
+  }
+}

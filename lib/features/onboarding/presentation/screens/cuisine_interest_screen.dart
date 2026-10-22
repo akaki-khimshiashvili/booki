@@ -16,6 +16,10 @@ import '../../../venues/presentation/providers/filter_options_provider.dart';
 /// back to — this replaces the login screen, it isn't pushed on top of
 /// it); editing later shows just Save, with the normal back arrow acting
 /// as cancel.
+/// Past this (a tablet, even after ResponsiveScale) the picker stops
+/// widening and centers.
+const double _maxContentWidth = 560;
+
 class CuisineInterestScreen extends ConsumerStatefulWidget {
   final bool isOnboarding;
   final List<String> initialSelection;
@@ -123,86 +127,85 @@ class _CuisineInterestScreenState extends ConsumerState<CuisineInterestScreen>
                 // claiming a fixed slice of the screen no matter what.
                 data: (cuisines) => LayoutBuilder(
                   builder: (context, constraints) {
-                    final width = constraints.maxWidth;
-                    final isSmallScreen = width < 360;
+                    final isSmallScreen = constraints.maxWidth < 360;
 
-                    // Column count scales with available width, but never
-                    // drops below 3 — even on the narrowest supported
-                    // phones. mainAxisExtent (not childAspectRatio) gives
-                    // every tile the same *absolute* height regardless of
-                    // column count, which is what actually fixes tiles
-                    // rendering at different sizes: aspect-ratio-based
-                    // sizing ties height to width, so a longer 2-line
-                    // label at a narrower column width would still come
-                    // out a different size than a 1-line label at a wider
-                    // one. A fixed extent sidesteps that entirely.
-                    final crossAxisCount = width >= 600
-                        ? 5
-                        : width >= 400
-                        ? 4
-                        : 3;
-
+                    // Pills size to their own label and wrap onto as many
+                    // rows as the width needs, so a long name (Georgian
+                    // runs much wider than English) stays on one line
+                    // instead of being squeezed into a fixed grid column.
+                    // On tablets the content stops widening at
+                    // _maxContentWidth and centers, so a row of pills
+                    // doesn't stretch edge to edge.
                     return SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  l10n.interestsTitle,
-                                  style: isSmallScreen
-                                      ? theme.textTheme.headlineSmall
-                                      : theme.textTheme.headlineMedium,
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  l10n.interestsSubtitle,
-                                  style:
-                                      (isSmallScreen
-                                              ? theme.textTheme.bodySmall
-                                              : theme.textTheme.bodyMedium)
-                                          ?.copyWith(
-                                            color: colorScheme.onSurfaceVariant,
-                                            height: 1.4,
-                                          ),
-                                ),
-                              ],
-                            ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: _maxContentWidth,
                           ),
-                          GridView.builder(
-                            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                            shrinkWrap: true,
-                            // The outer SingleChildScrollView owns all the
-                            // scrolling now — without this the grid would
-                            // try to scroll independently and immediately
-                            // conflict with it.
-                            physics: const NeverScrollableScrollPhysics(),
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: crossAxisCount,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 12,
-                                  mainAxisExtent: 128,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  24,
+                                  8,
+                                  24,
+                                  8,
                                 ),
-                            itemCount: cuisines.length,
-                            itemBuilder: (context, index) {
-                              final cuisine = cuisines[index];
-                              return _AnimatedTileEntry(
-                                controller: _entrance,
-                                index: index,
-                                total: cuisines.length,
-                                child: _CuisineTile(
-                                  cuisine: cuisine,
-                                  selected: _selected.contains(cuisine),
-                                  onTap: () => _toggle(cuisine),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      l10n.interestsTitle,
+                                      style: isSmallScreen
+                                          ? theme.textTheme.headlineSmall
+                                          : theme.textTheme.headlineMedium,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      l10n.interestsSubtitle,
+                                      style:
+                                          (isSmallScreen
+                                                  ? theme.textTheme.bodySmall
+                                                  : theme.textTheme.bodyMedium)
+                                              ?.copyWith(
+                                                color: colorScheme
+                                                    .onSurfaceVariant,
+                                                height: 1.4,
+                                              ),
+                                    ),
+                                  ],
                                 ),
-                              );
-                            },
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  16,
+                                  20,
+                                  16,
+                                ),
+                                child: Wrap(
+                                  spacing: 10,
+                                  runSpacing: 10,
+                                  children: [
+                                    for (final (index, cuisine)
+                                        in cuisines.indexed)
+                                      _AnimatedTileEntry(
+                                        controller: _entrance,
+                                        index: index,
+                                        total: cuisines.length,
+                                        child: _CuisinePill(
+                                          cuisine: cuisine,
+                                          selected: _selected.contains(cuisine),
+                                          onTap: () => _toggle(cuisine),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     );
                   },
@@ -216,7 +219,8 @@ class _CuisineInterestScreenState extends ConsumerState<CuisineInterestScreen>
                 ),
               ),
             ),
-            Padding(
+            Container(
+              constraints: const BoxConstraints(maxWidth: _maxContentWidth),
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -268,9 +272,9 @@ class _CuisineInterestScreenState extends ConsumerState<CuisineInterestScreen>
   }
 }
 
-/// Staggers each tile's entrance off a single shared [controller] instead
+/// Staggers each pill's entrance off a single shared [controller] instead
 /// of one AnimationController per tile — a fade + gentle scale-up, offset
-/// a little further per index so the grid feels like it's blooming in
+/// a little further per index so the pills feel like they're blooming in
 /// rather than all snapping in at once.
 class _AnimatedTileEntry extends StatelessWidget {
   final AnimationController controller;
@@ -307,22 +311,24 @@ class _AnimatedTileEntry extends StatelessWidget {
   }
 }
 
-class _CuisineTile extends StatefulWidget {
+/// One cuisine as a pill: its icon in a tinted circle, then the name on
+/// a single line. Sized by its label, not by a grid cell.
+class _CuisinePill extends StatefulWidget {
   final String cuisine;
   final bool selected;
   final VoidCallback onTap;
 
-  const _CuisineTile({
+  const _CuisinePill({
     required this.cuisine,
     required this.selected,
     required this.onTap,
   });
 
   @override
-  State<_CuisineTile> createState() => _CuisineTileState();
+  State<_CuisinePill> createState() => _CuisinePillState();
 }
 
-class _CuisineTileState extends State<_CuisineTile> {
+class _CuisinePillState extends State<_CuisinePill> {
   bool _pressed = false;
 
   void _setPressed(bool value) {
@@ -336,102 +342,108 @@ class _CuisineTileState extends State<_CuisineTile> {
     final colorScheme = theme.colorScheme;
     final visual = cuisineVisualFor(widget.cuisine);
     final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final selected = widget.selected;
 
-    return GestureDetector(
-      // Touch and selection are two distinct signals, each with its own
-      // immediate feedback (apple-design §1): the press dip fires the
-      // instant a finger lands and reverses cleanly on cancel, layered
-      // under the slower "now selected" pop that fires on commit — an
-      // Apple onboarding-grid signature (Music's genre picker does the
-      // same overshoot), dropped under reduced motion in favor of just
-      // the color/border/checkmark change.
-      onTapDown: (_) => _setPressed(true),
-      onTapCancel: () => _setPressed(false),
-      onTapUp: (_) => _setPressed(false),
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        duration: const Duration(milliseconds: 100),
-        curve: Curves.easeOut,
-        scale: _pressed ? 0.95 : 1.0,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        // Touch and selection are two distinct signals, each with its own
+        // immediate feedback (apple-design §1): the press dip fires the
+        // instant a finger lands and reverses cleanly on cancel, layered
+        // under the slower "now selected" pop that fires on commit —
+        // dropped under reduced motion in favor of just the color, border
+        // and checkmark change.
+        onTapDown: (_) => _setPressed(true),
+        onTapCancel: () => _setPressed(false),
+        onTapUp: (_) => _setPressed(false),
+        onTap: widget.onTap,
         child: AnimatedScale(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 180),
-          curve: Curves.easeOutBack,
-          scale: reduceMotion ? 1.0 : (widget.selected ? 1.04 : 1.0),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            // No fixed width/height here on purpose — the parent GridView
-            // cell already gives this a tight, uniform size (same width per
-            // its column count, same height via mainAxisExtent), so every
-            // tile is identical regardless of label length.
-            width: double.infinity,
-            height: double.infinity,
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-            decoration: BoxDecoration(
-              color: widget.selected
-                  ? colorScheme.primary.withValues(alpha: 0.14)
-                  : colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: widget.selected
-                    ? colorScheme.primary
-                    : colorScheme.outline.withValues(alpha: 0.3),
-                width: widget.selected ? 1.6 : 1,
+          duration: const Duration(milliseconds: 100),
+          curve: Curves.easeOut,
+          scale: _pressed ? 0.95 : 1.0,
+          child: AnimatedScale(
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 180),
+            curve: Curves.easeOutBack,
+            scale: reduceMotion ? 1.0 : (selected ? 1.04 : 1.0),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              // 48 tall: a comfortable touch target at every scale.
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
+              decoration: BoxDecoration(
+                color: selected
+                    ? colorScheme.primary.withValues(alpha: 0.14)
+                    : colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: selected
+                      ? colorScheme.primary
+                      : colorScheme.outline.withValues(alpha: 0.3),
+                  width: selected ? 1.6 : 1,
+                ),
               ),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: visual.tint.withValues(alpha: 0.18),
-                      ),
-                      child: Icon(visual.icon, color: visual.tint, size: 24),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: selected
+                          ? colorScheme.primary
+                          : visual.tint.withValues(alpha: 0.18),
                     ),
-                    if (widget.selected)
-                      Positioned(
-                        right: -2,
-                        top: -2,
-                        child: Container(
-                          width: 18,
-                          height: 18,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: colorScheme.primary,
-                            border: Border.all(
-                              color: colorScheme.surfaceContainerLow,
-                              width: 2,
+                    child: AnimatedSwitcher(
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 180),
+                      transitionBuilder: (child, animation) =>
+                          ScaleTransition(scale: animation, child: child),
+                      child: selected
+                          ? Icon(
+                              Icons.check_rounded,
+                              key: const ValueKey('check'),
+                              size: 20,
+                              color: colorScheme.onPrimary,
+                            )
+                          : Icon(
+                              visual.icon,
+                              key: const ValueKey('icon'),
+                              size: 18,
+                              color: visual.tint,
                             ),
-                          ),
-                          child: Icon(
-                            Icons.check,
-                            size: 11,
-                            color: colorScheme.onPrimary,
-                          ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  // Always one line: a name too long for the screen (only
+                  // the longest Georgian ones, on the narrowest phones)
+                  // shrinks a little to fit instead of wrapping, the same
+                  // way PillTabBar's segments do.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        cuisineLabel(
+                          AppLocalizations.of(context)!,
+                          widget.cuisine,
+                        ),
+                        maxLines: 1,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w400,
                         ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  cuisineLabel(AppLocalizations.of(context)!, widget.cuisine),
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurface,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

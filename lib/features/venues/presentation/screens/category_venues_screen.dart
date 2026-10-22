@@ -215,12 +215,14 @@ class _QuickFilterRow extends StatelessWidget {
 
     // Sized by its chips rather than a fixed height: Georgian script
     // stands taller than Latin, and a fixed-height row clipped it.
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    // Picked chips move to the front (see QuickFilterChipRow).
+    return QuickFilterChipRow(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Row(
-        children: [
-          FilterOptionChip(
+      items: [
+        QuickFilterChipItem(
+          id: 'top_rated',
+          selected: topRated,
+          chip: FilterOptionChip(
             label: l10n.quickFilterTopRated,
             icon: Icons.star_rounded,
             iconColor: Colors.amber,
@@ -231,18 +233,20 @@ class _QuickFilterRow extends StatelessWidget {
                   : VenueSortOption.ratingHighToLow,
             ),
           ),
-          for (final cuisine in cuisines) ...[
-            const SizedBox(width: 8),
-            FilterOptionChip(
+        ),
+        for (final cuisine in cuisines)
+          QuickFilterChipItem(
+            id: cuisine,
+            selected: filters.selectedCuisines.contains(cuisine),
+            chip: FilterOptionChip(
               label: cuisineLabel(AppLocalizations.of(context)!, cuisine),
               icon: cuisineVisualFor(cuisine).icon,
               iconColor: cuisineVisualFor(cuisine).tint,
               selected: filters.selectedCuisines.contains(cuisine),
               onTap: () => controller.toggleCuisine(cuisine),
             ),
-          ],
-        ],
-      ),
+          ),
+      ],
     );
   }
 }

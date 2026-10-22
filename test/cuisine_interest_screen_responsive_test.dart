@@ -1,15 +1,17 @@
 // test/cuisine_interest_screen_responsive_test.dart
 //
-// Regression test for "widgets are different sizes" / "3 per row minimum
-// on small phones": pumps the cuisine-interest picker at real device
-// widths (a small phone, a typical phone, a large phone, and a tablet)
-// and asserts there's no layout overflow, and that on the narrowest
-// width the grid actually lays out (at least) 3 tiles per row.
+// Regression test for cuisine names wrapping onto a second line: pumps the
+// cuisine-interest picker at real device widths (a small phone, a typical
+// phone, a large phone, a tablet and a short viewport), in English and in
+// Georgian (whose names run much wider), and asserts there's no layout
+// overflow and that every cuisine name sits on a single line.
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:booki/l10n/generated/app_localizations.dart';
 import 'package:booki/core/providers/locale_provider.dart';
+import 'package:booki/core/utils/cuisine_labels.dart';
 import 'package:booki/features/onboarding/presentation/screens/cuisine_interest_screen.dart';
 import 'package:booki/features/venues/presentation/providers/filter_options_provider.dart';
 
@@ -29,7 +31,7 @@ const _cuisines = <String>[
   'vegan',
 ];
 
-Widget _harness() {
+Widget _harness(Locale locale) {
   return ProviderScope(
     overrides: [
       // Avoids touching Supabase entirely — this test is purely about
@@ -37,11 +39,23 @@ Widget _harness() {
       allCuisinesProvider.overrideWith((ref) => Stream.value(_cuisines)),
     ],
     child: MaterialApp(
+      locale: locale,
       supportedLocales: supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: const CuisineInterestScreen(isOnboarding: true),
     ),
   );
+}
+
+Future<void> _pumpAt(WidgetTester tester, Size size, Locale locale) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  await tester.pumpWidget(_harness(locale));
+  // Let the entrance stagger animation run to completion.
+  await tester.pumpAndSettle(const Duration(milliseconds: 800));
 }
 
 void main() {
@@ -50,80 +64,64 @@ void main() {
     'medium phone (iPhone 12/13/14)': const Size(390, 844),
     'large phone (Pro Max / large Android)': const Size(430, 932),
     'tablet / unfolded': const Size(768, 1024),
-    // Short viewport (e.g. landscape, or a phone with a big keyboard/nav
-    // bar eating vertical space) — the header used to be a fixed block
-    // above the grid, which is exactly the shape of layout that breaks
-    // first when height gets tight.
+    // Short viewport (e.g. a phone with a big keyboard/nav bar eating
+    // vertical space) — the shape of layout that breaks first when
+    // height gets tight.
     'short viewport (landscape-ish)': const Size(640, 320),
   };
 
-  for (final entry in sizes.entries) {
-    testWidgets('no overflow on ${entry.key} (${entry.value})', (tester) async {
-      tester.view.physicalSize = entry.value;
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  for (final locale in const [Locale('en'), Locale('ka')]) {
+    for (final entry in sizes.entries) {
+      testWidgets('[${locale.languageCode}] no overflow and one-line names on '
+          '${entry.key} (${entry.value})', (tester) async {
+        await _pumpAt(tester, entry.value, locale);
 
-      await tester.pumpWidget(_harness());
-      // Let the entrance stagger animation run to completion.
-      await tester.pumpAndSettle(const Duration(milliseconds: 800));
+        expect(tester.takeException(), isNull);
 
-      expect(tester.takeException(), isNull);
-    });
+        final l10n = lookupAppLocalizations(locale);
+        for (final cuisine in _cuisines) {
+          final label = cuisineLabel(l10n, cuisine);
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.text(label),
+          );
+          final lines = paragraph
+              .getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: label.length),
+              )
+              .map((box) => box.top)
+              .toSet();
+          expect(
+            lines.length,
+            1,
+            reason: '"$label" should fit on one line inside its pill',
+          );
+        }
+      });
+    }
   }
 
-  testWidgets('at least 3 cuisine tiles fit per row on the narrowest phone', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 568);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('pills stop widening on a tablet and center', (tester) async {
+    await _pumpAt(tester, const Size(1024, 1366), const Locale('en'));
 
-    await tester.pumpWidget(_harness());
-    await tester.pumpAndSettle(const Duration(milliseconds: 800));
-
-    // Every tile in the grid should report the same size (the original
-    // bug: differently-sized tiles depending on label length) — and the
-    // first three should share the same top offset, proving they're on
-    // one row rather than having wrapped to fewer than 3 per row.
-    final tileFinder = find.byType(AnimatedContainer);
-    final sizesFound = tileFinder
-        .evaluate()
-        .map((e) => (e.renderObject as RenderBox).size)
-        .toSet();
+    expect(tester.takeException(), isNull);
+    // 560 wide, centered on a 1024 screen: 232..792.
+    final wrap = tester.getRect(find.byType(Wrap));
+    expect(wrap.left, greaterThanOrEqualTo(232));
     expect(
-      sizesFound.length,
-      1,
-      reason: 'All cuisine tiles should be exactly the same size',
-    );
-
-    final topOffsets = tileFinder
-        .evaluate()
-        .take(3)
-        .map((e) => (e.renderObject as RenderBox).localToGlobal(Offset.zero).dy)
-        .toSet();
-    expect(
-      topOffsets.length,
-      1,
-      reason: 'First 3 tiles should sit on the same row at this width',
+      wrap.right,
+      lessThanOrEqualTo(792),
+      reason: 'The pills should stay inside the centered, capped column',
     );
   });
 
-  testWidgets('title and grid scroll together, not a fixed header', (
+  testWidgets('title and pills scroll together, not a fixed header', (
     tester,
   ) async {
-    // Short enough that the header + grid definitely can't all fit
+    // Short enough that the header + pills definitely can't all fit
     // without scrolling — proves the title is inside the same
-    // Scrollable as the grid rather than pinned in a fixed block above
-    // it (which would just clip/overflow here instead).
-    tester.view.physicalSize = const Size(360, 400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await tester.pumpWidget(_harness());
-    await tester.pumpAndSettle(const Duration(milliseconds: 800));
+    // Scrollable as the pills rather than pinned in a fixed block above
+    // them (which would just clip/overflow here instead).
+    await _pumpAt(tester, const Size(360, 400), const Locale('en'));
 
     expect(tester.takeException(), isNull);
 
@@ -132,20 +130,7 @@ void main() {
     expect(
       find.ancestor(of: titleFinder, matching: find.byType(Scrollable)),
       findsOneWidget,
-      reason: 'The title should live inside the same scrollable as the grid',
+      reason: 'The title should live inside the same scrollable as the pills',
     );
-
-    // The grid's own Scrollable exists too (GridView always builds one,
-    // even with NeverScrollableScrollPhysics), but its physics must
-    // actually be non-scrollable — otherwise it'd fight the outer
-    // SingleChildScrollView for drag gestures instead of just riding
-    // along with it.
-    final gridScrollable = tester.widget<Scrollable>(
-      find.descendant(
-        of: find.byType(GridView),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    expect(gridScrollable.physics, isA<NeverScrollableScrollPhysics>());
   });
 }
