@@ -786,5 +786,8 @@
   "notifRemindersChannelName": "ჯავშნის შეხსენებები",
   "notifRemindersChannelDescription": "ჯავშნამდე ერთი საათით ადრე გეკითხებათ, ისევ აპირებთ თუ არა მოსვლას",
   "notifUpdatesChannelName": "ჯავშნის განახლებები",
-  "notifUpdatesChannelDescription": "როცა ჯავშნის მოთხოვნა დადასტურდება ან უარყოფილი იქნება"
+  "notifUpdatesChannelDescription": "როცა ჯავშნის მოთხოვნა დადასტურდება ან უარყოფილი იქნება",
+  "emailConfirmedWelcome": "ელფოსტა დადასტურებულია! კეთილი იყოს თქვენი მობრძანება Booki-ში.",
+  "emailConfirmedLogIn": "ელფოსტა დადასტურებულია. გასაგრძელებლად გაიარეთ ავტორიზაცია.",
+  "emailLinkExpired": "დადასტურების ბმულს ვადა გაუვიდა ან უკვე გამოყენებულია. სცადეთ ავტორიზაცია."
 }

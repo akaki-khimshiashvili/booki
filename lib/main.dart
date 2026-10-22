@@ -14,6 +14,7 @@ import 'features/auth/data/remember_me.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/auth/presentation/screens/complete_profile_screen.dart';
 import 'features/auth/presentation/widgets/auth_prompt.dart';
+import 'features/auth/presentation/widgets/email_confirmation_listener.dart';
 import 'core/widgets/language_switcher.dart';
 import 'features/venues/presentation/providers/venue_provider.dart';
 import 'features/venues/presentation/widgets/venue_card.dart';
@@ -79,8 +80,9 @@ class BookiApp extends ConsumerWidget {
       },
       // Wraps every route, dialog and sheet (they all live in the
       // Navigator this builder receives).
-      builder: (context, child) =>
-          ResponsiveScale(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => EmailConfirmationListener(
+        child: ResponsiveScale(child: child ?? const SizedBox.shrink()),
+      ),
       home: const OnboardingGate(),
     );
   }

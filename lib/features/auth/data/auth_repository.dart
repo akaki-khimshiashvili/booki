@@ -37,6 +37,21 @@ abstract final class AuthFailureCodes {
 }
 
 class AuthRepository {
+  /// The app's own link (scheme registered in AndroidManifest.xml and
+  /// Info.plist). supabase_flutter picks it up and signs the diner in.
+  static const appCallbackUrl = 'booki://login-callback';
+
+  /// Where the confirmation email's link lands after Supabase verifies it:
+  /// the email-confirmed web page (hosting/index.html), which works on any
+  /// device and hands off to [appCallbackUrl] on phones. Without that page
+  /// deployed (EMAIL_CONFIRMED_URL unset), straight to the app. Either URL
+  /// must be listed under Auth → URL Configuration → Redirect URLs in the
+  /// Supabase dashboard, or Supabase falls back to the Site URL.
+  static String get emailRedirectUrl {
+    final page = dotenv.env['EMAIL_CONFIRMED_URL']?.trim();
+    return page == null || page.isEmpty ? appCallbackUrl : page;
+  }
+
   final SupabaseClient _client = SupabaseConfig.client;
 
   /// Native Google sign-in exists on Android and iOS only; elsewhere the
@@ -153,6 +168,7 @@ class AuthRepository {
       await _client.auth.signUp(
         email: email,
         password: password,
+        emailRedirectTo: emailRedirectUrl,
         data: {'first_name': firstName, 'last_name': lastName, 'phone': phone},
       );
     } on AuthException catch (e) {

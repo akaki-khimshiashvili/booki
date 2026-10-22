@@ -1,0 +1,478 @@
+<!doctype html>
+<!--
+  Booki's email-confirmed page. Supabase sends the sign-up confirmation
+  link here (AuthRepository.emailRedirectUrl / EMAIL_CONFIRMED_URL in
+  .env), and it is also the project's Site URL.
+
+  - Phone: hands the link on to the app (booki://login-callback with the
+    same query and fragment), which signs the diner in and says so.
+  - Anywhere else: says the email is confirmed and to log in on the phone.
+  - A dead link (expired / already used): says so.
+
+  The "Verified" table card stands up on load and gets stamped; on a dead
+  link it lies tipped over instead.
+
+  Static, no build step — deploy this folder as-is (vercel deploy --prod).
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#E6EEE8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101613" media="(prefers-color-scheme: dark)">
+  <title>Booki</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22%23059669%22/%3E%3Ctext x=%2232%22 y=%2246%22 font-family=%22Georgia,serif%22 font-size=%2240%22 font-weight=%22700%22 fill=%22white%22 text-anchor=%22middle%22%3EB%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,700,50,0;1,9..144,600,100,1&family=Lato:wght@400;700;900&family=Noto+Sans+Georgian:wght@400;700&family=Noto+Serif+Georgian:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --room: #E6EEE8;        /* sage dining-room wall */
+      --table: #D3DFD6;       /* tabletop the card stands on */
+      --stock: #FFFDF7;       /* card stock */
+      --ink: #14231C;
+      --muted: #55655C;
+      --rule: #CBD6CE;
+      --green: #059669;       /* Booki accent (app_theme.dart) */
+      --on-green: #FFFFFF;
+      --brass: #A67C2E;
+      --error: #B42318;
+
+      --display: Fraunces, "Noto Serif Georgian", Georgia, serif;
+      --body: Lato, "Noto Sans Georgian", system-ui, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --room: #101613;
+        --table: #18211C;
+        --stock: #F4F1E8;
+        --ink: #E9F1EC;
+        --muted: #9FB0A6;
+        --rule: #2A352F;
+        --green: #34D399;
+        --on-green: #062B1D;
+        --brass: #C79A45;
+        --error: #F97066;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      min-height: 100svh;
+      background: var(--room);
+      color: var(--ink);
+      font: 400 16px/1.6 var(--body);
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    header, footer {
+      display: flex;
+      justify-content: center;
+      padding: 20px 16px;
+    }
+    .wordmark {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font: 700 22px var(--display);
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .wordmark::after {
+      content: "";
+      width: 6px;
+      height: 6px;
+      margin-left: -5px;
+      align-self: flex-end;
+      margin-bottom: 6px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    main {
+      width: 100%;
+      max-width: 460px;
+      margin: 0 auto;
+      padding: 8px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    /* ---- The table and its "Reserved" card ---------------------------- */
+    .scene {
+      position: relative;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      padding-top: 12px;
+      perspective: 900px;
+      margin-bottom: 40px;
+    }
+    /* Tabletop: a band the card stands on, fading out at the edges. */
+    .scene::after {
+      content: "";
+      position: absolute;
+      left: -16px; right: -16px; bottom: -22px;
+      height: 44px;
+      background: radial-gradient(60% 100% at 50% 0%, var(--table), transparent 75%);
+      z-index: 0;
+    }
+    .shadow {
+      position: absolute;
+      bottom: -10px;
+      left: 50%;
+      width: 230px;
+      height: 18px;
+      transform: translateX(-50%);
+      background: radial-gradient(closest-side, rgba(20, 35, 28, 0.28), transparent);
+      z-index: 1;
+      animation: shadow-in 900ms cubic-bezier(.2,.9,.25,1.15) 150ms both;
+    }
+
+    .card {
+      position: relative;
+      z-index: 2;
+      width: min(268px, 100% - 40px);
+      padding: 22px 22px 24px;
+      background: var(--stock);
+      color: #1B2A22;            /* card stock stays light in dark mode */
+      border-radius: 6px;
+      box-shadow:
+        0 1px 0 rgba(255,255,255,.6) inset,
+        0 18px 30px -18px rgba(20, 35, 28, .45);
+      transform-origin: 50% 100%;
+      animation: stand-up 900ms cubic-bezier(.2,.9,.25,1.15) 150ms both;
+    }
+    /* The folded-back half of the tent, peeking over the top. */
+    .card::before {
+      content: "";
+      position: absolute;
+      left: 10px; right: 10px; top: -9px;
+      height: 10px;
+      background: color-mix(in srgb, var(--stock) 82%, #8DA394);
+      border-radius: 4px 4px 0 0;
+      clip-path: polygon(3% 100%, 0 0, 100% 0, 97% 100%);
+    }
+    /* Inset double rule, like a printed menu card. */
+    .card-frame {
+      container-type: inline-size;
+      border: 1px solid #D9D3C2;
+      outline: 1px solid #D9D3C2;
+      outline-offset: 3px;
+      border-radius: 3px;
+      padding: 18px 12px 16px;
+    }
+    .card-eyebrow {
+      font: 900 10px/1 var(--body);
+      letter-spacing: .32em;
+      text-transform: uppercase;
+      color: #6B7A71;
+      margin: 0 0 14px;
+    }
+    .card-word {
+      font: italic 600 clamp(26px, 19cqi, 46px)/1.05 var(--display);
+      white-space: nowrap;
+      font-variation-settings: "SOFT" 100, "WONK" 1;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+    /* ვერიფიცირებულია is twice as long: sized to the card's width so it
+       always fits on one line. */
+    :lang(ka) .card-word { font: 700 clamp(13px, 9.2cqi, 28px)/1.2 var(--display); letter-spacing: 0; }
+    :lang(ka) .card-eyebrow { margin-bottom: 12px; }
+    .card-rule {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 14px auto 10px;
+      width: 120px;
+      color: #B8B19C;
+    }
+    .card-rule::before, .card-rule::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: currentColor;
+    }
+    .card-rule span { width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+    .card-sub {
+      font: 400 15px/1.3 var(--body);
+      color: #4B5A52;
+      margin: 0;
+    }
+
+    /* Stamp pressed onto the card's corner once it's standing. */
+    .stamp {
+      position: absolute;
+      right: -16px;
+      top: -16px;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--green);
+      color: var(--on-green);
+      box-shadow: 0 0 0 4px var(--room), 0 6px 14px -6px rgba(0,0,0,.4);
+      animation: stamp 520ms cubic-bezier(.3,1.6,.5,1) 950ms both;
+    }
+    .stamp svg { width: 26px; height: 26px; }
+    .stamp path {
+      stroke-dasharray: 24;
+      stroke-dashoffset: 24;
+      animation: draw 360ms ease-out 1150ms forwards;
+    }
+
+    /* Dead link: the card has tipped over and there's no stamp. */
+    .is-error .card {
+      animation-name: tip-over;
+      filter: saturate(.4);
+    }
+    .is-error .card-word { color: #7A6E66; text-decoration: line-through 2px; text-decoration-color: var(--error); }
+    .is-error .stamp { display: none; }
+    .is-plain .scene { display: none; }
+    .is-error .scene { margin-bottom: 56px; }
+
+    @keyframes stand-up {
+      from { transform: rotateX(82deg); opacity: 0; }
+      30%  { opacity: 1; }
+      to   { transform: rotateX(0); opacity: 1; }
+    }
+    @keyframes tip-over {
+      from { transform: rotateX(82deg); opacity: 0; }
+      30%  { opacity: 1; }
+      to   { transform: rotate(-7deg) translateY(4px); opacity: 1; }
+    }
+    @keyframes shadow-in {
+      from { opacity: 0; transform: translateX(-50%) scaleX(.4); }
+      to   { opacity: 1; transform: translateX(-50%) scaleX(1); }
+    }
+    @keyframes stamp {
+      from { transform: scale(1.8) rotate(-25deg); opacity: 0; }
+      to   { transform: scale(1) rotate(0); opacity: 1; }
+    }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+
+    /* ---- Message ------------------------------------------------------ */
+    .copy { animation: rise 600ms ease-out 700ms both; }
+    h1 {
+      font: 700 clamp(30px, 8vw, 38px)/1.1 var(--display);
+      font-variation-settings: "SOFT" 50;
+      letter-spacing: -0.025em;
+      margin: 0 0 10px;
+      text-wrap: balance;
+    }
+    :lang(ka) h1 { font-size: clamp(21px, 6.2vw, 30px); line-height: 1.3; letter-spacing: 0; }
+    :lang(ka) .lead { font-size: clamp(15px, 4.4vw, 18px); }
+    :lang(ka) .body, :lang(ka) .hint { font-size: 15px; }
+    :lang(ka) .button { font-size: 16px; }
+    h1, .lead, .body, .hint { overflow-wrap: break-word; }
+    .lead:empty { display: none; }
+    .lead {
+      font: 700 19px/1.4 var(--body);
+      color: var(--green);
+      margin: 0 0 10px;
+    }
+    .lead { text-wrap: balance; }
+    .is-error .lead { color: var(--error); }
+    .body { color: var(--muted); margin: 0 auto; max-width: 34ch; text-wrap: pretty; }
+
+    .button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      margin-top: 28px;
+      padding: 16px 22px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: var(--room);
+      font: 700 17px var(--body);
+      text-decoration: none;
+      transition: transform 160ms ease, box-shadow 160ms ease;
+      box-shadow: 0 10px 24px -14px rgba(20, 35, 28, .6);
+    }
+    .button:hover { transform: translateY(-1px); }
+    .button:active { transform: translateY(1px); }
+    .button svg { width: 18px; height: 18px; }
+    .hint { font-size: 14px; color: var(--muted); margin: 16px auto 0; max-width: 34ch; }
+
+    .lang {
+      background: none;
+      border: 1px solid var(--rule);
+      border-radius: 999px;
+      padding: 7px 16px;
+      color: var(--muted);
+      font: 700 13px var(--body);
+      cursor: pointer;
+    }
+    .lang:hover { color: var(--ink); border-color: var(--muted); }
+
+    :focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+    [hidden] { display: none !important; }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition: none !important; }
+    }
+    @media (max-height: 640px) {
+      .scene { margin-bottom: 28px; }
+      header, footer { padding: 14px 16px; }
+      .card { width: min(230px, 100% - 40px); padding: 14px; }
+      .card-frame { padding: 12px 10px; }
+      .button { margin-top: 20px; padding: 14px 20px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="wordmark">Booki</span>
+  </header>
+
+  <main id="page">
+    <div class="scene" aria-hidden="true">
+      <div class="shadow"></div>
+      <div class="card">
+        <div class="card-frame">
+          <p class="card-eyebrow">Booki</p>
+          <p class="card-word" id="card-word"></p>
+          <div class="card-rule"><span></span></div>
+          <p class="card-sub" id="card-sub"></p>
+        </div>
+        <div class="stamp">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19.5 7"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="copy">
+      <h1 id="title"></h1>
+      <p class="lead" id="lead"></p>
+      <p class="body" id="body"></p>
+      <a class="button" id="open" href="#" hidden>
+        <span id="open-label"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+      <p class="hint" id="hint" hidden></p>
+    </div>
+  </main>
+
+  <footer>
+    <button class="lang" id="lang" type="button"></button>
+  </footer>
+
+  <script>
+    const copy = {
+      en: {
+        cardOk: 'Verified',
+        cardOkSub: 'your account',
+        cardError: 'Verified',
+        cardErrorSub: 'link expired',
+        cardPlain: '',
+        cardPlainSub: '',
+        okTitle: 'Email confirmed',
+        okLead: 'You can sign in to Booki now!',
+        okPhone: 'Your table is waiting. Open the app to start booking.',
+        okDesktop: 'Open Booki on your phone and log in with your email and password.',
+        openApp: 'Open Booki',
+        noApp: "App didn't open? Open Booki on the phone you signed up with and log in.",
+        errorTitle: 'This link has expired',
+        errorLead: 'It was already used or is over an hour old.',
+        errorBody: 'Try logging in to Booki. If your email is already confirmed, you’re all set.',
+        plainTitle: 'Booki',
+        plainLead: '',
+        plainBody: '',
+        switchTo: 'ქართული',
+      },
+      ka: {
+        cardOk: 'ვერიფიცირებულია',
+        cardOkSub: 'თქვენი ანგარიში',
+        cardError: 'ვერიფიცირებულია',
+        cardErrorSub: 'ბმულს ვადა გაუვიდა',
+        cardPlain: '',
+        cardPlainSub: '',
+        okTitle: 'ელფოსტა დადასტურებულია',
+        okLead: 'ახლა უკვე შეგიძლიათ Booki-ში შესვლა!',
+        okPhone: 'მაგიდა გელოდებათ. გახსენით აპლიკაცია და დაიწყეთ დაჯავშნა.',
+        okDesktop: 'გახსენით Booki ტელეფონზე და შედით ელფოსტითა და პაროლით.',
+        openApp: 'Booki-ს გახსნა',
+        noApp: 'აპლიკაცია არ გაიხსნა? გახსენით Booki ტელეფონზე, რომლითაც დარეგისტრირდით, და შედით ანგარიშზე.',
+        errorTitle: 'ბმულს ვადა გაუვიდა',
+        errorLead: 'ის უკვე გამოყენებულია ან ერთ საათზე ძველია.',
+        errorBody: 'სცადეთ Booki-ში შესვლა. თუ ელფოსტა უკვე დადასტურებულია, ყველაფერი რიგზეა.',
+        plainTitle: 'Booki',
+        plainLead: '',
+        plainBody: '',
+        switchTo: 'English',
+      },
+    };
+
+    const query = new URLSearchParams(location.search);
+    const fragment = new URLSearchParams(location.hash.slice(1));
+    const has = (key) => query.has(key) || fragment.has(key);
+
+    // Supabase reports a dead link in the query (PKCE) or the fragment.
+    const state = has('error') || has('error_code')
+      ? 'error'
+      : has('code') || has('access_token') ? 'ok' : 'plain';
+
+    const isPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+
+    // Same query and fragment, so the app gets the code (or the error).
+    const appLink = 'booki://login-callback' + location.search + location.hash;
+
+    let lang = (navigator.language || 'en').toLowerCase().startsWith('ka') ? 'ka' : 'en';
+
+    const $ = (id) => document.getElementById(id);
+    $('page').classList.toggle('is-error', state === 'error');
+    $('page').classList.toggle('is-plain', state === 'plain');
+
+    function render() {
+      const t = copy[lang];
+      document.documentElement.lang = lang;
+
+      const pick = (ok, error, plain) => ({ ok, error, plain })[state];
+      $('card-word').textContent = pick(t.cardOk, t.cardError, t.cardPlain);
+      $('card-sub').textContent = pick(t.cardOkSub, t.cardErrorSub, t.cardPlainSub);
+      $('title').textContent = pick(t.okTitle, t.errorTitle, t.plainTitle);
+      $('lead').textContent = pick(t.okLead, t.errorLead, t.plainLead);
+      $('body').textContent = pick(isPhone ? t.okPhone : t.okDesktop, t.errorBody, t.plainBody);
+      $('body').hidden = !$('body').textContent;
+
+      $('open').hidden = !isPhone;
+      $('open').href = appLink;
+      $('open-label').textContent = t.openApp;
+      $('hint').hidden = !isPhone || state !== 'ok';
+      $('hint').textContent = t.noApp;
+      $('lang').textContent = t.switchTo;
+      document.title = pick(t.okTitle, t.errorTitle, 'Booki') + (state === 'plain' ? '' : ' · Booki');
+    }
+
+    $('lang').addEventListener('click', () => {
+      lang = lang === 'en' ? 'ka' : 'en';
+      render();
+    });
+
+    render();
+
+    // On a phone, hand straight over to the app once the card has been
+    // stamped. If Booki isn't installed nothing happens and the page stays.
+    if (isPhone && state === 'ok') {
+      setTimeout(() => { location.href = appLink; }, 1600);
+    }
+  </script>
+</body>
+</html>

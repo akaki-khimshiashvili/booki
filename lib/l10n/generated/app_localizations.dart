@@ -3301,6 +3301,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'When a booking request is confirmed or declined'**
   String get notifUpdatesChannelDescription;
+
+  /// No description provided for @emailConfirmedWelcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Email confirmed! Welcome to Booki.'**
+  String get emailConfirmedWelcome;
+
+  /// No description provided for @emailConfirmedLogIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Email confirmed. Log in to continue.'**
+  String get emailConfirmedLogIn;
+
+  /// No description provided for @emailLinkExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This confirmation link has expired or was already used. Try logging in.'**
+  String get emailLinkExpired;
 }
 
 class _AppLocalizationsDelegate

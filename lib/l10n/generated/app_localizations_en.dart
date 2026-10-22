@@ -1854,4 +1854,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get notifUpdatesChannelDescription =>
       'When a booking request is confirmed or declined';
+
+  @override
+  String get emailConfirmedWelcome => 'Email confirmed! Welcome to Booki.';
+
+  @override
+  String get emailConfirmedLogIn => 'Email confirmed. Log in to continue.';
+
+  @override
+  String get emailLinkExpired =>
+      'This confirmation link has expired or was already used. Try logging in.';
 }

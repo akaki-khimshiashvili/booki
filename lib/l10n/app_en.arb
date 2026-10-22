@@ -793,5 +793,8 @@
   "notifRemindersChannelName": "Booking reminders",
   "notifRemindersChannelDescription": "An hour before a booking, asks if you are still coming",
   "notifUpdatesChannelName": "Booking updates",
-  "notifUpdatesChannelDescription": "When a booking request is confirmed or declined"
+  "notifUpdatesChannelDescription": "When a booking request is confirmed or declined",
+  "emailConfirmedWelcome": "Email confirmed! Welcome to Booki.",
+  "emailConfirmedLogIn": "Email confirmed. Log in to continue.",
+  "emailLinkExpired": "This confirmation link has expired or was already used. Try logging in."
 }

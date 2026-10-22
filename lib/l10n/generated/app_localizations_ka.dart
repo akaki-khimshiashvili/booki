@@ -1853,4 +1853,16 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get notifUpdatesChannelDescription =>
       'როცა ჯავშნის მოთხოვნა დადასტურდება ან უარყოფილი იქნება';
+
+  @override
+  String get emailConfirmedWelcome =>
+      'ელფოსტა დადასტურებულია! კეთილი იყოს თქვენი მობრძანება Booki-ში.';
+
+  @override
+  String get emailConfirmedLogIn =>
+      'ელფოსტა დადასტურებულია. გასაგრძელებლად გაიარეთ ავტორიზაცია.';
+
+  @override
+  String get emailLinkExpired =>
+      'დადასტურების ბმულს ვადა გაუვიდა ან უკვე გამოყენებულია. სცადეთ ავტორიზაცია.';
 }
