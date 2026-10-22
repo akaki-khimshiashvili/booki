@@ -1433,6 +1433,10 @@ class AppLocalizationsKa extends AppLocalizations {
       'დაჯავშნამდე დაამატეთ ტელეფონის ნომერი პროფილში.';
 
   @override
+  String get bookingErrorVenueClosed =>
+      'ეს ადგილი დღეს დახურულია. გთხოვთ, აირჩიოთ სხვა ადგილი.';
+
+  @override
   String get completeProfileTitle => 'ბოლო ნაბიჯი';
 
   @override

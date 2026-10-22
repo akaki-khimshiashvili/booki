@@ -109,13 +109,16 @@ class BookingRepository {
       // raises a plain P0001 — tagged here so the app can say it in the
       // diner's language instead of showing the database's English text.
       // Same for the phone-on-file check
-      // (20261019120000_google_sign_in_and_required_phone.sql).
+      // (20261019120000_google_sign_in_and_required_phone.sql) and a date
+      // the venue has closed (20261022140000_closed_dates_override_hours.sql).
       throw AppFailure(
         e.message,
         code: e.message.contains('Too many booking requests')
             ? 'rate_limited'
             : e.message.startsWith('phone_required')
             ? 'phone_required'
+            : e.message.startsWith('venue_closed')
+            ? 'venue_closed'
             : e.code,
       );
     }

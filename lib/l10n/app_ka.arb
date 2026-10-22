@@ -649,6 +649,7 @@
   "authErrorGoogleNotConfigured": "Google ავტორიზაცია დროებით მიუწვდომელია. გამოიყენეთ ელფოსტა.",
   "authErrorGoogleFailed": "Google-ით ავტორიზაცია ვერ მოხერხდა. სცადეთ ხელახლა.",
   "bookingErrorPhoneRequired": "დაჯავშნამდე დაამატეთ ტელეფონის ნომერი პროფილში.",
+  "bookingErrorVenueClosed": "ეს ადგილი დღეს დახურულია. გთხოვთ, აირჩიოთ სხვა ადგილი.",
   "completeProfileTitle": "ბოლო ნაბიჯი",
   "completeProfileSubtitle": "დაამატეთ მობილურის ნომერი, რომ რესტორანმა შეძლოს დაკავშირება ჯავშანთან დაკავშირებით.",
   "completeProfileContinue": "გაგრძელება",

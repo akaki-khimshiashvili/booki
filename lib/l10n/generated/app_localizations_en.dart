@@ -1423,6 +1423,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Add your mobile number to your profile before booking.';
 
   @override
+  String get bookingErrorVenueClosed =>
+      'This venue is closed today. Please choose another venue.';
+
+  @override
   String get completeProfileTitle => 'One last step';
 
   @override

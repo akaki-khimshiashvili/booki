@@ -2534,6 +2534,12 @@ abstract class AppLocalizations {
   /// **'Add your mobile number to your profile before booking.'**
   String get bookingErrorPhoneRequired;
 
+  /// No description provided for @bookingErrorVenueClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'This venue is closed today. Please choose another venue.'**
+  String get bookingErrorVenueClosed;
+
   /// No description provided for @completeProfileTitle.
   ///
   /// In en, this message translates to:
