@@ -22,6 +22,7 @@ typedef _Reply = ({
   SuggestedSeatInfo? suggestedSeat,
   SeatMapLink? seatMap,
   ChatBookingDraft? bookingDraft,
+  ChatQuota? quota,
 });
 
 class _FakeChatRepository implements ChatRepository {
@@ -29,6 +30,9 @@ class _FakeChatRepository implements ChatRepository {
 
   @override
   Future<List<ChatConversationSummary>> fetchConversations() async => [];
+
+  @override
+  Future<ChatQuota?> fetchQuota() async => null;
 
   @override
   Future<_Reply> sendMessage({
@@ -85,6 +89,7 @@ void main() {
       suggestedSeat: null,
       seatMap: null,
       bookingDraft: null,
+      quota: null,
     ));
     await tester.pump(const Duration(seconds: 1));
     expect(editable().widget.focusNode.hasFocus, isFalse);

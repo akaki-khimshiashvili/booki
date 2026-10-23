@@ -637,6 +637,20 @@
   "bookingStatusCompletedTitle": "Visit completed",
   "bookingStatusCompletedSubtitle": "Thanks for dining with Booki.",
   "aiChatErrorMessage": "Sorry, something went wrong. Please try again.",
+  "aiChatQuotaCounter": "{used}/{limit} messages today",
+  "@aiChatQuotaCounter": {
+    "placeholders": {
+      "used": {"type": "int"},
+      "limit": {"type": "int"}
+    }
+  },
+  "aiChatQuotaReached": "You've used all {limit} messages for today. You can send more after midnight. Booking a table from a venue card still works.",
+  "@aiChatQuotaReached": {
+    "placeholders": {
+      "limit": {"type": "int"}
+    }
+  },
+  "aiChatQuotaReachedHint": "Daily limit reached",
   "aiChatLoadConversationFailed": "Couldn't load this conversation.",
   "chatDeleteFailed": "Couldn't delete the chat.",
   "chatsLoadFailed": "Couldn't load your chats.",

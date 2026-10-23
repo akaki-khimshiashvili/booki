@@ -2975,10 +2975,32 @@ function parseBookingRequest(raw: unknown): BookingRequest | null {
   };
 }
 
+// Longest message accepted (the app's composer stops at the same length).
+// Keeps a single request from stuffing an essay into every OpenAI call.
+const MAX_MESSAGE_CHARS = 2000;
+
+type QuotaRow = {
+  allowed: boolean;
+  used: number;
+  daily_limit: number;
+  usage_date: string;
+  resets_at: string;
+};
+
+const quotaJson = (q: QuotaRow) => ({
+  used: q.used,
+  limit: q.daily_limit,
+  resetsAt: q.resets_at,
+});
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
+
+  // Set once this request has taken a message from the diner's daily
+  // quota; the catch below gives it back if no reply came of it.
+  let refundQuota: (() => Promise<unknown>) | null = null;
 
   try {
     const authHeader = req.headers.get("Authorization");
@@ -3021,6 +3043,12 @@ serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+    if (message.length > MAX_MESSAGE_CHARS) {
+      return new Response(JSON.stringify({ error: "Message too long" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const langNames: Record<string, string> = { en: "English", ka: "Georgian" };
     const requestedResponseLanguage = langNames[languageCode] ?? "English";
@@ -3056,6 +3084,39 @@ serve(async (req) => {
         );
       }
     }
+
+    // Daily message quota (20261023120000_ai_chat_daily_quota.sql), taken
+    // before any OpenAI call. The count lives in the database and only
+    // service_role can change it, so nothing the app sends can reset it.
+    // Booking-form messages draw from their own separate cap instead of the
+    // diner's 10. A quota check that errors fails closed: no reply.
+    const isBookingForm = bookingRequest != null;
+    const { data: quotaRows, error: quotaError } = await adminClient.rpc(
+      "consume_ai_chat_quota",
+      { p_user_id: user.id, p_booking_form: isBookingForm },
+    );
+    if (quotaError) throw quotaError;
+    const quota = rowsOrEmpty<QuotaRow>(quotaRows)[0];
+    if (!quota?.allowed) {
+      return new Response(
+        JSON.stringify({
+          error: "daily_limit_reached",
+          quota: quota ? quotaJson(quota) : null,
+        }),
+        {
+          status: 429,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
+    }
+    refundQuota = async () => {
+      const { error } = await adminClient.rpc("refund_ai_chat_quota", {
+        p_user_id: user.id,
+        p_booking_form: isBookingForm,
+        p_usage_date: quota.usage_date,
+      });
+      if (error) throw error;
+    };
 
     // Per-step timings, logged at the end (and returned when the caller
     // sends debugTimings: true) so latency work is measured, not guessed.
@@ -3859,6 +3920,7 @@ Rules for booking:
         suggestedSeat,
         seatMap,
         bookingDraft,
+        quota: quotaJson(quota),
         ...(debugTimings === true
           ? { timings, toolCalls: toolCallLog, usage: usageLog }
           : {}),
@@ -3870,6 +3932,11 @@ Rules for booking:
     );
   } catch (err) {
     console.error(`ai-chat failed: ${String(err)}`);
+    if (refundQuota) {
+      await refundQuota().catch((refundErr) =>
+        console.error(`quota refund failed: ${String(refundErr)}`)
+      );
+    }
     return new Response(JSON.stringify({ error: String(err) }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },

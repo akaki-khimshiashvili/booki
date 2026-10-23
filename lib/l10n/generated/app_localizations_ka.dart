@@ -1364,6 +1364,19 @@ class AppLocalizationsKa extends AppLocalizations {
       'დაფიქსირდა შეცდომა. გთხოვთ, სცადოთ ხელახლა.';
 
   @override
+  String aiChatQuotaCounter(int used, int limit) {
+    return 'დღეს: $used/$limit შეტყობინება';
+  }
+
+  @override
+  String aiChatQuotaReached(int limit) {
+    return 'დღევანდელი $limit შეტყობინება ამოიწურა. ახალს შუაღამის შემდეგ გაგზავნით. მაგიდის დაჯავშნა რესტორნის ბარათიდან კვლავ შესაძლებელია.';
+  }
+
+  @override
+  String get aiChatQuotaReachedHint => 'დღიური ლიმიტი ამოიწურა';
+
+  @override
   String get aiChatLoadConversationFailed =>
       'ამ მიმოწერის ჩატვირთვა ვერ მოხერხდა.';
 

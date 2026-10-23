@@ -227,6 +227,19 @@ class ChatRepository {
     }
   }
 
+  /// Today's message count for the signed-in diner (see ChatQuota).
+  Future<ChatQuota?> fetchQuota() async {
+    try {
+      final data = await _client.rpc('get_my_ai_chat_quota');
+      final rows = (data as List).cast<Map<String, dynamic>>();
+      return rows.isEmpty ? null : ChatQuota.fromJson(rows.first);
+    } on PostgrestException catch (e) {
+      throw AppFailure(e.message, code: e.code);
+    }
+  }
+
+  /// Throws [ChatQuotaExceeded] once today's messages are used up, and
+  /// [AppFailure] for anything else that goes wrong.
   Future<
     ({
       String conversationId,
@@ -235,6 +248,7 @@ class ChatRepository {
       SuggestedSeatInfo? suggestedSeat,
       SeatMapLink? seatMap,
       ChatBookingDraft? bookingDraft,
+      ChatQuota? quota,
     })
   >
   sendMessage({
@@ -272,6 +286,7 @@ class ChatRepository {
       final suggestedSeatJson = data['suggestedSeat'] as Map<String, dynamic>?;
       final seatMapJson = data['seatMap'] as Map<String, dynamic>?;
       final bookingDraftJson = data['bookingDraft'] as Map<String, dynamic>?;
+      final quotaJson = data['quota'] as Map<String, dynamic>?;
 
       return (
         conversationId: data['conversationId'] as String,
@@ -286,7 +301,19 @@ class ChatRepository {
         bookingDraft: bookingDraftJson != null
             ? ChatBookingDraft.fromJson(bookingDraftJson)
             : null,
+        quota: quotaJson != null ? ChatQuota.fromJson(quotaJson) : null,
       );
+    } on FunctionException catch (e) {
+      if (e.status == 429) {
+        final details = e.details;
+        final quotaJson = details is Map ? details['quota'] : null;
+        throw ChatQuotaExceeded(
+          quotaJson is Map
+              ? ChatQuota.fromJson(Map<String, dynamic>.from(quotaJson))
+              : null,
+        );
+      }
+      throw AppFailure('Failed to reach Booki AI. Please try again.');
     } catch (e) {
       throw AppFailure('Failed to reach Booki AI. Please try again.');
     }

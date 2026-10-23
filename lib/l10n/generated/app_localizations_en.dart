@@ -1355,6 +1355,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sorry, something went wrong. Please try again.';
 
   @override
+  String aiChatQuotaCounter(int used, int limit) {
+    return '$used/$limit messages today';
+  }
+
+  @override
+  String aiChatQuotaReached(int limit) {
+    return 'You\'ve used all $limit messages for today. You can send more after midnight. Booking a table from a venue card still works.';
+  }
+
+  @override
+  String get aiChatQuotaReachedHint => 'Daily limit reached';
+
+  @override
   String get aiChatLoadConversationFailed =>
       'Couldn\'t load this conversation.';
 

@@ -95,6 +95,45 @@ class RecommendedVenue {
   }
 }
 
+/// The diner's daily Booki AI message allowance — [used] of [limit] for the
+/// current Georgian day, which ends at [resetsAt] (midnight Tbilisi). The
+/// server keeps and enforces the count (ai-chat + ai_chat_daily_usage);
+/// this is only for showing it.
+class ChatQuota {
+  final int used;
+  final int limit;
+  final DateTime resetsAt;
+
+  const ChatQuota({
+    required this.used,
+    required this.limit,
+    required this.resetsAt,
+  });
+
+  /// [used] for display, treating a day that has already ended as reset —
+  /// so the counter clears at midnight even before the next server reply.
+  int usedAt(DateTime now) => now.isBefore(resetsAt) ? used : 0;
+
+  bool isExhaustedAt(DateTime now) => usedAt(now) >= limit;
+
+  factory ChatQuota.fromJson(Map<String, dynamic> json) {
+    return ChatQuota(
+      used: (json['used'] as num).toInt(),
+      limit: ((json['limit'] ?? json['daily_limit']) as num).toInt(),
+      resetsAt: DateTime.parse(
+        (json['resetsAt'] ?? json['resets_at']) as String,
+      ),
+    );
+  }
+}
+
+/// Thrown by `sendMessage` when today's messages are used up. [quota] is the
+/// server's count at that moment (null if it didn't send one).
+class ChatQuotaExceeded implements Exception {
+  final ChatQuota? quota;
+  const ChatQuotaExceeded(this.quota);
+}
+
 /// Structured booking details Booki AI extracted from the current
 /// conversation. These are hints for pre-filling the editable booking form;
 /// the diner still reviews every value before submitting anything.

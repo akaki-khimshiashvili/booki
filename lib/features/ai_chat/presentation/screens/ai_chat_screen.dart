@@ -128,6 +128,47 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
 
   int get _userMessageCount => _messages.where((m) => m.isUser).length;
 
+  // Today's Booki AI allowance ("3/10"), from the server: fetched on open,
+  // then updated from every reply. The server enforces it either way; this
+  // only drives the counter and locks the composer once it's used up.
+  // Booking-form messages don't count and stay available.
+  ChatQuota? _quota;
+  // Fires at midnight Tbilisi so the counter clears while the chat is open.
+  Timer? _quotaResetTimer;
+
+  bool get _quotaExhausted => _quota?.isExhaustedAt(DateTime.now()) ?? false;
+
+  Future<void> _loadQuota() async {
+    try {
+      final quota = await ref.read(chatRepositoryProvider).fetchQuota();
+      if (mounted && quota != null) _setQuota(quota);
+    } catch (e) {
+      debugPrint('ai chat quota load failed: $e');
+    }
+  }
+
+  void _setQuota(ChatQuota quota) {
+    setState(() => _quota = quota);
+    _quotaResetTimer?.cancel();
+    final untilReset = quota.resetsAt.difference(DateTime.now());
+    if (untilReset.isNegative) return;
+    _quotaResetTimer = Timer(untilReset + const Duration(seconds: 1), () {
+      if (!mounted) return;
+      setState(() {}); // usedAt() now reads 0.
+      _loadQuota();
+    });
+  }
+
+  void _addQuotaReachedMessage() {
+    final limit = _quota?.limit ?? 10;
+    _messages.add(
+      ChatMessage(
+        text: AppLocalizations.of(context)!.aiChatQuotaReached(limit),
+        isUser: false,
+      ),
+    );
+  }
+
   // Last seen keyboard height, so [didChangeMetrics] can tell the keyboard
   // opening (growing) from it closing.
   double _keyboardInset = 0;
@@ -138,6 +179,13 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     WidgetsBinding.instance.addObserver(this);
     _inputFocusNode.addListener(() => setState(() {}));
     _controller.addListener(_handleTextChanged);
+    _loadQuota();
+  }
+
+  // Back from the background (possibly on a new day): re-read the count.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _loadQuota();
   }
 
   void _handleTextChanged() {
@@ -169,6 +217,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     WidgetsBinding.instance.removeObserver(this);
     _historySubscription?.cancel();
     _ratingThanksTimer?.cancel();
+    _quotaResetTimer?.cancel();
     _controller.removeListener(_handleTextChanged);
     _controller.dispose();
     _inputFocusNode.dispose();
@@ -226,14 +275,25 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     final text = (textOverride ?? _controller.text).trim();
     if (text.isEmpty || _sending) return;
 
+    // Out of messages for today (the randomizer, a tip or a message passed
+    // in from another screen can still get here): say so instead of sending.
+    // Booking-form messages don't count, so they always go through.
+    if (bookingRequest == null && _quotaExhausted) {
+      _dismissKeyboard();
+      setState(_addQuotaReachedMessage);
+      _scrollToBottom();
+      return;
+    }
+
     // Put the keyboard away on every send, so the reply (and its venue
     // cards) get the whole screen — on iPhone there's no other way to
     // collapse it once the message is out. Done before the composer is
     // cleared, so the clear isn't pushed to a still-attached keyboard.
     _dismissKeyboard();
     _historySubscription?.cancel();
+    final sentMessage = ChatMessage(text: text, isUser: true);
     setState(() {
-      _messages.add(ChatMessage(text: text, isUser: true));
+      _messages.add(sentMessage);
       _sending = true;
     });
     // A booking-form message never touches what's in the composer.
@@ -269,9 +329,25 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
         );
         _sending = false;
       });
+      if (result.quota case final quota?) _setQuota(quota);
       ref.invalidate(conversationsProvider);
       _scrollToBottom();
       _maybeAskForRating();
+    } on ChatQuotaExceeded catch (e) {
+      // The server turned it away, so it was never saved: take the
+      // diner's bubble back off the screen and explain instead.
+      if (!mounted) return;
+      if (e.quota case final quota?) {
+        _setQuota(quota);
+      } else {
+        _loadQuota();
+      }
+      setState(() {
+        _messages.remove(sentMessage);
+        _sending = false;
+        _addQuotaReachedMessage();
+      });
+      _scrollToBottom();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -595,6 +671,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+    final quota = _quota;
+    final quotaExhausted = _quotaExhausted;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -690,6 +768,24 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
               onRate: _rateConversation,
               onDismiss: _dismissRating,
             ),
+            if (quota != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    l10n.aiChatQuotaCounter(
+                      quota.usedAt(DateTime.now()),
+                      quota.limit,
+                    ),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: quotaExhausted
+                          ? colorScheme.error
+                          : colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
             // AiChatScreen is always pushed as its own standalone route now
             // (BookiAI isn't a bottom-nav tab anymore) — there's no floating
             // nav bar behind it to clear, so a plain SafeArea is what
@@ -725,6 +821,12 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                             child: TextField(
                               controller: _controller,
                               focusNode: _inputFocusNode,
+                              enabled: !quotaExhausted,
+                              // Same cap as the ai-chat function's
+                              // MAX_MESSAGE_CHARS.
+                              inputFormatters: [
+                                LengthLimitingTextInputFormatter(2000),
+                              ],
                               // Tapping anywhere outside the composer (the
                               // conversation, a card) closes the keyboard.
                               onTapOutside: (_) => _inputFocusNode.unfocus(),
@@ -734,7 +836,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                               textInputAction: TextInputAction.newline,
                               style: TextStyle(color: colorScheme.onSurface),
                               decoration: InputDecoration(
-                                hintText: l10n.aiInputHint,
+                                hintText: quotaExhausted
+                                    ? l10n.aiChatQuotaReachedHint
+                                    : l10n.aiInputHint,
                                 hintStyle: TextStyle(
                                   color: colorScheme.onSurfaceVariant
                                       .withValues(alpha: 0.8),
@@ -761,7 +865,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                     // nothing should jump) until there's actually something
                     // to send.
                     GlassIconButton(
-                      onPressed: (_sending || !_hasText) ? null : _sendMessage,
+                      onPressed: (_sending || !_hasText || quotaExhausted)
+                          ? null
+                          : _sendMessage,
                       icon: const Icon(Icons.arrow_upward_rounded),
                     ),
                   ],

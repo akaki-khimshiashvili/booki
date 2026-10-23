@@ -2420,6 +2420,24 @@ abstract class AppLocalizations {
   /// **'Sorry, something went wrong. Please try again.'**
   String get aiChatErrorMessage;
 
+  /// No description provided for @aiChatQuotaCounter.
+  ///
+  /// In en, this message translates to:
+  /// **'{used}/{limit} messages today'**
+  String aiChatQuotaCounter(int used, int limit);
+
+  /// No description provided for @aiChatQuotaReached.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve used all {limit} messages for today. You can send more after midnight. Booking a table from a venue card still works.'**
+  String aiChatQuotaReached(int limit);
+
+  /// No description provided for @aiChatQuotaReachedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily limit reached'**
+  String get aiChatQuotaReachedHint;
+
   /// No description provided for @aiChatLoadConversationFailed.
   ///
   /// In en, this message translates to:
