@@ -46,9 +46,12 @@ create extension if not exists pg_net with schema extensions;
 -- leak of it has a far smaller blast radius than a leak of the key that
 -- bypasses every RLS policy in the project. The matching value is set as
 -- the generate-venue-embedding function's INTERNAL_EMBEDDING_SECRET env
--- var (outside this migration — see deploy notes).
+-- var (outside this migration — see deploy notes). The value is never
+-- written here: a fresh database gets a random one, which must then be
+-- copied into INTERNAL_EMBEDDING_SECRET (or both set to a new value with
+-- vault.update_secret + `supabase secrets set`).
 select vault.create_secret(
-  'dc3b8dd34d4bbb566c865fff19d390123c844a20be0820b6f90fbaf0ad689446',
+  encode(extensions.gen_random_bytes(32), 'hex'),
   'internal_embedding_secret',
   'Shared secret so process_pending_venue_embeddings (pg_net) can call generate-venue-embedding without a user session.'
 );
