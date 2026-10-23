@@ -3031,6 +3031,32 @@ serve(async (req) => {
     );
     const openaiKey = Deno.env.get("OPENAI_API_KEY")!;
 
+    // adminClient bypasses RLS, so a conversationId from the request must
+    // be checked against the caller before it's read from or written to —
+    // otherwise anyone holding another diner's conversation id could load
+    // that history into the model and append to it. Checked before any
+    // OpenAI call so a rejected request costs nothing. Someone else's
+    // conversation and one that doesn't exist get the same answer.
+    if (conversationId != null) {
+      const { data: ownedConversation } = typeof conversationId === "string"
+        ? await adminClient
+          .from("chat_conversations")
+          .select("id")
+          .eq("id", conversationId)
+          .eq("user_id", user.id)
+          .maybeSingle()
+        : { data: null };
+      if (!ownedConversation) {
+        return new Response(
+          JSON.stringify({ error: "Conversation not found" }),
+          {
+            status: 404,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
+        );
+      }
+    }
+
     // Per-step timings, logged at the end (and returned when the caller
     // sends debugTimings: true) so latency work is measured, not guessed.
     const requestStart = performance.now();
