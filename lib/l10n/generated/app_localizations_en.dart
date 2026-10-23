@@ -1440,6 +1440,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This venue is closed today. Please choose another venue.';
 
   @override
+  String get bookingErrorActiveLimit =>
+      'You already have 5 active bookings. Cancel one or wait until one is over before booking another.';
+
+  @override
   String get completeProfileTitle => 'One last step';
 
   @override

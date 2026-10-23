@@ -110,7 +110,9 @@ class BookingRepository {
       // diner's language instead of showing the database's English text.
       // Same for the phone-on-file check
       // (20261019120000_google_sign_in_and_required_phone.sql) and a date
-      // the venue has closed (20261022140000_closed_dates_override_hours.sql).
+      // the venue has closed (20261022140000_closed_dates_override_hours.sql),
+      // and the double-booking / active-booking checks
+      // (20261023160000_booking_server_rules.sql).
       throw AppFailure(
         e.message,
         code: e.message.contains('Too many booking requests')
@@ -119,6 +121,10 @@ class BookingRepository {
             ? 'phone_required'
             : e.message.startsWith('venue_closed')
             ? 'venue_closed'
+            : e.message.startsWith('slot_taken')
+            ? 'slot_taken'
+            : e.message.startsWith('booking_limit_reached')
+            ? 'booking_limit_reached'
             : e.code,
       );
     }

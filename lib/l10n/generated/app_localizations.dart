@@ -2558,6 +2558,12 @@ abstract class AppLocalizations {
   /// **'This venue is closed today. Please choose another venue.'**
   String get bookingErrorVenueClosed;
 
+  /// No description provided for @bookingErrorActiveLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have 5 active bookings. Cancel one or wait until one is over before booking another.'**
+  String get bookingErrorActiveLimit;
+
   /// No description provided for @completeProfileTitle.
   ///
   /// In en, this message translates to:

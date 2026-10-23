@@ -1450,6 +1450,10 @@ class AppLocalizationsKa extends AppLocalizations {
       'ეს ადგილი დღეს დახურულია. გთხოვთ, აირჩიოთ სხვა ადგილი.';
 
   @override
+  String get bookingErrorActiveLimit =>
+      'თქვენ უკვე გაქვთ 5 აქტიური ჯავშანი. ახლის გასაკეთებლად გააუქმეთ ერთ-ერთი ან დაელოდეთ მის დასრულებას.';
+
+  @override
   String get completeProfileTitle => 'ბოლო ნაბიჯი';
 
   @override

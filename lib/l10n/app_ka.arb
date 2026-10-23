@@ -653,6 +653,7 @@
   "authErrorGoogleFailed": "Google-ით ავტორიზაცია ვერ მოხერხდა. სცადეთ ხელახლა.",
   "bookingErrorPhoneRequired": "დაჯავშნამდე დაამატეთ ტელეფონის ნომერი პროფილში.",
   "bookingErrorVenueClosed": "ეს ადგილი დღეს დახურულია. გთხოვთ, აირჩიოთ სხვა ადგილი.",
+  "bookingErrorActiveLimit": "თქვენ უკვე გაქვთ 5 აქტიური ჯავშანი. ახლის გასაკეთებლად გააუქმეთ ერთ-ერთი ან დაელოდეთ მის დასრულებას.",
   "completeProfileTitle": "ბოლო ნაბიჯი",
   "completeProfileSubtitle": "დაამატეთ მობილურის ნომერი, რომ რესტორანმა შეძლოს დაკავშირება ჯავშანთან დაკავშირებით.",
   "completeProfileContinue": "გაგრძელება",

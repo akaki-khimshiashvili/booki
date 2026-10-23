@@ -298,6 +298,7 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
           'rate_limited' => l10n.bookingErrorRateLimited,
           'phone_required' => l10n.bookingErrorPhoneRequired,
           'venue_closed' => l10n.bookingErrorVenueClosed,
+          'booking_limit_reached' => l10n.bookingErrorActiveLimit,
           _ => l10n.bookingErrorGeneric,
         },
       );
