@@ -26,11 +26,14 @@ class FavoriteRepository {
     try {
       // Upsert, not insert: re-saving something already saved (e.g. a
       // race between two taps) should be a no-op, not a unique-violation
-      // error surfaced to the user.
-      await _client.from('favorites').upsert({
-        'user_id': userId,
-        'venue_id': venueId,
-      }, onConflict: 'user_id,venue_id');
+      // error surfaced to the user. ignoreDuplicates makes it ON CONFLICT
+      // DO NOTHING: favorites has no UPDATE policy, so DO UPDATE would be
+      // refused by RLS on exactly that duplicate save.
+      await _client.from('favorites').upsert(
+        {'user_id': userId, 'venue_id': venueId},
+        onConflict: 'user_id,venue_id',
+        ignoreDuplicates: true,
+      );
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }

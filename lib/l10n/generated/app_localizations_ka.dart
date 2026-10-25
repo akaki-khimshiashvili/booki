@@ -1454,6 +1454,18 @@ class AppLocalizationsKa extends AppLocalizations {
       'თქვენ უკვე გაქვთ 5 აქტიური ჯავშანი. ახლის გასაკეთებლად გააუქმეთ ერთ-ერთი ან დაელოდეთ მის დასრულებას.';
 
   @override
+  String get bookingErrorOutsideHours =>
+      'ეს ადგილი ამ დროს ჯავშნებს არ იღებს. გთხოვთ, აირჩიოთ უფრო ადრეული დრო.';
+
+  @override
+  String get bookingErrorVenueInactive =>
+      'ეს ადგილი ამჟამად ჯავშნებს არ იღებს.';
+
+  @override
+  String get bookingErrorFoodOrder =>
+      'მაგიდის მოთხოვნა გაიგზავნა, მაგრამ საკვების შეკვეთა ვერ შეინახა. შეგიძლიათ ხელახლა დაამატოთ ჯავშნიდან.';
+
+  @override
   String get completeProfileTitle => 'ბოლო ნაბიჯი';
 
   @override

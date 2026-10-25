@@ -1444,6 +1444,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'You already have 5 active bookings. Cancel one or wait until one is over before booking another.';
 
   @override
+  String get bookingErrorOutsideHours =>
+      'This venue doesn\'t take bookings at that time. Please pick an earlier time.';
+
+  @override
+  String get bookingErrorVenueInactive =>
+      'This venue isn\'t taking bookings right now.';
+
+  @override
+  String get bookingErrorFoodOrder =>
+      'Your table request was sent, but the food order couldn\'t be saved. You can add it again from your booking.';
+
+  @override
   String get completeProfileTitle => 'One last step';
 
   @override

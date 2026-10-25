@@ -72,9 +72,29 @@ class BookingCard extends ConsumerWidget {
         child: const Icon(Icons.delete_outline, color: Colors.white),
       ),
       confirmDismiss: (_) => _confirmRemove(context, booking.booking),
-      onDismissed: (_) {
+      onDismissed: (_) async {
         HapticsService.tap();
-        ref.read(bookingRepositoryProvider).deleteBooking(booking.booking.id);
+        final b = booking.booking;
+        final repo = ref.read(bookingRepositoryProvider);
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        final l10n = AppLocalizations.of(context)!;
+        try {
+          // A still-open request is withdrawn; anything else just leaves
+          // the diner's list.
+          if (b.isPending && !b.isExpired) {
+            await repo.deleteBooking(b.id);
+          } else {
+            await repo.hideBookings([b.id]);
+          }
+        } on AppFailure {
+          messenger?.showSnackBar(
+            SnackBar(content: Text(l10n.cancelBookingFailedMessage)),
+          );
+        } finally {
+          // Either way the list re-reads the truth: gone, or back if the
+          // server refused.
+          ref.invalidate(myBookingsProvider);
+        }
       },
       child: card,
     );

@@ -2,6 +2,8 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/cache/disk_cache.dart';
+
 const _rememberMeKey = 'auth_remember_me';
 
 /// The login screen's "Remember me" box. Supabase always persists the
@@ -26,6 +28,11 @@ class RememberMe {
     if (await load()) return;
     final auth = Supabase.instance.client.auth;
     if (auth.currentSession == null) return;
+    // The diner's saved profile and chats go with the session, same as a
+    // normal sign-out (AuthRepository.signOut).
+    try {
+      await DiskCache.clearUserData();
+    } catch (_) {}
     try {
       await auth.signOut(scope: SignOutScope.local);
     } catch (_) {}

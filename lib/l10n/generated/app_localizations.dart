@@ -2564,6 +2564,24 @@ abstract class AppLocalizations {
   /// **'You already have 5 active bookings. Cancel one or wait until one is over before booking another.'**
   String get bookingErrorActiveLimit;
 
+  /// No description provided for @bookingErrorOutsideHours.
+  ///
+  /// In en, this message translates to:
+  /// **'This venue doesn\'t take bookings at that time. Please pick an earlier time.'**
+  String get bookingErrorOutsideHours;
+
+  /// No description provided for @bookingErrorVenueInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'This venue isn\'t taking bookings right now.'**
+  String get bookingErrorVenueInactive;
+
+  /// No description provided for @bookingErrorFoodOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Your table request was sent, but the food order couldn\'t be saved. You can add it again from your booking.'**
+  String get bookingErrorFoodOrder;
+
   /// No description provided for @completeProfileTitle.
   ///
   /// In en, this message translates to:

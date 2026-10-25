@@ -10,6 +10,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/cache/disk_cache.dart';
+import '../../../core/services/notification_service.dart';
 import '../../../core/config/supabase_config.dart';
 import '../../../core/error/failure.dart';
 
@@ -309,7 +310,12 @@ class AuthRepository {
   /// as [signInWithGoogle].
   Future<void> signInWithFacebook() async {
     try {
-      await _client.auth.signInWithOAuth(OAuthProvider.facebook);
+      // Without redirectTo the flow ends on the project's Site URL
+      // instead of coming back into the app.
+      await _client.auth.signInWithOAuth(
+        OAuthProvider.facebook,
+        redirectTo: appCallbackUrl,
+      );
     } on AuthException catch (e) {
       throw _mapAuthException(e);
     }
@@ -318,7 +324,9 @@ class AuthRepository {
   Future<void> signOut() async {
     // Personal data saved on the device (profile, chats) goes with the
     // session — cleared first, so it's gone even if the server call fails.
+    // Same for booking reminders still waiting to fire.
     await DiskCache.clearUserData();
+    await NotificationService.cancelAllBookingReminders();
     await _client.auth.signOut();
   }
 
@@ -368,5 +376,12 @@ class AuthRepository {
     } catch (e) {
       throw AppFailure('Failed to delete account. Please try again.');
     }
+    // The account is gone; nothing of it may stay on the device. Local
+    // sign-out only -- the server session went with the user.
+    await DiskCache.clearUserData();
+    await NotificationService.cancelAllBookingReminders();
+    try {
+      await _client.auth.signOut(scope: SignOutScope.local);
+    } catch (_) {}
   }
 }

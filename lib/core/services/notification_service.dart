@@ -261,4 +261,13 @@ class NotificationService {
       if (kDebugMode) debugPrint('cancelBookingReminder failed: $e');
     }
   }
+
+  /// Every waiting booking reminder -- on sign-out or account deletion, so
+  /// one diner's "Still coming?" (venue, seat, time) doesn't pop up on the
+  /// device after they've left it.
+  static Future<void> cancelAllBookingReminders() async {
+    for (final bookingId in await scheduledReminderBookingIds()) {
+      await cancelBookingReminder(bookingId);
+    }
+  }
 }

@@ -23,7 +23,11 @@ class VenueSocialLink {
 }
 
 /// Builds the venue's links in a fixed, familiar order, skipping any it
-/// hasn't set. Empty when there's nothing to show.
+/// hasn't set -- or that isn't a real link to that network. The values are
+/// typed in by the venue, so each must be an http(s) URL on the network's
+/// own domain (any http(s) site for the website); anything else -- another
+/// app's deep link, `intent:`, `sms:`, a malformed URL -- is left out
+/// instead of being handed to the OS. Empty when there's nothing to show.
 List<VenueSocialLink> venueSocialLinks({
   String? whatsapp,
   String? instagramUrl,
@@ -32,38 +36,66 @@ List<VenueSocialLink> venueSocialLinks({
   String? websiteUrl,
   required String websiteLabel,
 }) {
+  final whatsappDigits = whatsapp?.replaceAll(RegExp(r'[^0-9]'), '') ?? '';
+  final instagram = _webLink(instagramUrl, const [
+    'instagram.com',
+    'instagr.am',
+  ]);
+  final facebook = _webLink(facebookUrl, const [
+    'facebook.com',
+    'fb.com',
+    'fb.me',
+  ]);
+  final telegram = _webLink(telegramUrl, const ['t.me', 'telegram.me']);
+  final website = _webLink(websiteUrl, null);
   return [
-    if (whatsapp != null)
+    if (whatsappDigits.isNotEmpty)
       VenueSocialLink(
         icon: FontAwesomeIcons.whatsapp,
         label: 'WhatsApp',
-        uri: Uri.parse('https://wa.me/$whatsapp'),
+        uri: Uri.https('wa.me', '/$whatsappDigits'),
       ),
-    if (instagramUrl != null)
+    if (instagram != null)
       VenueSocialLink(
         icon: FontAwesomeIcons.instagram,
         label: 'Instagram',
-        uri: Uri.parse(instagramUrl),
+        uri: instagram,
       ),
-    if (facebookUrl != null)
+    if (facebook != null)
       VenueSocialLink(
         icon: FontAwesomeIcons.squareFacebook,
         label: 'Facebook',
-        uri: Uri.parse(facebookUrl),
+        uri: facebook,
       ),
-    if (telegramUrl != null)
+    if (telegram != null)
       VenueSocialLink(
         icon: FontAwesomeIcons.telegram,
         label: 'Telegram',
-        uri: Uri.parse(telegramUrl),
+        uri: telegram,
       ),
-    if (websiteUrl != null)
+    if (website != null)
       VenueSocialLink(
         icon: FontAwesomeIcons.globe,
         label: websiteLabel,
-        uri: Uri.parse(websiteUrl),
+        uri: website,
       ),
   ];
+}
+
+/// [raw] as an http(s) URL, or null. With [domains], the host must be one
+/// of them or a subdomain (www., m., ...).
+Uri? _webLink(String? raw, List<String>? domains) {
+  final uri = raw == null ? null : Uri.tryParse(raw.trim());
+  if (uri == null || !(uri.isScheme('https') || uri.isScheme('http'))) {
+    return null;
+  }
+  final host = uri.host.toLowerCase();
+  if (host.isEmpty) return null;
+  if (domains != null &&
+      !domains.any((d) => host == d || host.endsWith('.$d'))) {
+    return null;
+  }
+  return uri;
 }
 
 /// The venue's socials as a row of rounded-square glass buttons — no

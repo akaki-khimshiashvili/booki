@@ -105,7 +105,7 @@ class _BookingsOverviewScreenState
     try {
       await ref
           .read(bookingRepositoryProvider)
-          .deleteBookings(past.map((b) => b.booking.id).toList());
+          .hideBookings(past.map((b) => b.booking.id).toList());
     } finally {
       if (mounted) setState(() => _clearing = false);
     }

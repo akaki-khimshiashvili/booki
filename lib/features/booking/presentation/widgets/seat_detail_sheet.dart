@@ -271,8 +271,10 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
       // step: the seat request has already succeeded by this point, so a
       // food-order save failure shouldn't read as the whole booking
       // having failed. The cart is deliberately left untouched on
-      // failure (not cleared) so the order isn't silently lost.
+      // failure (not cleared) so the order isn't silently lost, and the
+      // diner is told once the sheet closes.
       final cart = ref.read(cartProvider(widget.seat.venueId));
+      var foodOrderFailed = false;
       if (cart.isNotEmpty) {
         try {
           await repo.saveBookingItems(
@@ -282,12 +284,18 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
           );
           ref.read(cartProvider(widget.seat.venueId).notifier).clear();
         } catch (_) {
-          // Swallowed on purpose -- see comment above.
+          foodOrderFailed = true;
         }
       }
       if (!mounted) return;
+      final messenger = ScaffoldMessenger.maybeOf(context);
       widget.onBooked(booking, widget.seat.name ?? l10n.seatDefaultName);
       Navigator.of(context).pop();
+      if (foodOrderFailed) {
+        messenger?.showSnackBar(
+          SnackBar(content: Text(l10n.bookingErrorFoodOrder)),
+        );
+      }
     } on AppFailure catch (e) {
       // Always in the diner's language — never the raw (English) database
       // text.
@@ -299,6 +307,8 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
           'phone_required' => l10n.bookingErrorPhoneRequired,
           'venue_closed' => l10n.bookingErrorVenueClosed,
           'booking_limit_reached' => l10n.bookingErrorActiveLimit,
+          'outside_booking_hours' => l10n.bookingErrorOutsideHours,
+          'venue_inactive' => l10n.bookingErrorVenueInactive,
           _ => l10n.bookingErrorGeneric,
         },
       );
@@ -403,6 +413,15 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
     Seat seat,
   ) {
     final venueDetailAsync = ref.watch(venueDetailProvider(seat.venueId));
+    // The venue's own cutoff, when it's stricter than the app's flat one.
+    // Until it loads (or if it can't), the flat cutoff applies; the
+    // database checks the venue's cutoff on every request regardless.
+    final venueCutoff = ref
+        .watch(venueBookingCutoffProvider(seat.venueId))
+        .valueOrNull;
+    final cutoff = venueCutoff != null && venueCutoff > bookingCutoffBeforeClose
+        ? venueCutoff
+        : bookingCutoffBeforeClose;
     return venueDetailAsync.when(
       data: (venueDetail) => _buildBookingForm(
         context,
@@ -412,6 +431,7 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
           todayIsClosed: venueDetail.todayIsClosed,
           todayOpenTime: venueDetail.todayOpenTime,
           todayCloseTime: venueDetail.todayCloseTime,
+          cutoffBeforeClose: cutoff,
         ),
         venueTitle: venueDetail.title,
         // The review sheet's "where" line -- prefer the street address,

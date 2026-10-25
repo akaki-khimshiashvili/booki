@@ -112,7 +112,8 @@ class BookingRepository {
       // (20261019120000_google_sign_in_and_required_phone.sql) and a date
       // the venue has closed (20261022140000_closed_dates_override_hours.sql),
       // and the double-booking / active-booking checks
-      // (20261023160000_booking_server_rules.sql).
+      // (20261023160000_booking_server_rules.sql), plus the hours/cutoff
+      // and inactive-venue checks (20261025120000_security_audit_fixes.sql).
       throw AppFailure(
         e.message,
         code: e.message.contains('Too many booking requests')
@@ -125,6 +126,10 @@ class BookingRepository {
             ? 'slot_taken'
             : e.message.startsWith('booking_limit_reached')
             ? 'booking_limit_reached'
+            : e.message.startsWith('outside_booking_hours')
+            ? 'outside_booking_hours'
+            : e.message.startsWith('venue_inactive')
+            ? 'venue_inactive'
             : e.code,
       );
     }
@@ -242,16 +247,24 @@ class BookingRepository {
     required String venueId,
     required List<CartItem> items,
   }) async {
+    // One transaction (replace_booking_items): if a new line is refused --
+    // a dish taken off the menu, or the booking just stopped being pending
+    // -- the old order stays instead of being deleted with nothing in its
+    // place. Name, price and venue are filled in by the database.
     try {
-      await _client.from('booking_items').delete().eq('booking_id', bookingId);
+      await _client.rpc(
+        'replace_booking_items',
+        params: {
+          'p_booking_id': bookingId,
+          'p_items': [
+            for (final item in items)
+              {'dish_id': item.dish.id, 'quantity': item.quantity},
+          ],
+        },
+      );
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }
-    await saveBookingItems(
-      bookingId: bookingId,
-      venueId: venueId,
-      items: items,
-    );
   }
 
   Stream<Booking?> watchBooking(String bookingId) {
@@ -284,6 +297,7 @@ class BookingRepository {
             'id, seat_id, venue_id, party_size, start_time, end_time, status, feedback_prompted_at, decline_reason, decline_note, guest_confirmed_at, seats(name, floor), venues(title)',
           )
           .eq('user_id', userId)
+          .isFilter('hidden_by_customer_at', null)
           .gte('start_time', since.toUtc().toIso8601String())
           .order('start_time');
       final rows = (data as List).cast<Map<String, dynamic>>();
@@ -377,9 +391,9 @@ class BookingRepository {
     }
   }
 
-  /// Only succeeds for a declined booking or one whose time has passed —
-  /// enforced by RLS ("Customers can delete their own expired or declined
-  /// bookings"), not just this client-side check.
+  /// Withdraws a pending request before the venue answers it. Only a
+  /// pending request can be deleted (guard_booking_delete); a past or
+  /// declined booking is removed from the list with [hideBookings].
   Future<void> deleteBooking(String bookingId) async {
     try {
       await _client.from('bookings').delete().eq('id', bookingId);
@@ -388,15 +402,18 @@ class BookingRepository {
     }
   }
 
-  /// Bulk version of [deleteBooking] for "clear all" on the past-bookings
-  /// list — one round trip instead of one delete per row. Same RLS
-  /// constraint applies per-row, so anything not eligible (e.g. a still
-  /// -active booking that slipped in) is silently skipped rather than
-  /// failing the whole batch.
-  Future<void> deleteBookings(List<String> bookingIds) async {
+  /// Removes declined or past bookings from the diner's own list (swipe,
+  /// and "clear all" in one round trip). They're hidden
+  /// (hide_my_bookings), not deleted: the venue keeps its record and its
+  /// Booki stats. Anything still active is silently skipped by the
+  /// database rather than failing the whole batch.
+  Future<void> hideBookings(List<String> bookingIds) async {
     if (bookingIds.isEmpty) return;
     try {
-      await _client.from('bookings').delete().inFilter('id', bookingIds);
+      await _client.rpc(
+        'hide_my_bookings',
+        params: {'p_booking_ids': bookingIds},
+      );
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }

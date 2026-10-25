@@ -389,7 +389,7 @@ serve(async (req) => {
           ? venue.regions[0]?.name
           : (venue.regions as { name: string } | null)?.name;
 
-        const documentText = compileVenueDocument({
+        const venueDocument = {
           title: venue.title,
           primary_category: venue.primary_category,
           price_tier: venue.price_tier,
@@ -413,6 +413,18 @@ serve(async (req) => {
           dishes: dishes ?? [],
           seating_areas: seatingAreas ?? [],
           reviewSummary,
+        };
+        // The embedding is built from the full text, diner comments
+        // included. What's stored (documents.original_text and
+        // document_chunks.chunk_text) leaves the comments out and keeps
+        // only the count/average line: the venue's own staff can read
+        // those rows, and post-visit feedback is private to its author.
+        const documentText = compileVenueDocument(venueDocument);
+        const storedText = compileVenueDocument({
+          ...venueDocument,
+          reviewSummary: reviewSummary
+            ? { ...reviewSummary, comments: [] }
+            : null,
         });
 
         const embedding = await embedText(documentText, openaiKey);
@@ -423,7 +435,7 @@ serve(async (req) => {
             {
               venue_id: id,
               doc_type: "venue_summary",
-              original_text: documentText,
+              original_text: storedText,
               original_language: "en",
             },
             { onConflict: "venue_id,doc_type" },
@@ -443,8 +455,8 @@ serve(async (req) => {
             document_id: doc.id,
             venue_id: id,
             chunk_index: 0,
-            chunk_text: documentText,
-            chunk_text_en: documentText,
+            chunk_text: storedText,
+            chunk_text_en: storedText,
             embedding,
             metadata: {},
           });

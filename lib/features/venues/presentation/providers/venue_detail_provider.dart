@@ -18,6 +18,14 @@ final venueDetailProvider = StreamProvider.family
       );
     });
 
+/// The venue's own booking cutoff before closing; null if it can't be read
+/// (the booking sheet then falls back to the app's flat cutoff).
+final venueBookingCutoffProvider = FutureProvider.family
+    .autoDispose<Duration?, String>((ref, venueId) {
+      final repo = ref.watch(venueRepositoryProvider);
+      return repo.fetchBookingCutoff(venueId).catchError((_) => null);
+    });
+
 final venueMediaProvider = StreamProvider.family
     .autoDispose<List<VenueMediaItem>, String>((ref, venueId) {
       final repo = ref.watch(venueRepositoryProvider);

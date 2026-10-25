@@ -69,12 +69,27 @@ class VenueRepository {
     ),
   );
 
+  /// No row means the venue isn't (or is no longer) listed -- e.g. a
+  /// deactivated one still open from a favourite.
   static VenueDetail _parseVenueDetail(Object? data) {
-    debugPrint('RAW RPC RESPONSE: $data'); // ← add this line temporarily
-    final row = (data as List).first as Map<String, dynamic>;
-    debugPrint('is_open in row: ${row['is_open']}'); // ← and this
-    return VenueDetail.fromJson(row);
+    final rows = data as List;
+    if (rows.isEmpty) {
+      throw const AppFailure('Venue not found', code: 'venue_not_found');
+    }
+    return VenueDetail.fromJson(rows.first as Map<String, dynamic>);
   }
+
+  /// How long before closing [venueId] stops taking bookings
+  /// (venues.booking_cutoff_minutes), or null if it couldn't be read.
+  Future<Duration?> fetchBookingCutoff(String venueId) => _guard(() async {
+    final row = await _client
+        .from('venues')
+        .select('booking_cutoff_minutes')
+        .eq('id', venueId)
+        .maybeSingle();
+    final minutes = (row?['booking_cutoff_minutes'] as num?)?.toInt();
+    return minutes == null ? null : Duration(minutes: minutes);
+  });
 
   Future<Object?> _venueMediaRaw(String venueId) => _guard(
     () => _client.rpc('get_venue_media', params: {'p_venue_id': venueId}),
@@ -111,10 +126,23 @@ class VenueRepository {
   /// a food name ("khinkali") and then actually show which dish it found
   /// on the matching card, without fetching each venue's full menu
   /// (price, description, prep time, ...) up front. Same `venue_dishes`
-  /// table/RLS as [fetchVenueDishes].
-  Future<Object?> _dishSummariesRaw() => _guard(
-    () => _client.from('venue_dishes').select('id, venue_id, name, photo_path'),
-  );
+  /// table/RLS as [fetchVenueDishes]. Read in pages: the API returns at
+  /// most 1000 rows per request, and the catalog is larger than that, so a
+  /// single select silently missed dishes.
+  Future<Object?> _dishSummariesRaw() => _guard(() async {
+    const pageSize = 1000;
+    final rows = <dynamic>[];
+    for (var from = 0; ; from += pageSize) {
+      final page = await _client
+          .from('venue_dishes')
+          .select('id, venue_id, name, photo_path')
+          .order('id')
+          .range(from, from + pageSize - 1);
+      rows.addAll(page);
+      if (page.length < pageSize) break;
+    }
+    return rows;
+  });
 
   static List<VenueDishMatch> _parseDishSummaries(Object? data) =>
       (data as List)
@@ -278,7 +306,10 @@ class VenueRepository {
     }
   }
 
-  // lib/features/venues/data/venue_repository.dart — replace submitReview, add deleteReview
+  /// One public review per venue per diner: edits the existing one, or
+  /// adds it. Not an upsert -- the only unique index on (venue_id, user_id)
+  /// is partial (public rows only, so post-visit feedback doesn't collide),
+  /// and ON CONFLICT can't target a partial index from the API.
   Future<void> submitReview({
     required String venueId,
     required int rating,
@@ -289,14 +320,34 @@ class VenueRepository {
     if (userId == null) {
       throw AppFailure('You must be logged in to leave a review');
     }
+    final fields = {
+      'rating': rating,
+      'comment': comment,
+      'is_anonymous': isAnonymous,
+    };
+    Future<bool> updateExisting() async {
+      final updated = await _client
+          .from('ratings')
+          .update(fields)
+          .eq('venue_id', venueId)
+          .eq('user_id', userId)
+          .eq('is_hidden', false)
+          .select('id');
+      return (updated as List).isNotEmpty;
+    }
+
     try {
-      await _client.from('ratings').upsert({
-        'venue_id': venueId,
-        'user_id': userId,
-        'rating': rating,
-        'comment': comment,
-        'is_anonymous': isAnonymous,
-      }, onConflict: 'venue_id,user_id');
+      if (await updateExisting()) return;
+      try {
+        await _client.from('ratings').insert({
+          'venue_id': venueId,
+          'user_id': userId,
+          ...fields,
+        });
+      } on PostgrestException catch (e) {
+        // Another tap saved it first: edit that one instead.
+        if (e.code != '23505' || !await updateExisting()) rethrow;
+      }
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }

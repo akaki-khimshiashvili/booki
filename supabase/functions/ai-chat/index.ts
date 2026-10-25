@@ -2083,6 +2083,16 @@ async function checkSeatAvailability(
   },
 ): Promise<CheckSeatResult> {
   const { adminClient, openaiKey } = ctx;
+  // The model's tool arguments are untrusted JSON: a missing or non-string
+  // venueName must not throw (a late throw would fail the whole reply), and
+  // its length is capped like the booking form's own venue title.
+  args = {
+    ...args,
+    venueName: String(args.venueName ?? "").trim().slice(
+      0,
+      MAX_VENUE_TITLE_CHARS,
+    ),
+  };
 
   const statedPartySize = Number.isInteger(args.partySize) &&
       args.partySize! > 0
@@ -2121,7 +2131,7 @@ async function checkSeatAvailability(
     // matching the first venue with that common word in its name.
     const nameWords = [
       ...new Set(
-        args.venueName
+        String(args.venueName ?? "")
           .toLowerCase()
           .split(/\s+/)
           .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ""))
@@ -2950,6 +2960,11 @@ interface BookingRequest {
   note?: string;
 }
 
+const MAX_VENUE_TITLE_CHARS = 120;
+
+// Tool calls run per diner message (see the round 1 loop).
+const MAX_TOOL_CALLS = 4;
+
 function parseBookingRequest(raw: unknown): BookingRequest | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
@@ -2960,7 +2975,10 @@ function parseBookingRequest(raw: unknown): BookingRequest | null {
     ? r.time
     : undefined;
   return {
-    venueTitle: r.venueTitle.trim(),
+    // Capped like `note`: it goes into every prompt round and a
+    // transliteration call, so an uncapped title would bypass
+    // MAX_MESSAGE_CHARS. No real venue name comes close to this.
+    venueTitle: r.venueTitle.trim().slice(0, MAX_VENUE_TITLE_CHARS),
     partySize: Number.isInteger(partySize) && partySize >= 1 && partySize <= 50
       ? partySize
       : undefined,
@@ -2999,8 +3017,13 @@ serve(async (req) => {
   }
 
   // Set once this request has taken a message from the diner's daily
-  // quota; the catch below gives it back if no reply came of it.
+  // quota; the catch below gives it back if no reply came of it -- but only
+  // while no OpenAI call has been billed yet (usageLog is filled on every
+  // successful call). Refunding after a billed call would let a request
+  // that's made to fail late (an oversized round 2, a malformed tool
+  // argument) cost the operator money without ever using up the quota.
   let refundQuota: (() => Promise<unknown>) | null = null;
+  const usageLog: UsageEntry[] = [];
 
   try {
     const authHeader = req.headers.get("Authorization");
@@ -3131,7 +3154,6 @@ serve(async (req) => {
     // OpenAI call) and run while the database setup below happens, instead
     // of each adding ~1s in sequence. A failed translation falls back to
     // the original message rather than failing the whole reply.
-    const usageLog: UsageEntry[] = [];
     const translationPromise = translateToEnglish(
       message,
       openaiKey,
@@ -3208,9 +3230,17 @@ serve(async (req) => {
     // already include the message just saved — drop it by id either way
     // (and keep 19 earlier rows) before appending it once, in memory.
     const savedMessageId: string | undefined = savedMessage.data?.id;
+    // Stored diner messages are capped again here: MAX_MESSAGE_CHARS is
+    // only checked on the request body, so a row that got into the table
+    // some other way must not stuff an essay into every OpenAI call.
     const earlierRows = rowsOrEmpty<HistoryRow>(historyResult.data)
       .filter((m) => m.id !== savedMessageId)
       .slice(0, 19)
+      .map((m) =>
+        m.role === "user" && typeof m.content === "string"
+          ? { ...m, content: m.content.slice(0, MAX_MESSAGE_CHARS) }
+          : m
+      )
       .reverse();
     const historyRows: HistoryRow[] = [
       ...earlierRows,
@@ -3427,7 +3457,14 @@ Rules for booking:
       "round1",
     );
     const round1Message = round1.choices?.[0]?.message ?? {};
-    const toolCalls = round1Message.tool_calls ?? [];
+    // At most MAX_TOOL_CALLS tools run per message: each search costs an
+    // embedding plus a relevance check, and every result is fed into
+    // round 2, so an uncapped list would let one quota unit fan out into
+    // dozens of billed calls.
+    const toolCalls = (round1Message.tool_calls ?? []).slice(
+      0,
+      MAX_TOOL_CALLS,
+    );
     const toolCallLog: {
       name: string;
       args: Record<string, unknown>;
@@ -3715,7 +3752,9 @@ Rules for booking:
             askFirstHint + freshnessHint + formatSection).trimStart(),
         },
         ...history,
-        round1Message,
+        // Only the tool calls that actually ran (see MAX_TOOL_CALLS):
+        // OpenAI rejects a tool_call_id that has no matching tool message.
+        { ...round1Message, tool_calls: toolCalls },
         ...toolResultMessages,
       ];
 
@@ -3932,7 +3971,7 @@ Rules for booking:
     );
   } catch (err) {
     console.error(`ai-chat failed: ${String(err)}`);
-    if (refundQuota) {
+    if (refundQuota && usageLog.length === 0) {
       await refundQuota().catch((refundErr) =>
         console.error(`quota refund failed: ${String(refundErr)}`)
       );
