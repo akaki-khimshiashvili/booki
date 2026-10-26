@@ -194,8 +194,116 @@ class BookingRepository {
           },
       ]);
     } on PostgrestException catch (e) {
+      throw _bookingItemsFailure(e);
+    }
+  }
+
+  /// guard_booking_item refuses a dish the venue marked unavailable today
+  /// (20261026120000_dish_sold_out_today.sql) -- tagged so the booking
+  /// sheet can tell the diner instead of a generic failure.
+  static AppFailure _bookingItemsFailure(PostgrestException e) => AppFailure(
+    e.message,
+    code: e.message.startsWith('dish_unavailable')
+        ? 'dish_unavailable'
+        : e.code,
+  );
+
+  /// Dish ids [venueId] has marked unavailable today in booki-partner's
+  /// Menu tab. A row only counts on the Georgian day it was marked (see
+  /// the venue_dish_sold_out migration), so yesterday's are ignored --
+  /// that's what puts every dish back on the menu at midnight.
+  Future<Set<String>> fetchSoldOutDishIds(String venueId) async {
+    try {
+      final data = await _client
+          .from('venue_dish_sold_out')
+          .select('dish_id')
+          .eq('venue_id', venueId)
+          .eq('sold_out_on', _tbilisiTodayDate());
+      return {
+        for (final row in (data as List).cast<Map<String, dynamic>>())
+          row['dish_id'] as String,
+      };
+    } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }
+  }
+
+  /// [fetchSoldOutDishIds], re-read whenever the venue switches a dish on
+  /// or off and again when the day changes in Georgia. Any realtime event
+  /// just triggers a re-read: a DELETE only carries the dish id, so it
+  /// can't be filtered by venue.
+  Stream<Set<String>> watchSoldOutDishIds(String venueId) {
+    late final StreamController<Set<String>> controller;
+    RealtimeChannel? channel;
+    Timer? dayTimer;
+
+    Future<void> refresh() async {
+      try {
+        final ids = await fetchSoldOutDishIds(venueId);
+        if (!controller.isClosed) controller.add(ids);
+      } catch (e, st) {
+        if (!controller.isClosed) controller.addError(e, st);
+      }
+    }
+
+    void onChange(PostgresChangePayload _) => refresh();
+
+    controller = StreamController<Set<String>>.broadcast(
+      onListen: () {
+        refresh();
+        final venueFilter = PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'venue_id',
+          value: venueId,
+        );
+        channel = _client
+            .channel('dish-sold-out-$venueId')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.insert,
+              schema: 'public',
+              table: 'venue_dish_sold_out',
+              filter: venueFilter,
+              callback: onChange,
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.update,
+              schema: 'public',
+              table: 'venue_dish_sold_out',
+              filter: venueFilter,
+              callback: onChange,
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.delete,
+              schema: 'public',
+              table: 'venue_dish_sold_out',
+              callback: onChange,
+            )
+            .subscribe();
+        var day = _tbilisiTodayDate();
+        dayTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+          final today = _tbilisiTodayDate();
+          if (today != day) {
+            day = today;
+            refresh();
+          }
+        });
+      },
+      onCancel: () {
+        dayTimer?.cancel();
+        final ch = channel;
+        if (ch != null) _client.removeChannel(ch);
+      },
+    );
+
+    return controller.stream;
+  }
+
+  /// Today's date in Georgia as "YYYY-MM-DD", matching sold_out_on.
+  static String _tbilisiTodayDate() {
+    final now = toTbilisi(DateTime.now());
+    final month = now.month.toString().padLeft(2, '0');
+    final day = now.day.toString().padLeft(2, '0');
+    return '${now.year}-$month-$day';
   }
 
   /// [seatId]'s photos, in the order the venue arranged them (the first
@@ -263,7 +371,7 @@ class BookingRepository {
         },
       );
     } on PostgrestException catch (e) {
-      throw AppFailure(e.message, code: e.code);
+      throw _bookingItemsFailure(e);
     }
   }
 

@@ -63,6 +63,14 @@ class _DishDetailCardState extends ConsumerState<DishDetailCard> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final photoUrl = dish.photoUrl;
+    // Live: if the venue marks this dish unavailable while the card is
+    // open, adding it stops working right here too.
+    final soldOut =
+        ref
+            .watch(soldOutDishIdsProvider(widget.venueId))
+            .valueOrNull
+            ?.contains(dish.id) ??
+        false;
 
     return SafeArea(
       child: Center(
@@ -178,6 +186,16 @@ class _DishDetailCardState extends ConsumerState<DishDetailCard> {
                             ],
                           ),
                         ],
+                        if (soldOut) ...[
+                          const SizedBox(height: 16),
+                          Text(
+                            l10n.dishUnavailableToday,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colorScheme.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 20),
                         Row(
                           children: [
@@ -191,7 +209,7 @@ class _DishDetailCardState extends ConsumerState<DishDetailCard> {
                                 children: [
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
-                                    onPressed: _quantity > 1
+                                    onPressed: !soldOut && _quantity > 1
                                         ? () => setState(() => _quantity--)
                                         : null,
                                     icon: const Icon(
@@ -208,8 +226,9 @@ class _DishDetailCardState extends ConsumerState<DishDetailCard> {
                                   ),
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
-                                    onPressed: () =>
-                                        setState(() => _quantity++),
+                                    onPressed: soldOut
+                                        ? null
+                                        : () => setState(() => _quantity++),
                                     icon: const Icon(Icons.add_circle_outline),
                                   ),
                                 ],
@@ -219,7 +238,7 @@ class _DishDetailCardState extends ConsumerState<DishDetailCard> {
                             Expanded(
                               child: PressFeedback(
                                 child: FilledButton.icon(
-                                  onPressed: _add,
+                                  onPressed: soldOut ? null : _add,
                                   icon: const Icon(
                                     Icons.add_shopping_cart_outlined,
                                     size: 18,

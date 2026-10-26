@@ -253,6 +253,26 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
     final l10n = AppLocalizations.of(context)!;
     try {
       final repo = ref.read(bookingRepositoryProvider);
+      final venueId = widget.seat.venueId;
+      final cartNotifier = ref.read(cartProvider(venueId).notifier);
+      // Re-check the food against the venue's live menu before asking for
+      // the seat: a dish may have been marked unavailable since the menu
+      // was loaded. Anything sold out comes out of the cart and the request
+      // isn't sent, so the diner can look at the order again first.
+      if (ref.read(cartProvider(venueId)).isNotEmpty) {
+        final removed = cartNotifier.removeDishes(
+          await repo.fetchSoldOutDishIds(venueId),
+        );
+        if (removed.isNotEmpty) {
+          if (!mounted) return;
+          setState(
+            () => _error = l10n.bookingErrorDishesUnavailable(
+              removed.map((item) => item.dish.name).join(', '),
+            ),
+          );
+          return;
+        }
+      }
       final booking = await repo.createBooking(
         venueId: widget.seat.venueId,
         seatId: widget.seat.id,
@@ -273,16 +293,48 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
       // having failed. The cart is deliberately left untouched on
       // failure (not cleared) so the order isn't silently lost, and the
       // diner is told once the sheet closes.
-      final cart = ref.read(cartProvider(widget.seat.venueId));
+      final cart = ref.read(cartProvider(venueId));
       var foodOrderFailed = false;
       if (cart.isNotEmpty) {
         try {
           await repo.saveBookingItems(
             bookingId: booking.id,
-            venueId: widget.seat.venueId,
+            venueId: venueId,
             items: cart,
           );
-          ref.read(cartProvider(widget.seat.venueId).notifier).clear();
+          cartNotifier.clear();
+        } on AppFailure catch (e) {
+          if (e.code != 'dish_unavailable') {
+            foodOrderFailed = true;
+          } else {
+            // A dish sold out in the moment between the check above and
+            // the order (the database refused it). Withdraw the seat
+            // request -- it's still pending, so the diner can -- rather
+            // than leave them with a table but not the food they asked
+            // for, then show what ran out so they can send it again.
+            var withdrawn = false;
+            try {
+              await repo.deleteBooking(booking.id);
+              withdrawn = true;
+            } catch (_) {}
+            final removed = cartNotifier.removeDishes(
+              await repo
+                  .fetchSoldOutDishIds(venueId)
+                  .catchError((_) => <String>{}),
+            );
+            if (withdrawn) {
+              if (!mounted) return;
+              setState(
+                () => _error = removed.isEmpty
+                    ? l10n.bookingErrorSomeDishesUnavailable
+                    : l10n.bookingErrorDishesUnavailable(
+                        removed.map((item) => item.dish.name).join(', '),
+                      ),
+              );
+              return;
+            }
+            foodOrderFailed = true;
+          }
         } catch (_) {
           foodOrderFailed = true;
         }

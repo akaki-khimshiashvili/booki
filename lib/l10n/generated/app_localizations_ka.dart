@@ -1466,6 +1466,23 @@ class AppLocalizationsKa extends AppLocalizations {
       'მაგიდის მოთხოვნა გაიგზავნა, მაგრამ საკვების შეკვეთა ვერ შეინახა. შეგიძლიათ ხელახლა დაამატოთ ჯავშნიდან.';
 
   @override
+  String bookingErrorDishesUnavailable(String dishes) {
+    return '$dishes დღეს აღარ არის ხელმისაწვდომი და ამოიშალა თქვენი შეკვეთიდან. გადახედეთ შეკვეთას და ხელახლა გაგზავნეთ მოთხოვნა.';
+  }
+
+  @override
+  String get bookingErrorSomeDishesUnavailable =>
+      'თქვენი შეკვეთის ნაწილი დღეს აღარ არის ხელმისაწვდომი. გადახედეთ შეკვეთას და ხელახლა გაგზავნეთ მოთხოვნა.';
+
+  @override
+  String get dishUnavailableToday => 'დღეს მიუწვდომელია';
+
+  @override
+  String dishesRemovedFromCart(String dishes) {
+    return '$dishes ახლახან მიუწვდომელი გახდა და ამოიშალა თქვენი შეკვეთიდან';
+  }
+
+  @override
   String get completeProfileTitle => 'ბოლო ნაბიჯი';
 
   @override

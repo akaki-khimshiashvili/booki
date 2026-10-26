@@ -1456,6 +1456,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your table request was sent, but the food order couldn\'t be saved. You can add it again from your booking.';
 
   @override
+  String bookingErrorDishesUnavailable(String dishes) {
+    return '$dishes is no longer available today and was removed from your order. Check your order and send the request again.';
+  }
+
+  @override
+  String get bookingErrorSomeDishesUnavailable =>
+      'Part of your order is no longer available today. Check your order and send the request again.';
+
+  @override
+  String get dishUnavailableToday => 'Unavailable today';
+
+  @override
+  String dishesRemovedFromCart(String dishes) {
+    return '$dishes just became unavailable and was removed from your order';
+  }
+
+  @override
   String get completeProfileTitle => 'One last step';
 
   @override

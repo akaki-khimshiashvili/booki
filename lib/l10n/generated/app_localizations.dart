@@ -2582,6 +2582,30 @@ abstract class AppLocalizations {
   /// **'Your table request was sent, but the food order couldn\'t be saved. You can add it again from your booking.'**
   String get bookingErrorFoodOrder;
 
+  /// No description provided for @bookingErrorDishesUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'{dishes} is no longer available today and was removed from your order. Check your order and send the request again.'**
+  String bookingErrorDishesUnavailable(String dishes);
+
+  /// No description provided for @bookingErrorSomeDishesUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of your order is no longer available today. Check your order and send the request again.'**
+  String get bookingErrorSomeDishesUnavailable;
+
+  /// No description provided for @dishUnavailableToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable today'**
+  String get dishUnavailableToday;
+
+  /// No description provided for @dishesRemovedFromCart.
+  ///
+  /// In en, this message translates to:
+  /// **'{dishes} just became unavailable and was removed from your order'**
+  String dishesRemovedFromCart(String dishes);
+
   /// No description provided for @completeProfileTitle.
   ///
   /// In en, this message translates to:

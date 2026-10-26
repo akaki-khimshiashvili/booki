@@ -244,7 +244,10 @@ class _MenuCategoryGroup extends StatelessWidget {
   }
 }
 
-class _MenuRow extends StatelessWidget {
+/// A dish the venue has marked unavailable today (booki-partner's Menu
+/// tab) stays listed, greyed out with an "Unavailable today" note, but
+/// can't be opened or added -- see [soldOutDishIdsProvider].
+class _MenuRow extends ConsumerWidget {
   final String venueId;
   final VenueDish dish;
 
@@ -261,10 +264,16 @@ class _MenuRow extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final photoUrl = dish.photoUrl;
+    final soldOut =
+        ref
+            .watch(soldOutDishIdsProvider(venueId))
+            .valueOrNull
+            ?.contains(dish.id) ??
+        false;
 
     return PressFeedback(
       scale: 0.98,
@@ -273,100 +282,119 @@ class _MenuRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () => _open(context),
+          onTap: soldOut ? null : () => _open(context),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: photoUrl != null
-                      ? Image(
-                          image: CachedNetworkImageProvider(photoUrl),
-                          width: 56,
-                          height: 56,
-                          fit: BoxFit.cover,
-                          loadingBuilder: (context, child, progress) {
-                            if (progress == null) return child;
-                            return AppShimmer(
-                              child: Container(
-                                width: 56,
-                                height: 56,
-                                color: colorScheme.surfaceContainerHigh,
-                              ),
-                            );
-                          },
-                          errorBuilder: (_, _, _) =>
-                              _MenuRow._placeholderThumb(colorScheme),
-                        )
-                      : _MenuRow._placeholderThumb(colorScheme),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        dish.name,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (dish.description != null &&
-                          dish.description!.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          dish.description!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ],
+            child: Opacity(
+              opacity: soldOut ? 0.5 : 1,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: photoUrl != null
+                        ? Image(
+                            image: CachedNetworkImageProvider(photoUrl),
+                            width: 56,
+                            height: 56,
+                            fit: BoxFit.cover,
+                            loadingBuilder: (context, child, progress) {
+                              if (progress == null) return child;
+                              return AppShimmer(
+                                child: Container(
+                                  width: 56,
+                                  height: 56,
+                                  color: colorScheme.surfaceContainerHigh,
+                                ),
+                              );
+                            },
+                            errorBuilder: (_, _, _) =>
+                                _MenuRow._placeholderThumb(colorScheme),
+                          )
+                        : _MenuRow._placeholderThumb(colorScheme),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (dish.price != null)
-                      Text(
-                        AppLocalizations.of(context)!.priceGel('${dish.price}'),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    if (dish.avgPrepMinutes != null) ...[
-                      const SizedBox(height: 3),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.schedule_outlined,
-                            size: 13,
-                            color: colorScheme.onSurfaceVariant,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          dish.name,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
                           ),
-                          const SizedBox(width: 3),
+                        ),
+                        if (soldOut) ...[
+                          const SizedBox(height: 2),
                           Text(
-                            AppLocalizations.of(
-                              context,
-                            )!.prepMinutes(dish.avgPrepMinutes!),
+                            AppLocalizations.of(context)!.dishUnavailableToday,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                        if (dish.description != null &&
+                            dish.description!.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            dish.description!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
-                      ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (dish.price != null)
+                        Text(
+                          AppLocalizations.of(
+                            context,
+                          )!.priceGel('${dish.price}'),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      if (dish.avgPrepMinutes != null) ...[
+                        const SizedBox(height: 3),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.schedule_outlined,
+                              size: 13,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              AppLocalizations.of(
+                                context,
+                              )!.prepMinutes(dish.avgPrepMinutes!),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
-                  ],
-                ),
-                const SizedBox(width: 8),
-                _AddToCartButton(venueId: venueId, dish: dish),
-              ],
+                  ),
+                  const SizedBox(width: 8),
+                  _AddToCartButton(
+                    venueId: venueId,
+                    dish: dish,
+                    soldOut: soldOut,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -398,12 +426,23 @@ class _MenuRow extends StatelessWidget {
 class _AddToCartButton extends ConsumerWidget {
   final String venueId;
   final VenueDish dish;
+  final bool soldOut;
 
-  const _AddToCartButton({required this.venueId, required this.dish});
+  const _AddToCartButton({
+    required this.venueId,
+    required this.dish,
+    required this.soldOut,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
+    if (soldOut) {
+      return Padding(
+        padding: const EdgeInsets.all(6),
+        child: Icon(Icons.block, size: 18, color: colorScheme.onSurfaceVariant),
+      );
+    }
     return PressFeedback(
       child: Material(
         color: colorScheme.primary,
@@ -436,6 +475,9 @@ class _CartButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Sits on every menu, so a dish that sells out while the diner is
+    // browsing leaves their cart right away.
+    watchSoldOutDishes(ref, context, venueId);
     final cart = ref.watch(cartProvider(venueId));
     final colorScheme = Theme.of(context).colorScheme;
     final count = cart.totalQuantity;

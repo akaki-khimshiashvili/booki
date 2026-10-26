@@ -159,6 +159,9 @@ class FoodOrderPrompt extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    // The booking sheet's own view of the order: drop anything the venue
+    // marks unavailable while the diner is still picking a seat/time.
+    watchSoldOutDishes(ref, context, venueId);
     final cart = ref.watch(cartProvider(venueId));
 
     void open() {

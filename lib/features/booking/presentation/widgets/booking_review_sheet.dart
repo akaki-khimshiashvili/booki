@@ -70,6 +70,9 @@ class BookingReviewSheet extends ConsumerWidget {
     // Live, not a one-time read: if the diner backs out of this sheet to
     // add/remove a dish and reopens it, the total here should reflect
     // that, not whatever the cart looked like on first open.
+    // A dish that sells out while this receipt is open drops off it,
+    // so the diner never confirms an order the venue can't make.
+    watchSoldOutDishes(ref, context, seat.venueId);
     final cart = ref.watch(cartProvider(seat.venueId));
 
     return SafeArea(

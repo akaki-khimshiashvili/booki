@@ -41,6 +41,9 @@ class CartReviewSheet extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    // Takes a dish out of the order (and says so) the moment the venue
+    // marks it unavailable today.
+    watchSoldOutDishes(ref, context, venueId);
     final cart = ref.watch(cartProvider(venueId));
 
     return SafeArea(
