@@ -536,7 +536,7 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
     // This seat's whole schedule (every other pending/confirmed booking on
     // it) -- drives both the reserved-times heads-up below and, more
     // load-bearing, which of the wheel's time slots are actually pickable
-    // (see isTimeAvailable and _TimeSlotPicker). A seat can carry several
+    // (see isTimeAvailable and TimeSlotPicker). A seat can carry several
     // bookings across a day now (see the turnover rule in
     // booking_window.dart), so this shows *whichever* of them exist --
     // pending or confirmed -- rather than gating the whole form on the
@@ -694,7 +694,7 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
             ),
           )
         else
-          _TimeSlotPicker(
+          TimeSlotPicker(
             times: availableTimes,
             selected: _pickedTime,
             onSelect: _selectTime,
@@ -745,26 +745,31 @@ String _formatClock(DateTime dt) =>
 /// option to scroll past -- it just isn't in the list, so there's nothing
 /// to land on that the Request button would then refuse anyway. Every
 /// option here is valid by construction.
-class _TimeSlotPicker extends StatefulWidget {
+@visibleForTesting
+class TimeSlotPicker extends StatefulWidget {
   final List<DateTime?> times;
   final DateTime? selected;
   final ValueChanged<DateTime?> onSelect;
 
-  const _TimeSlotPicker({
+  const TimeSlotPicker({
+    super.key,
     required this.times,
     required this.selected,
     required this.onSelect,
   });
 
   @override
-  State<_TimeSlotPicker> createState() => _TimeSlotPickerState();
+  State<TimeSlotPicker> createState() => TimeSlotPickerState();
 }
 
-class _TimeSlotPickerState extends State<_TimeSlotPicker> {
+class TimeSlotPickerState extends State<TimeSlotPicker> {
   static const _itemExtent = 40.0;
 
   late FixedExtentScrollController _controller;
   late int _selectedIndex;
+  // True while didUpdateWidget's deferred jump moves the wheel, so the
+  // onSelectedItemChanged it fires isn't reported back as a diner's pick.
+  bool _syncingToParent = false;
 
   int _indexOf(DateTime? time) {
     for (final (i, t) in widget.times.indexed) {
@@ -782,17 +787,29 @@ class _TimeSlotPickerState extends State<_TimeSlotPicker> {
   }
 
   @override
-  void didUpdateWidget(covariant _TimeSlotPicker oldWidget) {
+  void didUpdateWidget(covariant TimeSlotPicker oldWidget) {
     super.didUpdateWidget(oldWidget);
     // The available-times list shifts as real time passes, or as other
     // requests come and go (e.g. the sheet stays open across a 30-minute
     // boundary, or someone else's pending request resolves) -- keep the
     // wheel lined up with whatever's actually selected rather than
     // silently drifting.
+    //
+    // The jump waits a frame: jumping fires onSelectedItemChanged
+    // synchronously, and this runs mid-build -- a setState here (ours, or
+    // the sheet's via onSelect) throws "setState() called during build".
+    // That's exactly what happened when the AI chat's card opened the
+    // sheet with a pre-picked time.
     final target = _indexOf(widget.selected);
     if (target != _selectedIndex) {
       _selectedIndex = target;
-      if (_controller.hasClients) _controller.jumpToItem(target);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_controller.hasClients) return;
+        if (_controller.selectedItem == _selectedIndex) return;
+        _syncingToParent = true;
+        _controller.jumpToItem(_selectedIndex);
+        _syncingToParent = false;
+      });
     }
   }
 
@@ -841,6 +858,7 @@ class _TimeSlotPickerState extends State<_TimeSlotPicker> {
             backgroundColor: Colors.transparent,
             selectionOverlay: const SizedBox.shrink(),
             onSelectedItemChanged: (index) {
+              if (_syncingToParent) return;
               HapticsService.tap();
               setState(() => _selectedIndex = index);
               widget.onSelect(widget.times[index]);

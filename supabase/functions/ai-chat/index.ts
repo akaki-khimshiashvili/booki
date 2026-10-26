@@ -3087,7 +3087,9 @@ serve(async (req) => {
     // otherwise anyone holding another diner's conversation id could load
     // that history into the model and append to it. Checked before any
     // OpenAI call so a rejected request costs nothing. Someone else's
-    // conversation and one that doesn't exist get the same answer.
+    // conversation, one that doesn't exist, and an archived one (past the
+    // diner's newest 10, text erased -- see keep_last_10_chats) all get
+    // the same answer; the app then starts a new conversation.
     if (conversationId != null) {
       const { data: ownedConversation } = typeof conversationId === "string"
         ? await adminClient
@@ -3095,6 +3097,7 @@ serve(async (req) => {
           .select("id")
           .eq("id", conversationId)
           .eq("user_id", user.id)
+          .is("archived_at", null)
           .maybeSingle()
         : { data: null };
       if (!ownedConversation) {

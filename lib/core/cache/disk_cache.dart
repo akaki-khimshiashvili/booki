@@ -82,10 +82,18 @@ class DiskCache {
     } catch (_) {}
   }
 
-  /// Removes every saved response whose key starts with [prefix].
-  static Future<void> removePrefix(String prefix) => _removeWhere(
-    (name) => name.startsWith(_fileName(prefix).replaceAll('.json', '')),
-  );
+  /// Removes every saved response whose key starts with [prefix], other
+  /// than the keys in [except].
+  static Future<void> removePrefix(
+    String prefix, {
+    Iterable<String> except = const [],
+  }) {
+    final keep = except.map(_fileName).toSet();
+    final start = _fileName(prefix).replaceAll('.json', '');
+    return _removeWhere(
+      (name) => name.startsWith(start) && !keep.contains(name),
+    );
+  }
 
   /// Wipes everything saved for the signed-in diner (profile, chats).
   static Future<void> clearUserData() =>
@@ -139,10 +147,15 @@ class DiskCache {
 ///
 /// If the fetch fails but a saved copy was shown, the error is swallowed
 /// (the screen keeps working offline); with nothing saved, it's rethrown.
+///
+/// [refresh] false trusts the saved copy outright: it's emitted and the
+/// server isn't asked at all. Only fetches when nothing usable is saved —
+/// for data the caller itself drops from the cache whenever it changes.
 Stream<T> cachedQuery<T>({
   required String key,
   required Future<Object?> Function() fetch,
   required T Function(Object? raw) parse,
+  bool refresh = true,
 }) async* {
   final saved = await DiskCache.read(key);
   var showedSaved = false;
@@ -160,6 +173,7 @@ Stream<T> cachedQuery<T>({
       yield value;
     }
   }
+  if (showedSaved && !refresh) return;
 
   final Object? raw;
   try {

@@ -330,6 +330,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
         _sending = false;
       });
       if (result.quota case final quota?) _setQuota(quota);
+      final userId = ref.read(currentUserIdProvider);
+      if (userId != null) {
+        await repo.conversationChanged(userId, result.conversationId);
+      }
       ref.invalidate(conversationsProvider);
       _scrollToBottom();
       _maybeAskForRating();

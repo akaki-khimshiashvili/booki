@@ -257,56 +257,51 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard>
                       venueTitle: info.venueTitle,
                     ),
                     const SizedBox(height: 10),
-                    // Side by side, not stacked — the AI's pick and "find
-                    // one yourself" are both first-class ways to finish
-                    // booking, not a primary action plus a fine-print
-                    // afterthought underneath it.
-                    Row(
-                      children: [
-                        Expanded(
-                          child: PressFeedback(
-                            child: OutlinedButton.icon(
-                              onPressed: () {
-                                HapticsService.tap();
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => BookingScreen(
-                                      venueId: info.venueId,
-                                      venueTitle: info.venueTitle,
-                                    ),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(
-                                Icons.grid_view_outlined,
-                                size: 17,
-                              ),
-                              label: Text(
-                                l10n.browseAllSeatsButton,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                    // Stacked, full width: side by side, each label got
+                    // half the card and both Georgian ones were cut off
+                    // mid-word. Booking this table comes first; finding
+                    // one yourself is the quieter way out under it.
+                    PressFeedback(
+                      child: FilledButton.icon(
+                        onPressed: _openBookingSheet,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(46),
+                        ),
+                        icon: const Icon(
+                          Icons.event_available_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          l10n.aiSeatSuggestionButton,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    PressFeedback(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          HapticsService.tap();
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => BookingScreen(
+                                venueId: info.venueId,
+                                venueTitle: info.venueTitle,
                               ),
                             ),
-                          ),
+                          );
+                        },
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(46),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: PressFeedback(
-                            child: FilledButton.icon(
-                              onPressed: _openBookingSheet,
-                              icon: const Icon(
-                                Icons.event_available_outlined,
-                                size: 18,
-                              ),
-                              label: Text(
-                                l10n.aiSeatSuggestionButton,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
+                        icon: const Icon(Icons.grid_view_outlined, size: 17),
+                        label: Text(
+                          l10n.browseAllSeatsButton,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ],
+                      ),
                     ),
                   ],
                 ],
@@ -320,8 +315,7 @@ class _SuggestedSeatCardState extends ConsumerState<SuggestedSeatCard>
 }
 
 /// The card's top when the seat has no photos: a slim primary-tinted strip
-/// with the AI sparkle -- same "this came from the AI" language as the app
-/// bar icon and the search bar's sparkle.
+/// with just the "suggested table" label -- no sparkle icon.
 class _AiPickStrip extends StatelessWidget {
   final String label;
 
@@ -335,23 +329,15 @@ class _AiPickStrip extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
       color: colorScheme.primary.withValues(alpha: 0.10),
-      child: Row(
-        children: [
-          Icon(Icons.auto_awesome, size: 14, color: colorScheme.primary),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              label.toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.6,
-                color: colorScheme.primary,
-              ),
-            ),
-          ),
-        ],
+      child: Text(
+        label.toUpperCase(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.labelSmall?.copyWith(
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.6,
+          color: colorScheme.primary,
+        ),
       ),
     );
   }
@@ -401,7 +387,6 @@ class _PhotoHeader extends StatelessWidget {
               top: 10,
               left: 10,
               child: _OverlayPill(
-                icon: Icons.auto_awesome,
                 label: l10n.aiSeatSuggestionLabel,
                 textStyle: theme.textTheme.labelSmall,
               ),
@@ -424,13 +409,13 @@ class _PhotoHeader extends StatelessWidget {
   }
 }
 
-/// Dark translucent icon+label pill laid over a photo.
+/// Dark translucent label pill laid over a photo, with an optional icon.
 class _OverlayPill extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
   final String label;
   final TextStyle? textStyle;
 
-  const _OverlayPill({required this.icon, required this.label, this.textStyle});
+  const _OverlayPill({this.icon, required this.label, this.textStyle});
 
   @override
   Widget build(BuildContext context) {
@@ -443,8 +428,10 @@ class _OverlayPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: Colors.white),
-          const SizedBox(width: 5),
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: Colors.white),
+            const SizedBox(width: 5),
+          ],
           Text(
             label,
             style: textStyle?.copyWith(

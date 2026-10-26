@@ -15,12 +15,24 @@ class ChatRepository {
   static String _conversationKey(String userId, String conversationId) =>
       '${DiskCache.userPrefix}${userId}_chat_$conversationId';
 
+  /// The database keeps each diner's 10 most recently used chats and
+  /// archives the rest (see migration keep_last_10_chats); the device
+  /// keeps the same 10.
+  static const maxSavedChats = 10;
+
+  // Users whose chat list has been checked with the server since the app
+  // started. After that the saved list is trusted until a chat changes
+  // (conversationChanged) — another device's new chats show up on the
+  // next launch.
+  final _listSyncedUsers = <String>{};
+
   Future<Object?> _conversationsRaw() async {
     try {
       return await _client
           .from('chat_conversations')
           .select('id, title, updated_at')
-          .order('updated_at', ascending: false);
+          .order('updated_at', ascending: false)
+          .limit(maxSavedChats);
     } on PostgrestException catch (e) {
       throw AppFailure(e.message, code: e.code);
     }
@@ -37,13 +49,37 @@ class ChatRepository {
   Future<List<ChatConversationSummary>> fetchConversations() async =>
       _parseConversations(await _conversationsRaw());
 
-  /// The diner's past conversations: the saved list first, then fresh.
+  /// The diner's past conversations: the saved list, checked with the
+  /// server once per app launch and again after a chat changes. Each
+  /// check also deletes the saved copy of any chat that's no longer in
+  /// the list (archived as the 11th, or deleted on another device).
   Stream<List<ChatConversationSummary>> watchConversations(String userId) =>
       cachedQuery(
         key: _conversationsKey(userId),
-        fetch: _conversationsRaw,
+        refresh: !_listSyncedUsers.contains(userId),
+        fetch: () async {
+          final raw = await _conversationsRaw();
+          _listSyncedUsers.add(userId);
+          await DiskCache.removePrefix(
+            _conversationKey(userId, ''),
+            except: [
+              for (final c in _parseConversations(raw))
+                _conversationKey(userId, c.id),
+            ],
+          );
+          return raw;
+        },
         parse: _parseConversations,
       );
+
+  /// Call after a message is sent in [conversationId] (new or existing):
+  /// its saved copy is out of date, and the list's order/titles may be.
+  /// Dropping the copy means the next open fetches it once, then it's
+  /// served from the device again.
+  Future<void> conversationChanged(String userId, String conversationId) {
+    _listSyncedUsers.remove(userId);
+    return forgetConversation(userId, conversationId);
+  }
 
   /// Drops the saved conversation list, so the next load is fresh — used
   /// after a delete, so the removed chat doesn't flash back from it.
@@ -71,11 +107,14 @@ class ChatRepository {
 
   /// A past conversation with everything needed to redraw it — its
   /// messages and the venue cards they recommended — saved on the device
-  /// as one piece: the saved copy first (instant, offline), then fresh.
+  /// as one piece. Fetched only when there's no saved copy: a chat only
+  /// changes when this diner sends to it, and that drops the copy (see
+  /// [conversationChanged]).
   Stream<({List<StoredChatMessage> messages, List<RecommendedVenue> venues})>
   watchConversation({required String userId, required String conversationId}) =>
       cachedQuery(
         key: _conversationKey(userId, conversationId),
+        refresh: false,
         fetch: () async {
           final messages = await _messagesRaw(conversationId);
           final ids = _parseMessages(
@@ -304,6 +343,17 @@ class ChatRepository {
         quota: quotaJson != null ? ChatQuota.fromJson(quotaJson) : null,
       );
     } on FunctionException catch (e) {
+      // The open chat was archived meanwhile (it fell out of the newest
+      // 10 because chats were started on another device): carry on in a
+      // new conversation rather than failing every message from here on.
+      if (e.status == 404 && conversationId != null) {
+        return sendMessage(
+          message: message,
+          languageCode: languageCode,
+          maxResults: maxResults,
+          bookingRequest: bookingRequest,
+        );
+      }
       if (e.status == 429) {
         final details = e.details;
         final quotaJson = details is Map ? details['quota'] : null;
