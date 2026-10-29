@@ -127,6 +127,8 @@ interface RecommendedVenueMessageRow {
 interface VenueDetailsRow {
   id: string;
   title: string;
+  title_en: string | null;
+  title_ka: string | null;
   description: string | null;
   primary_category: string;
   price_tier: string | null;
@@ -668,6 +670,10 @@ interface VenueResult {
   // `summary`, so these stay hidden from it like every other "_" key.
   _ratingAvg: number;
   _ratingCount: number;
+  // The venue's English / Georgian names, for the app's card to show the
+  // one matching the diner's language (`title` is the fallback name).
+  _titleEn: string | null;
+  _titleKa: string | null;
   // For the price check on the reply; stripped before the model sees it
   // (every key starting with "_" is).
   _menuPrices?: number[];
@@ -903,7 +909,7 @@ async function describeVenues(
     adminClient
       .from("venues")
       .select(
-        "id, title, description, primary_category, price_tier, address_line, rating_avg, rating_count, story, atmosphere_description, specialization_text, avg_wait_time_minutes",
+        "id, title, title_en, title_ka, description, primary_category, price_tier, address_line, rating_avg, rating_count, story, atmosphere_description, specialization_text, avg_wait_time_minutes",
       )
       .in("id", venueIds)
       .eq("is_active", true),
@@ -991,7 +997,13 @@ async function describeVenues(
   const venuesOut: VenueResult[] = orderedVenues.map((v) => {
     const coverMedia = media.find((item) => item.venue_id === v.id);
     const coords = coordinates.find((item) => item.venue_id === v.id);
-    const summary = `${v.title} (${v.primary_category}, ${
+    // Diners may know a venue by either name, so the model gets both.
+    const otherName = [v.title_en, v.title_ka].find((name) =>
+      name && name !== v.title
+    );
+    const summary = `${v.title}${
+      otherName ? ` (also called ${otherName})` : ""
+    } (${v.primary_category}, ${
       v.price_tier ?? "price not specified"
     }): ${v.story ?? v.description ?? ""} ${v.atmosphere_description ?? ""}${
       v.specialization_text ? ` Specializes in: ${v.specialization_text}.` : ""
@@ -1023,6 +1035,8 @@ async function describeVenues(
       longitude: coords?.longitude ?? null,
       _ratingAvg: Number(v.rating_avg ?? 0),
       _ratingCount: v.rating_count ?? 0,
+      _titleEn: v.title_en,
+      _titleKa: v.title_ka,
       _menuPrices: dishes
         .filter((dish) => dish.venue_id === v.id && dish.price != null)
         .map((dish) => Number(dish.price)),
@@ -3877,7 +3891,11 @@ Rules for booking:
     const matchedVenueIds = searchResult?.venues.map((v) => v.id) ?? [];
     const recommendedVenues = (searchResult?.venues ?? []).map((v) => ({
       id: v.id,
-      title: v.title,
+      title: (languageCode === "ka"
+        ? v._titleKa ?? v._titleEn
+        : v._titleEn ?? v._titleKa) ?? v.title,
+      titleEn: v._titleEn,
+      titleKa: v._titleKa,
       coverImagePath: v.coverImagePath,
       latitude: v.latitude,
       longitude: v.longitude,

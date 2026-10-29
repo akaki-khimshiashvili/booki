@@ -111,7 +111,11 @@ class ChatRepository {
   /// changes when this diner sends to it, and that drops the copy (see
   /// [conversationChanged]).
   Stream<({List<StoredChatMessage> messages, List<RecommendedVenue> venues})>
-  watchConversation({required String userId, required String conversationId}) =>
+  watchConversation({
+    required String userId,
+    required String conversationId,
+    required String languageCode,
+  }) =>
       cachedQuery(
         key: _conversationKey(userId, conversationId),
         refresh: false,
@@ -128,7 +132,10 @@ class ChatRepository {
             messages: _parseMessages(map['messages']),
             venues: (map['venues'] as List)
                 .map(
-                  (v) => RecommendedVenue.fromJson(v as Map<String, dynamic>),
+                  (v) => RecommendedVenue.fromJson(
+                    v as Map<String, dynamic>,
+                    languageCode: languageCode,
+                  ),
                 )
                 .toList(),
           );
@@ -198,8 +205,12 @@ class ChatRepository {
 
   /// Reconstructs venue cards for previously recommended venues (used when
   /// reopening a chat from history, where only the venue ids are stored).
-  Future<List<RecommendedVenue>> fetchVenuesByIds(List<String> ids) async =>
-      (await _venuesByIdsRaw(ids)).map(RecommendedVenue.fromJson).toList();
+  Future<List<RecommendedVenue>> fetchVenuesByIds(
+    List<String> ids, {
+    required String languageCode,
+  }) async => (await _venuesByIdsRaw(ids))
+      .map((v) => RecommendedVenue.fromJson(v, languageCode: languageCode))
+      .toList();
 
   /// [fetchVenuesByIds] as plain JSON maps in [RecommendedVenue.fromJson]'s
   /// shape, so they can be saved on the device with the conversation.
@@ -208,7 +219,7 @@ class ChatRepository {
     try {
       final venuesData = await _client
           .from('venues')
-          .select('id, title, rating_avg, rating_count')
+          .select('id, title, title_en, title_ka, rating_avg, rating_count')
           .inFilter('id', ids);
       final mediaData = await _client
           .from('media')
@@ -242,6 +253,9 @@ class ChatRepository {
             return <String, dynamic>{
               'id': id,
               'title': v['title'] as String? ?? '',
+              // Both names are saved, so the card follows a language switch.
+              'titleEn': v['title_en'] as String?,
+              'titleKa': v['title_ka'] as String?,
               'coverImagePath': mediaByVenueId[id],
               'latitude': (coords?['latitude'] as num?)?.toDouble(),
               'longitude': (coords?['longitude'] as num?)?.toDouble(),
@@ -331,7 +345,12 @@ class ChatRepository {
         conversationId: data['conversationId'] as String,
         reply: data['reply'] as String,
         venues: venuesJson
-            .map((v) => RecommendedVenue.fromJson(v as Map<String, dynamic>))
+            .map(
+              (v) => RecommendedVenue.fromJson(
+                v as Map<String, dynamic>,
+                languageCode: languageCode,
+              ),
+            )
             .toList(),
         suggestedSeat: suggestedSeatJson != null
             ? SuggestedSeatInfo.fromJson(suggestedSeatJson)

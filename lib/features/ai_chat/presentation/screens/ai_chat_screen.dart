@@ -588,10 +588,15 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     final userId = ref.read(currentUserIdProvider);
     if (userId == null) return;
     final repo = ref.read(chatRepositoryProvider);
+    final locale = ref.read(localeControllerProvider) ?? const Locale('en');
     var firstLoad = true;
 
     _historySubscription = repo
-        .watchConversation(userId: userId, conversationId: chatId)
+        .watchConversation(
+          userId: userId,
+          conversationId: chatId,
+          languageCode: locale.languageCode,
+        )
         .listen(
           (conversation) {
             if (!mounted || _conversationId != chatId) return;

@@ -1,5 +1,6 @@
 // lib/features/ai_chat/data/chat_models.dart
 import '../../../core/config/supabase_config.dart';
+import '../../../core/utils/venue_title.dart';
 import '../../booking/data/seat_model.dart';
 
 class ChatConversationSummary {
@@ -75,10 +76,20 @@ class RecommendedVenue {
     this.longitude,
   });
 
-  factory RecommendedVenue.fromJson(Map<String, dynamic> json) {
+  /// [languageCode] picks between `titleEn` / `titleKa` when the JSON has
+  /// them (the ai-chat function and [ChatRepository] send both); `title`
+  /// is the fallback, and all that conversations saved earlier carry.
+  factory RecommendedVenue.fromJson(
+    Map<String, dynamic> json, {
+    String languageCode = 'en',
+  }) {
     return RecommendedVenue(
       id: json['id'] as String,
-      title: json['title'] as String? ?? '',
+      title: localizedVenueTitle({
+        'title': json['title'],
+        'title_en': json['titleEn'],
+        'title_ka': json['titleKa'],
+      }, languageCode),
       coverImagePath: json['coverImagePath'] as String?,
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),

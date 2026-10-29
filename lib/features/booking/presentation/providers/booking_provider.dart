@@ -1,6 +1,8 @@
 // lib/features/booking/presentation/providers/booking_provider.dart
 import 'dart:async';
+import 'package:flutter/material.dart'; // for Locale
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/providers/locale_provider.dart';
 import '../../data/booking_item_model.dart';
 import '../../data/booking_model.dart';
 import '../../data/booking_repository.dart';
@@ -50,8 +52,10 @@ final myBookingsProvider = StreamProvider.autoDispose<List<BookingWithDetails>>(
   (ref) {
     // Resubscribes for whoever is signed in now (empty for a guest).
     ref.watch(currentUserIdProvider);
+    // ...and again on a language switch, for the venue names.
+    final locale = ref.watch(localeControllerProvider) ?? const Locale('en');
     final repo = ref.watch(bookingRepositoryProvider);
-    return repo.watchMyBookings();
+    return repo.watchMyBookings(languageCode: locale.languageCode);
   },
 );
 

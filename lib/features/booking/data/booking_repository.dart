@@ -5,6 +5,7 @@ import '../../../core/config/supabase_config.dart';
 import '../../../core/error/failure.dart';
 import '../../../core/utils/booking_window.dart';
 import '../../../core/utils/tbilisi_time.dart';
+import '../../../core/utils/venue_title.dart';
 import 'booking_item_model.dart';
 import 'booking_model.dart';
 import 'cart_item.dart';
@@ -394,7 +395,9 @@ class BookingRepository {
   /// embedded in the same PostgREST select and is fetched as a second
   /// batched query instead, same pattern as
   /// ChatRepository.fetchVenuesByIds.
-  Future<List<BookingWithDetails>> fetchMyBookings() async {
+  Future<List<BookingWithDetails>> fetchMyBookings({
+    required String languageCode,
+  }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return [];
     try {
@@ -402,7 +405,7 @@ class BookingRepository {
       final data = await _client
           .from('bookings')
           .select(
-            'id, seat_id, venue_id, party_size, start_time, end_time, status, feedback_prompted_at, decline_reason, decline_note, guest_confirmed_at, seats(name, floor), venues(title)',
+            'id, seat_id, venue_id, party_size, start_time, end_time, status, feedback_prompted_at, decline_reason, decline_note, guest_confirmed_at, seats(name, floor), venues(title, title_en, title_ka)',
           )
           .eq('user_id', userId)
           .isFilter('hidden_by_customer_at', null)
@@ -431,6 +434,11 @@ class BookingRepository {
         final venue = row['venues'] as Map<String, dynamic>?;
         if (venue != null) {
           venue['cover_image_path'] = coverPathByVenueId[row['venue_id']];
+          venue['title'] = localizedVenueTitle(
+            venue,
+            languageCode,
+            fallback: 'Venue',
+          );
         }
         return BookingWithDetails.fromJson(row);
       }).toList();
@@ -530,7 +538,9 @@ class BookingRepository {
   /// Re-runs [fetchMyBookings] on load and whenever any of the user's
   /// bookings change, via a raw realtime channel (not `.stream()`, since
   /// that convenience wrapper can't carry the venue/seat join above).
-  Stream<List<BookingWithDetails>> watchMyBookings() {
+  Stream<List<BookingWithDetails>> watchMyBookings({
+    required String languageCode,
+  }) {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return Stream.value(const []);
 
@@ -539,7 +549,7 @@ class BookingRepository {
 
     Future<void> refresh() async {
       try {
-        final bookings = await fetchMyBookings();
+        final bookings = await fetchMyBookings(languageCode: languageCode);
         if (!controller.isClosed) controller.add(bookings);
       } catch (e, st) {
         if (!controller.isClosed) controller.addError(e, st);
