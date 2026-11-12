@@ -110,7 +110,8 @@ class VenueRepository {
     () => _client
         .from('venue_dishes')
         .select(
-          'id, name, description, price, photo_path, sort_order, avg_prep_minutes, '
+          'id, name, name_ka, description, description_ka, price, photo_path, '
+          'sort_order, avg_prep_minutes, '
           'category_id, venue_dish_categories(name, sort_order)',
         )
         .eq('venue_id', venueId)
@@ -135,7 +136,7 @@ class VenueRepository {
     for (var from = 0; ; from += pageSize) {
       final page = await _client
           .from('venue_dishes')
-          .select('id, venue_id, name, photo_path')
+          .select('id, venue_id, name, name_ka, photo_path')
           .order('id')
           .range(from, from + pageSize - 1);
       rows.addAll(page);
@@ -151,10 +152,14 @@ class VenueRepository {
               venueId: row['venue_id'] as String,
               id: row['id'] as String,
               name: row['name'] as String? ?? '',
+              nameKa: row['name_ka'] as String?,
               photoPath: row['photo_path'] as String?,
             ),
           )
-          .where((dish) => dish.name.isNotEmpty)
+          .where(
+            (dish) =>
+                dish.name.isNotEmpty || (dish.nameKa?.isNotEmpty ?? false),
+          )
           .toList();
 
   // --- Saved-on-device streams: the last saved copy first (instant, and

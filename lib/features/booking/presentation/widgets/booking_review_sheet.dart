@@ -158,7 +158,7 @@ class BookingReviewSheet extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          '${item.quantity}× ${item.dish.name}',
+                          '${item.quantity}× ${item.dish.nameIn(Localizations.localeOf(context).languageCode)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium,

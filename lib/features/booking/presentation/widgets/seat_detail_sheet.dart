@@ -267,7 +267,13 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
           if (!mounted) return;
           setState(
             () => _error = l10n.bookingErrorDishesUnavailable(
-              removed.map((item) => item.dish.name).join(', '),
+              removed
+                  .map(
+                    (item) => item.dish.nameIn(
+                      Localizations.localeOf(context).languageCode,
+                    ),
+                  )
+                  .join(', '),
             ),
           );
           return;
@@ -328,7 +334,13 @@ class _SeatDetailSheetState extends ConsumerState<SeatDetailSheet> {
                 () => _error = removed.isEmpty
                     ? l10n.bookingErrorSomeDishesUnavailable
                     : l10n.bookingErrorDishesUnavailable(
-                        removed.map((item) => item.dish.name).join(', '),
+                        removed
+                            .map(
+                              (item) => item.dish.nameIn(
+                                Localizations.localeOf(context).languageCode,
+                              ),
+                            )
+                            .join(', '),
                       ),
               );
               return;

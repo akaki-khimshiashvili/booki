@@ -121,8 +121,13 @@ class VenueMediaItem {
 /// from, plus an optional photo so it can be shown, not just described.
 class VenueDish {
   final String id;
+
+  /// English name (`venue_dishes.name`); Georgian is [nameKa]. Show a dish
+  /// with [nameIn] rather than reading either directly.
   final String name;
+  final String? nameKa;
   final String? description;
+  final String? descriptionKa;
   final num? price;
   final String? photoPath;
   final int sortOrder;
@@ -137,7 +142,9 @@ class VenueDish {
   VenueDish({
     required this.id,
     required this.name,
+    this.nameKa,
     this.description,
+    this.descriptionKa,
     this.price,
     this.photoPath,
     required this.sortOrder,
@@ -152,7 +159,9 @@ class VenueDish {
     return VenueDish(
       id: json['id'] as String,
       name: json['name'] as String? ?? '',
+      nameKa: json['name_ka'] as String?,
       description: json['description'] as String?,
+      descriptionKa: json['description_ka'] as String?,
       price: json['price'] as num?,
       photoPath: json['photo_path'] as String?,
       sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
@@ -163,11 +172,41 @@ class VenueDish {
     );
   }
 
+  /// The name in [languageCode], or the other language when that one is
+  /// missing (dishes saved before Georgian names existed have only English).
+  String nameIn(String languageCode) =>
+      _pickLanguage(languageCode, name, nameKa) ?? '';
+
+  /// The description in [languageCode], falling back to the other one.
+  String? descriptionIn(String languageCode) =>
+      _pickLanguage(languageCode, description, descriptionKa);
+
+  /// Whether [lowerQuery] (already lower-cased) appears in the name or the
+  /// description, in either language — so a diner can search a menu in
+  /// Georgian or English whatever language the app is in.
+  bool matches(String lowerQuery) => [
+    name,
+    nameKa,
+    description,
+    descriptionKa,
+  ].any((text) => text != null && text.toLowerCase().contains(lowerQuery));
+
   String? get photoUrl {
     final path = photoPath;
     if (path == null || path.isEmpty) return null;
     return SupabaseConfig.client.storage.from('venue-media').getPublicUrl(path);
   }
+}
+
+/// [ka] for Georgian, [en] otherwise — each falling back to the other when
+/// empty, null when both are.
+String? _pickLanguage(String languageCode, String? en, String? ka) {
+  String? clean(String? text) {
+    final trimmed = text?.trim();
+    return trimmed == null || trimmed.isEmpty ? null : trimmed;
+  }
+
+  return languageCode == 'ka' ? clean(ka) ?? clean(en) : clean(en) ?? clean(ka);
 }
 
 /// A dish found while searching the venue list for a food name — just
@@ -178,15 +217,36 @@ class VenueDish {
 class VenueDishMatch {
   final String venueId;
   final String id;
+
+  /// English name; Georgian is [nameKa]. See [nameFor].
   final String name;
+  final String? nameKa;
   final String? photoPath;
 
   VenueDishMatch({
     required this.venueId,
     required this.id,
     required this.name,
+    this.nameKa,
     this.photoPath,
   });
+
+  /// Whether [lowerQuery] (already lower-cased) is in either name.
+  bool matches(String lowerQuery) =>
+      name.toLowerCase().contains(lowerQuery) ||
+      (nameKa?.toLowerCase().contains(lowerQuery) ?? false);
+
+  /// The name to show for a search: the one the diner actually typed into
+  /// (a Georgian query found the Georgian name, so show that), otherwise
+  /// the app's [languageCode].
+  String nameFor(String lowerQuery, String languageCode) {
+    final ka = nameKa?.trim() ?? '';
+    final matchedKa = ka.toLowerCase().contains(lowerQuery);
+    final matchedEn = name.toLowerCase().contains(lowerQuery);
+    if (matchedKa && !matchedEn) return ka;
+    if (matchedEn && !matchedKa) return name;
+    return _pickLanguage(languageCode, name, nameKa) ?? '';
+  }
 
   String? get photoUrl {
     final path = photoPath;

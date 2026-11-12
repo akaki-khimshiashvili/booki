@@ -171,7 +171,15 @@ class VenueListItem {
   final Venue venue;
   final List<VenueDishMatch> matchedDishes;
 
-  const VenueListItem({required this.venue, this.matchedDishes = const []});
+  /// The lower-cased search the dishes matched, so the card can show each
+  /// dish in the language it was found in (see VenueDishMatch.nameFor).
+  final String matchedQuery;
+
+  const VenueListItem({
+    required this.venue,
+    this.matchedDishes = const [],
+    this.matchedQuery = '',
+  });
 }
 
 // Every dish matching the query, photo-bearing ones first — a richer set
@@ -182,9 +190,7 @@ List<VenueDishMatch> _matchingDishes(
   String query,
 ) {
   if (dishes == null) return const [];
-  final matches = dishes
-      .where((dish) => dish.name.toLowerCase().contains(query))
-      .toList();
+  final matches = dishes.where((dish) => dish.matches(query)).toList();
   matches.sort((a, b) {
     final aHasPhoto = a.photoUrl != null;
     final bHasPhoto = b.photoUrl != null;
@@ -224,7 +230,11 @@ final filteredVenuesProvider = Provider.family
                 final titleMatch = v.title.toLowerCase().contains(query);
                 final dishMatches = _matchingDishes(dishIndex[v.id], query);
                 if (!titleMatch && dishMatches.isEmpty) return null;
-                return VenueListItem(venue: v, matchedDishes: dishMatches);
+                return VenueListItem(
+                  venue: v,
+                  matchedDishes: dishMatches,
+                  matchedQuery: query,
+                );
               })
               .whereType<VenueListItem>()
               .toList();

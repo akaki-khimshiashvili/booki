@@ -121,7 +121,13 @@ Set<String> watchSoldOutDishes(
       SnackBar(
         content: Text(
           l10n.dishesRemovedFromCart(
-            removed.map((item) => item.dish.name).join(', '),
+            removed
+                .map(
+                  (item) => item.dish.nameIn(
+                    Localizations.localeOf(context).languageCode,
+                  ),
+                )
+                .join(', '),
           ),
         ),
       ),

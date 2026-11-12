@@ -979,14 +979,14 @@ class _SquareActionTile extends StatelessWidget {
   final IconData icon;
   final Color accent;
   final String title;
-  final String caption;
+  final String? caption;
   final VoidCallback onTap;
 
   const _SquareActionTile({
     required this.icon,
     required this.accent,
     required this.title,
-    required this.caption,
+    this.caption,
     required this.onTap,
   });
 
@@ -1017,17 +1017,19 @@ class _SquareActionTile extends StatelessWidget {
                       color: colorScheme.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    caption,
-                    maxLines: MediaQuery.textScalerOf(context).scale(1) > 1.05
-                        ? 2
-                        : 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
+                  if (caption case final caption?) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      caption,
+                      maxLines: MediaQuery.textScalerOf(context).scale(1) > 1.05
+                          ? 2
+                          : 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ],
@@ -1062,8 +1064,7 @@ class _AiPromptTile extends StatelessWidget {
 }
 
 /// Category browse tile — same footprint as the AI tile so the two sit
-/// evenly side by side. Shows the category's own subtitle underneath —
-/// data the model already carries but the tile never surfaced before.
+/// evenly side by side. Title only: the category name says enough.
 class _CategoryTile extends StatelessWidget {
   final CategoryDefinition category;
   final VoidCallback onTap;
@@ -1076,7 +1077,6 @@ class _CategoryTile extends StatelessWidget {
       icon: category.icon,
       accent: category.accentColor,
       title: category.label(AppLocalizations.of(context)!),
-      caption: category.subtitle(AppLocalizations.of(context)!),
       onTap: onTap,
     );
   }

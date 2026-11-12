@@ -72,12 +72,7 @@ class _FullMenuSectionState extends State<FullMenuSection> {
         final query = _query.trim().toLowerCase();
         final visibleDishes = query.isEmpty
             ? dishes
-            : dishes.where((dish) {
-                if (dish.name.toLowerCase().contains(query)) return true;
-                final description = dish.description;
-                return description != null &&
-                    description.toLowerCase().contains(query);
-              }).toList();
+            : dishes.where((dish) => dish.matches(query)).toList();
 
         final groups = _groupDishesByCategory(visibleDishes);
         // Most venues haven't set up categories yet — in that case
@@ -266,6 +261,7 @@ class _MenuRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final lang = Localizations.localeOf(context).languageCode;
     final colorScheme = theme.colorScheme;
     final photoUrl = dish.photoUrl;
     final soldOut =
@@ -319,7 +315,7 @@ class _MenuRow extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          dish.name,
+                          dish.nameIn(lang),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
@@ -334,11 +330,11 @@ class _MenuRow extends ConsumerWidget {
                             ),
                           ),
                         ],
-                        if (dish.description != null &&
-                            dish.description!.isNotEmpty) ...[
+                        if (dish.descriptionIn(lang)
+                            case final description?) ...[
                           const SizedBox(height: 2),
                           Text(
-                            dish.description!,
+                            description,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(

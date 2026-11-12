@@ -1,15 +1,11 @@
 // lib/features/venues/presentation/widgets/venue_social_links.dart
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/services/haptics_service.dart';
-import '../../../../core/widgets/press_feedback.dart';
 
-/// One way to reach the venue: its brand logo, a label (for screen
-/// readers and the long-press tooltip), and where it goes.
+/// One way to reach the venue: its brand mark, a label, and where it goes.
 class VenueSocialLink {
   final FaIconData icon;
   final String label;
@@ -63,7 +59,7 @@ List<VenueSocialLink> venueSocialLinks({
       ),
     if (facebook != null)
       VenueSocialLink(
-        icon: FontAwesomeIcons.squareFacebook,
+        icon: FontAwesomeIcons.facebook,
         label: 'Facebook',
         uri: facebook,
       ),
@@ -98,117 +94,225 @@ Uri? _webLink(String? raw, List<String>? domains) {
   return uri;
 }
 
-/// The venue's socials as a row of rounded-square glass buttons — no
-/// panel or labels around them, just each brand's logo drawn in the app's
-/// own accent so the row belongs to Booki rather than five brand colors.
-class VenueSocialLinks extends StatelessWidget {
+/// The venue's socials as one quiet card of link rows — each network's own
+/// mark in the app's green accent, its name, and an
+/// outward arrow that leans toward the exit on press. Rows rise in one
+/// after another the first time the card is built; with reduced motion
+/// they're simply there.
+class VenueSocialLinks extends StatefulWidget {
   final List<VenueSocialLink> links;
 
   const VenueSocialLinks({super.key, required this.links});
 
   @override
+  State<VenueSocialLinks> createState() => _VenueSocialLinksState();
+}
+
+class _VenueSocialLinksState extends State<VenueSocialLinks>
+    with SingleTickerProviderStateMixin {
+  static const _rowDuration = 420;
+  static const _stagger = 60;
+
+  late final AnimationController _entrance = AnimationController(
+    vsync: this,
+    duration: Duration(
+      milliseconds:
+          _rowDuration + _stagger * (widget.links.length - 1).clamp(0, 8),
+    ),
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _entrance.value = 1;
+    } else {
+      _entrance.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    super.dispose();
+  }
+
+  Animation<double> _rowAnimation(int index) {
+    final total = _entrance.duration!.inMilliseconds;
+    final start = (index * _stagger) / total;
+    final end = ((index * _stagger) + _rowDuration) / total;
+    return CurvedAnimation(
+      parent: _entrance,
+      curve: Interval(
+        start.clamp(0.0, 1.0),
+        end.clamp(0.0, 1.0),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final links = widget.links;
     if (links.isEmpty) return const SizedBox.shrink();
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      children: [for (final link in links) _SocialButton(link: link)],
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            children: [
+              for (var i = 0; i < links.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: 60,
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  ),
+                _Reveal(
+                  animation: _rowAnimation(i),
+                  child: _SocialRow(link: links[i]),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
-class _SocialButton extends StatelessWidget {
+/// Fade + short rise driven by [animation]; at 1 it's a plain child.
+class _Reveal extends AnimatedWidget {
+  final Widget child;
+
+  const _Reveal({required Animation<double> animation, required this.child})
+    : super(listenable: animation);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = (listenable as Animation<double>).value;
+    if (t >= 1) return child;
+    return Opacity(
+      opacity: t,
+      child: Transform.translate(offset: Offset(0, (1 - t) * 10), child: child),
+    );
+  }
+}
+
+class _SocialRow extends StatefulWidget {
   final VenueSocialLink link;
 
-  const _SocialButton({required this.link});
+  const _SocialRow({required this.link});
 
-  static const double _size = 52;
-  static const _radius = BorderRadius.all(Radius.circular(16));
+  @override
+  State<_SocialRow> createState() => _SocialRowState();
+}
+
+class _SocialRowState extends State<_SocialRow> {
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+    final link = widget.link;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    return Tooltip(
-      message: link.label,
-      child: Semantics(
-        button: true,
-        label: link.label,
-        child: PressFeedback(
-          scale: 0.92,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            // Haptic on touch-down, so the feel lands with the press dip
-            // rather than after the finger lifts (apple-design §1, §13).
-            onTapDown: (_) => HapticsService.tap(),
-            onTap: () =>
-                launchUrl(link.uri, mode: LaunchMode.externalApplication),
-            child: ClipRRect(
-              borderRadius: _radius,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: Container(
-                  width: _size,
-                  height: _size,
-                  decoration: BoxDecoration(
-                    borderRadius: _radius,
-                    // Frosted fill: translucent, lighter at the top-left
-                    // catch-light, with a faint wash of the app's accent.
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color.alphaBlend(
-                          colorScheme.primary.withValues(
-                            alpha: isDark ? 0.10 : 0.06,
-                          ),
-                          Colors.white.withValues(alpha: isDark ? 0.14 : 0.7),
-                        ),
-                        Color.alphaBlend(
-                          colorScheme.primary.withValues(
-                            alpha: isDark ? 0.16 : 0.10,
-                          ),
-                          Colors.white.withValues(alpha: isDark ? 0.04 : 0.3),
-                        ),
-                      ],
-                    ),
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.16)
-                          : colorScheme.outline.withValues(alpha: 0.5),
-                    ),
-                  ),
-                  child: Stack(
-                    alignment: Alignment.center,
+    return Semantics(
+      link: true,
+      label: link.label,
+      excludeSemantics: true,
+      child: InkWell(
+        // Haptic on touch-down, so the feel lands with the press rather
+        // than after the finger lifts.
+        onTapDown: (_) => HapticsService.tap(),
+        onHighlightChanged: (v) => setState(() => _pressed = v),
+        onTap: () => launchUrl(link.uri, mode: LaunchMode.externalApplication),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: Row(
+              children: [
+                _BrandMark(link: link),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Specular sheen across the top half of the tile.
-                      Positioned.fill(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: _radius,
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.white.withValues(
-                                  alpha: isDark ? 0.12 : 0.5,
-                                ),
-                                Colors.white.withValues(alpha: 0),
-                              ],
-                              stops: const [0.0, 0.5],
-                            ),
-                          ),
+                      Text(
+                        link.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      FaIcon(link.icon, size: 22, color: colorScheme.primary),
                     ],
                   ),
                 ),
-              ),
+                const SizedBox(width: 12),
+                AnimatedSlide(
+                  offset: _pressed && !reduceMotion
+                      ? const Offset(0.18, -0.18)
+                      : Offset.zero,
+                  duration: const Duration(milliseconds: 160),
+                  curve: Curves.easeOutCubic,
+                  child: TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(
+                      end: _pressed
+                          ? colorScheme.primary
+                          : colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                    ),
+                    duration: const Duration(milliseconds: 160),
+                    builder: (context, color, _) =>
+                        Icon(Icons.north_east_rounded, size: 18, color: color),
+                  ),
+                ),
+              ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The network's mark on its own, in the app's green accent — no tile,
+/// tint or glow behind it. Sits in a fixed-width slot so every label
+/// starts on the same line whatever the glyph's own width.
+class _BrandMark extends StatelessWidget {
+  final VenueSocialLink link;
+
+  const _BrandMark({required this.link});
+
+  static const double slot = 28;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: slot,
+      child: Center(
+        child: FaIcon(
+          link.icon,
+          size: 22,
+          color: Theme.of(context).colorScheme.primary,
         ),
       ),
     );

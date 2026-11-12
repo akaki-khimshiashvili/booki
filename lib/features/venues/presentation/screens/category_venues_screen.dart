@@ -147,6 +147,7 @@ class CategoryVenuesScreen extends ConsumerWidget {
                       return VenueCard(
                         venue: venue,
                         matchedDishes: item.matchedDishes,
+                        matchedQuery: item.matchedQuery,
                         onTap: () {
                           // Only taps from this list count towards the
                           // venue's listing-click metrics -- not the AI

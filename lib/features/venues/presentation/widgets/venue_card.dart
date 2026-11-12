@@ -42,11 +42,15 @@ class VenueCard extends StatelessWidget {
   // right on the photo.
   final List<VenueDishMatch> matchedDishes;
 
+  /// The search [matchedDishes] matched (lower-cased).
+  final String matchedQuery;
+
   const VenueCard({
     super.key,
     required this.venue,
     required this.onTap,
     this.matchedDishes = const [],
+    this.matchedQuery = '',
   });
 
   @override
@@ -187,7 +191,10 @@ class VenueCard extends StatelessWidget {
                               for (final dish in matchedDishes.take(
                                 _kMaxMatchedDishesShown,
                               ))
-                                _MatchedDishBadge(dish: dish),
+                                _MatchedDishBadge(
+                                  dish: dish,
+                                  query: matchedQuery,
+                                ),
                               if (matchedDishes.length >
                                   _kMaxMatchedDishesShown)
                                 _MoreDishesBadge(
@@ -278,8 +285,9 @@ class _ClosedBadge extends StatelessWidget {
 /// happen to serve it; this shows *which* khinkali it found.
 class _MatchedDishBadge extends StatelessWidget {
   final VenueDishMatch dish;
+  final String query;
 
-  const _MatchedDishBadge({required this.dish});
+  const _MatchedDishBadge({required this.dish, required this.query});
 
   @override
   Widget build(BuildContext context) {
@@ -307,7 +315,7 @@ class _MatchedDishBadge extends StatelessWidget {
           const SizedBox(width: 8),
           Flexible(
             child: Text(
-              dish.name,
+              dish.nameFor(query, Localizations.localeOf(context).languageCode),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(

@@ -142,7 +142,7 @@ class _CartLine extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                dish.name,
+                dish.nameIn(Localizations.localeOf(context).languageCode),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(

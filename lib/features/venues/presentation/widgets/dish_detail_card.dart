@@ -60,6 +60,7 @@ class _DishDetailCardState extends ConsumerState<DishDetailCard> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final dish = widget.dish;
+    final lang = Localizations.localeOf(context).languageCode;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final photoUrl = dish.photoUrl;
@@ -145,16 +146,16 @@ class _DishDetailCardState extends ConsumerState<DishDetailCard> {
                           const SizedBox(height: 6),
                         ],
                         Text(
-                          dish.name,
+                          dish.nameIn(lang),
                           style: theme.textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        if (dish.description != null &&
-                            dish.description!.isNotEmpty) ...[
+                        if (dish.descriptionIn(lang)
+                            case final description?) ...[
                           const SizedBox(height: 8),
                           Text(
-                            dish.description!,
+                            description,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                               height: 1.4,

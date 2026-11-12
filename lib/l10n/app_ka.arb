@@ -417,7 +417,7 @@
   "feedbackSubmitFailedMessage": "შეფასების გაგზავნა ვერ მოხერხდა. სცადეთ ხელახლა",
   "cancelBookingFailedMessage": "ჯავშნის გაუქმება ვერ მოხერხდა. სცადეთ ხელახლა",
   "randomizerHomeTitle": "მივენდოთ იღბალს?",
-  "randomizerHomeSubtitle": "სთხოვეთ BookiAI-ს, სურპრიზი გაგიკეთოთ",
+  "randomizerHomeSubtitle": "სთხოვეთ BookiAI-ს თავად შეგირჩიოთ რესტორანი ან კერძი",
   "randomizerTooltip": "სიურპრიზი",
   "directionsTooltip": "მარშრუტი",
   "bookButtonLabel": "დაჯავშნა",

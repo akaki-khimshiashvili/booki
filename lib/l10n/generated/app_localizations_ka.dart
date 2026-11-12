@@ -883,7 +883,8 @@ class AppLocalizationsKa extends AppLocalizations {
   String get randomizerHomeTitle => 'მივენდოთ იღბალს?';
 
   @override
-  String get randomizerHomeSubtitle => 'სთხოვეთ BookiAI-ს, სურპრიზი გაგიკეთოთ';
+  String get randomizerHomeSubtitle =>
+      'სთხოვეთ BookiAI-ს თავად შეგირჩიოთ რესტორანი ან კერძი';
 
   @override
   String get randomizerTooltip => 'სიურპრიზი';
